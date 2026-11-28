@@ -111,7 +111,7 @@ rsvg-convert -w 1600 diagrams/02-architecture.svg -o diagrams/02-architecture.pn
 ## 仓库结构
 
 ```text
-harness-design/
+modou/
 ├── README.md
 ├── docs/          # 00–09 方案正文
 ├── research/      # 4 份证据调研 + star/license 原始数据
