@@ -1,0 +1,29 @@
+digraph graph_pipeline {
+  graph [rankdir=LR, splines=ortho, nodesep=0.3, ranksep=0.5, pad=0.25, bgcolor="white", fontname="Source Han Mono SC", label="代码图谱：索引管线与检索协议", labelloc=t, fontsize=15];
+  node [shape=box, style="rounded,filled", fontname="Source Han Mono SC", fontsize=10, color="#5b6b7c", fillcolor="#eef3f8"];
+  edge [color="#7b8794", arrowsize=0.7, fontname="Source Han Mono SC", fontsize=9];
+
+  subgraph cluster_index {
+    label="索引（后台、可取消、增量）"; style="rounded,dashed"; color="#9aa7b4";
+    files [label="仓库文件\n.gitignore / 大小 / 生成物过滤", width=2.91, height=0.69, fixedsize=true, fillcolor="#dbe9f6"];
+    merkle [label="Merkle 内容哈希\n目录递归 · 变更集", width=1.88, height=0.69, fixedsize=true, fillcolor="#dbe9f6"];
+    parse [label="解析\ntree-sitter × 20 语言\nRust kernel → 回退 portable", width=2.85, height=0.88, fixedsize=true, fillcolor="#dbe9f6"];
+    graphdb [label="节点 / 边\nsymbol · call · import · inherit", width=3.43, height=0.69, fixedsize=true, shape=cylinder, fillcolor="#f7e3b5"];
+    fts [label="FTS5\n全文 + trigram", width=1.71, height=0.69, fixedsize=true, shape=cylinder, fillcolor="#f7e3b5"];
+  }
+
+  subgraph cluster_query {
+    label="查询（agent 每次调用都在预算内）"; style="rounded,dashed"; color="#9aa7b4";
+    tool [label="agent tool call\nloom_explore / trace / impact", width=3.02, height=0.69, fixedsize=true, fillcolor="#e8f1e4"];
+    funnel [label="funnel\n分组 → 打分 → 相关性门 → 截断\n8–24K 字符硬顶 25K", width=2.91, height=0.88, fixedsize=true, fillcolor="#fdf1d6"];
+    env [label="GraphToolResult 信封\nsource + graph + coverage\n+ freshness + dedup + budget", width=2.93, height=0.88, fixedsize=true, fillcolor="#fdf1d6"];
+    ledger [label="残余上下文账本\ncontent_hash 去重\n<<src:sha…>> 占位 + 折叠", width=2.49, height=0.88, fixedsize=true, fillcolor="#f3e6f5"];
+  }
+
+  files -> merkle -> parse -> graphdb;
+  parse -> fts;
+  tool -> funnel -> env -> ledger;
+  graphdb -> funnel [label="CTE/BFS", style=dashed];
+  fts -> funnel [label="召回", style=dashed];
+  ledger -> tool [label="避免重复发送", style=dashed, constraint=false];
+}

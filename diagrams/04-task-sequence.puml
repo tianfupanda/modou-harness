@@ -1,0 +1,52 @@
+@startuml
+skinparam defaultFontName "Source Han Mono SC"
+skinparam defaultFontSize 11
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam sequenceMessageAlign left
+skinparam ArrowColor #5b6b7c
+skinparam ParticipantBackgroundColor #dbe9f6
+skinparam ParticipantBorderColor #5b6b7c
+title 任务生命周期：从目标到可合并的 diff（含失败打回）
+
+actor "Human" as H
+participant "Lead" as L
+participant "Architect" as A
+participant "Implementer A" as I1
+participant "Implementer B" as I2
+participant "Verifier" as V
+participant "Reviewer" as R
+participant "Integrator" as G
+
+H -> L : 目标、预算、禁改范围
+L -> L : 阈值判断：小改动直接单 agent
+L -> A : G1 计划通过：DAG 与验收条件
+A -> A : 现状分析 graph_explore / impact
+A -> L : design.md 与 interfaces.json
+L -> I1 : 任务卡 T1（write_scope 租约）
+L -> I2 : 任务卡 T2（写域不相交）
+par 并行实现
+  I1 -> I1 : TDD 红绿循环与最小 diff
+  I2 -> I2 : TDD 红绿循环与最小 diff
+end
+I1 -> L : patch 与 selftest 证据
+I2 -> L : patch 与 selftest 证据
+L -> V : 验收条件与 diff（不含实现者自述）
+V -> V : 干净 worktree 复跑与隐藏测试
+alt 验证失败
+  V -> L : evidence.json（失败项与复现命令）
+  L -> I1 : 打回 TEST_FLAKY 或 REGRESSION
+else 验证通过
+  V -> R : evidence.json
+  R -> R : 6 维 rubric，任一 0 分阻断
+  alt 评审阻断
+    R -> L : review.json（blocking findings）
+    L -> I1 : 打回 OUT_OF_SCOPE 或 DIFF_TOO_LARGE
+  else 评审通过
+    R -> G : 通过通知与证据包
+    G -> G : 合并、全量回归、graph_affected
+    G -> H : G7 人工审批（diff、证据、风险摘要）
+    H --> G : approve 或 reject
+  end
+end
+@enduml

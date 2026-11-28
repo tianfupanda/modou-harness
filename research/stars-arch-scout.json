@@ -1,0 +1,132 @@
+[
+ {
+  "repo": "sst/opencode",
+  "stars": 229716,
+  "forks": 31288,
+  "license": "MIT",
+  "primary_language": null,
+  "last_commit": null,
+  "fetched": "2026-11-28",
+  "source": "github.com HTML"
+ },
+ {
+  "repo": "anthropics/claude-code",
+  "stars": 157358,
+  "forks": 25100,
+  "license": null,
+  "primary_language": null,
+  "last_commit": null,
+  "fetched": "2026-11-28",
+  "source": "github.com HTML"
+ },
+ {
+  "repo": "openai/codex",
+  "stars": 136682,
+  "forks": 21664,
+  "license": "Apache-2.0",
+  "primary_language": null,
+  "last_commit": null,
+  "fetched": "2026-11-28",
+  "source": "github.com HTML"
+ },
+ {
+  "repo": "google-gemini/gemini-cli",
+  "stars": 109283,
+  "forks": 15027,
+  "license": "Apache-2.0",
+  "primary_language": null,
+  "last_commit": null,
+  "fetched": "2026-11-28",
+  "source": "github.com HTML"
+ },
+ {
+  "repo": "cline/cline",
+  "stars": 71969,
+  "forks": 7977,
+  "license": "Apache-2.0",
+  "primary_language": null,
+  "last_commit": null,
+  "fetched": "2026-11-28",
+  "source": "github.com HTML"
+ },
+ {
+  "repo": "block/goose",
+  "stars": 57090,
+  "forks": 6685,
+  "license": "Apache-2.0",
+  "primary_language": null,
+  "last_commit": null,
+  "fetched": "2026-11-28",
+  "source": "github.com HTML"
+ },
+ {
+  "repo": "Aider-AI/aider",
+  "stars": 50290,
+  "forks": 5197,
+  "license": "Apache-2.0",
+  "primary_language": null,
+  "last_commit": null,
+  "fetched": "2026-11-28",
+  "source": "github.com HTML"
+ },
+ {
+  "repo": "openai/openai-agents-python",
+  "stars": 30912,
+  "forks": 5128,
+  "license": "MIT",
+  "primary_language": null,
+  "last_commit": null,
+  "fetched": "2026-11-28",
+  "source": "github.com HTML"
+ },
+ {
+  "repo": "charmbracelet/crush",
+  "stars": 29221,
+  "forks": 2409,
+  "license": null,
+  "primary_language": null,
+  "last_commit": null,
+  "fetched": "2026-11-28",
+  "source": "github.com HTML"
+ },
+ {
+  "repo": "a2aproject/A2A",
+  "stars": 26724,
+  "forks": 2722,
+  "license": "Apache-2.0",
+  "primary_language": null,
+  "last_commit": null,
+  "fetched": "2026-11-28",
+  "source": "github.com HTML"
+ },
+ {
+  "repo": "RooCodeInc/Roo-Code",
+  "stars": 24236,
+  "forks": 3446,
+  "license": "Apache-2.0",
+  "primary_language": null,
+  "last_commit": null,
+  "fetched": "2026-11-28",
+  "source": "github.com HTML"
+ },
+ {
+  "repo": "SWE-agent/SWE-agent",
+  "stars": 20886,
+  "forks": 2290,
+  "license": "MIT",
+  "primary_language": null,
+  "last_commit": null,
+  "fetched": "2026-11-28",
+  "source": "github.com HTML"
+ },
+ {
+  "repo": "modelcontextprotocol/modelcontextprotocol",
+  "stars": 9786,
+  "forks": 1930,
+  "license": null,
+  "primary_language": null,
+  "last_commit": null,
+  "fetched": "2026-11-28",
+  "source": "github.com HTML"
+ }
+]

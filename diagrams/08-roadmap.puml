@@ -1,0 +1,24 @@
+@startgantt
+skinparam defaultFontName "Source Han Mono SC"
+Project starts 2026-12-01
+title Loom 实施路线（13 周，单人 + agent 团队）
+
+[M0 基线 1w] starts 2026-12-01 and lasts 5 days
+[M1 竖切 3w] starts at [M0 基线 1w]'s end and lasts 15 days
+[M2 图谱协议 3w] starts at [M1 竖切 3w]'s end and lasts 15 days
+[M3 组织与门禁 4w] starts at [M2 图谱协议 3w]'s end and lasts 20 days
+[M4 Skill 与评测 2w] starts at [M3 组织与门禁 4w]'s start and lasts 10 days
+[M5 性能与发布 2w] starts at [M3 组织与门禁 4w]'s end and lasts 10 days
+[缓冲 20pct] starts at [M5 性能与发布 2w]'s end and lasts 5 days
+
+[M0 基线 1w] is colored in #dbe9f6
+[M1 竖切 3w] is colored in #dbe9f6
+[M2 图谱协议 3w] is colored in #fdf1d6
+[M3 组织与门禁 4w] is colored in #f3e6f5
+[M4 Skill 与评测 2w] is colored in #e8f1e4
+[M5 性能与发布 2w] is colored in #f7d9d0
+[缓冲 +20%] is colored in #eeeeee
+
+[M1 竖切 3w] -> [M2 图谱协议 3w]
+[M2 图谱协议 3w] -> [M3 组织与门禁 4w]
+@endgantt

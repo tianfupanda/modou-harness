@@ -1,0 +1,15 @@
+digraph skill_resolution {
+  graph [rankdir=LR, nodesep=0.3, ranksep=0.55, pad=0.25, bgcolor="white", fontname="Source Han Mono SC", label="Skill 解析：默认接入最优方法论，按角色与仓库信号裁剪", labelloc=t, fontsize=15];
+  node [shape=box, style="rounded,filled", fontname="Source Han Mono SC", fontsize=10, color="#5b6b7c", fillcolor="#eef3f8"];
+  edge [color="#7b8794", arrowsize=0.7, fontname="Source Han Mono SC", fontsize=9];
+
+  role [label="角色卡\nrole.toml", width=1.60, height=0.69, fixedsize=true, fillcolor="#dbe9f6"];
+  sig [label="仓库信号\npackage.json / 框架 / 语言", width=2.66, height=0.69, fixedsize=true, fillcolor="#dbe9f6"];
+  res [label="解析器\n项目 > 用户 > 内置 > 远程", width=2.46, height=0.69, fixedsize=true, fillcolor="#fdf1d6"];
+  bud [label="预算裁剪\n单 skill ≤2K，总 ≤8K", width=2.18, height=0.69, fixedsize=true, fillcolor="#fdf1d6"];
+  pack [label="角色 skill 包\nTDD · 调试 · 验证 · 最小 diff", width=3.02, height=0.69, fixedsize=true, fillcolor="#e8f1e4"];
+  ctx [label="系统提示（渐进披露）\nname + description + when", width=2.68, height=0.69, fixedsize=true, fillcolor="#f3e6f5"];
+
+  role -> res; sig -> res; res -> bud -> pack -> ctx;
+  ctx -> pack [style=dashed, label="命中后加载正文", constraint=false];
+}

@@ -1,0 +1,56 @@
+digraph loom_architecture {
+  graph [rankdir=LR, splines=ortho, nodesep=0.35, ranksep=0.55, pad=0.25, bgcolor="white", fontname="Source Han Mono SC", fontsize=11, label="Loom 总体架构（单进程，无网络依赖的本地优先设计）", labelloc=t, fontsize=15];
+  node [shape=box, style="rounded,filled", fontname="Source Han Mono SC", fontsize=10, color="#5b6b7c", fillcolor="#eef3f8", penwidth=1.1];
+  edge [color="#7b8794", arrowsize=0.7, fontname="Source Han Mono SC", fontsize=9];
+
+  subgraph cluster_client {
+    label="入口"; style="rounded,dashed"; color="#9aa7b4"; fontname="Source Han Mono SC";
+    cli [label="CLI / TUI\nloom run · graph · eval", width=2.63, height=0.69, fixedsize=true, fillcolor="#dbe9f6"];
+  }
+
+  subgraph cluster_core {
+    label="会话内核"; style="rounded,dashed"; color="#9aa7b4"; fontname="Source Han Mono SC";
+    sess [label="Session\n状态机 · jsonl 轨迹", width=2.10, height=0.69, fixedsize=true, fillcolor="#dbe9f6"];
+    ctx [label="Context Assembler\nL0–L4 · 预算 · 账本", width=2.18, height=0.69, fixedsize=true, fillcolor="#dbe9f6"];
+    model [label="Model Client\nOpenAI 兼容 · 流式 · 计费", width=2.63, height=0.69, fixedsize=true, fillcolor="#dbe9f6"];
+  }
+
+  subgraph cluster_tools {
+    label="工具层（11）"; style="rounded,dashed"; color="#9aa7b4"; fontname="Source Han Mono SC";
+    ftools [label="file_read / edit / write\nshell / git / test", width=2.60, height=0.69, fixedsize=true, fillcolor="#e8f1e4"];
+    gtools [label="graph_explore / trace / impact", width=3.10, height=0.50, fixedsize=true, fillcolor="#e8f1e4"];
+    otools [label="task / handoff / memory", width=2.52, height=0.50, fixedsize=true, fillcolor="#e8f1e4"];
+  }
+
+  subgraph cluster_graph {
+    label="代码图谱服务"; style="rounded,dashed"; color="#9aa7b4"; fontname="Source Han Mono SC";
+    adapter [label="Graph Adapter\nR1–R6 · 信封 · 去重折叠", width=2.46, height=0.69, fixedsize=true, fillcolor="#fdf1d6"];
+    cg [label="codegraph 1.6.5\nRust kernel / portable engine", width=3.02, height=0.69, fixedsize=true, fillcolor="#fdf1d6"];
+    gdb [label=".codegraph/codegraph.db\nnodes · edges · files · FTS5", width=3.10, height=0.69, fixedsize=true, shape=cylinder, fillcolor="#f7e3b5"];
+  }
+
+  subgraph cluster_org {
+    label="组织运行时"; style="rounded,dashed"; color="#9aa7b4"; fontname="Source Han Mono SC";
+    org [label="Lead · Architect · Implementer\nVerifier · Reviewer · Integrator", width=3.38, height=0.69, fixedsize=true, fillcolor="#f3e6f5"];
+    gate [label="租约 / 邮箱 / 7 门禁", width=2.10, height=0.50, fixedsize=true, fillcolor="#f3e6f5"];
+  }
+
+  subgraph cluster_ext {
+    label="可扩展与持久化"; style="rounded,dashed"; color="#9aa7b4"; fontname="Source Han Mono SC";
+    skills [label="Skill 加载器\nSKILL.md · 角色包", width=1.99, height=0.69, fixedsize=true, fillcolor="#f0f0f0"];
+    store [label=".loom/loom.db\ntasks · leases · evidence · costs", width=3.52, height=0.69, fixedsize=true, shape=cylinder, fillcolor="#e4e4e4"];
+  }
+
+  cli -> sess [label="命令"];
+  sess -> ctx [label="每轮组装"];
+  ctx -> model [label="prompt"];
+  model -> sess [label="tool_calls"];
+  sess -> ftools; sess -> gtools; sess -> otools;
+  gtools -> adapter -> cg -> gdb;
+  cg -> gdb [style=dashed, label="只读查询"];
+  otools -> org -> gate;
+  org -> sess [label="handoff/门禁结果"];
+  skills -> ctx [label="方法论片段"];
+  sess -> store [label="证据/轨迹"];
+  store -> org [label="任务/租约状态"];
+}

@@ -1,0 +1,20 @@
+digraph evidence {
+  graph [rankdir=TB, nodesep=0.35, ranksep=0.6, pad=0.25, bgcolor="white", fontname="Source Han Mono SC", label="验证证据：从组件正确性到第三方可复核", labelloc=t, fontsize=15];
+  node [shape=box, style="rounded,filled", fontname="Source Han Mono SC", fontsize=10, color="#5b6b7c", fillcolor="#eef3f8"];
+  edge [color="#7b8794", arrowsize=0.7, fontname="Source Han Mono SC", fontsize=9];
+
+  l1 [label="L1 单元/属性\nvitest · fast-check", width=2.24, height=0.69, fixedsize=true, fillcolor="#e8f1e4"];
+  l2 [label="L2 集成\n端到端脚本", width=1.60, height=0.69, fixedsize=true, fillcolor="#e8f1e4"];
+  l3 [label="L3 图正确性\ntsc/LSP 真值 · 差分", width=2.13, height=0.69, fixedsize=true, fillcolor="#fdf1d6"];
+  l4 [label="L4 任务效果\nSWE-bench 官方 harness", width=2.38, height=0.69, fixedsize=true, fillcolor="#fdf1d6"];
+  l5 [label="L5 性能资源\nhyperfine · time -v", width=2.24, height=0.69, fixedsize=true, fillcolor="#dbe9f6"];
+  l6 [label="L6 交付可信\nnpm provenance · SBOM", width=2.41, height=0.69, fixedsize=true, fillcolor="#f3e6f5"];
+  l7 [label="L7 真实采用\n用户数据 · 第三方复跑", width=2.16, height=0.69, fixedsize=true, fillcolor="#f7d9d0"];
+  out [label="可复跑证据包：run.json + 日志 + diff + 成本", width=3.88, height=0.50, fixedsize=true, shape=note, fillcolor="#ffffff"];
+
+  { rank=same; l1; l2; l3; l4; }
+  { rank=same; l5; l6; l7; }
+
+  l1 -> l5; l2 -> l6; l3 -> l7; l4 -> l5;
+  l5 -> out; l6 -> out; l7 -> out;
+}

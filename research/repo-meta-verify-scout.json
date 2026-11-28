@@ -1,0 +1,119 @@
+{
+ "fetched_at": "2026-11-28",
+ "source": "api.github.com/repos/<repo>",
+ "note": "pushed_at = 最近一次 push 时间",
+ "data": {
+  "Aider-AI/aider": {
+   "stars": 50289,
+   "pushed": "2026-05-22",
+   "lic": "Apache-2.0",
+   "lang": "Python",
+   "archived": false
+  },
+  "sharkdp/hyperfine": {
+   "stars": 29394,
+   "pushed": "2026-11-01",
+   "lic": "Apache-2.0",
+   "lang": "Rust",
+   "archived": false
+  },
+  "HypothesisWorks/hypothesis": {
+   "stars": 9272,
+   "pushed": "2026-11-28",
+   "lic": "NOASSERTION",
+   "lang": "Python",
+   "archived": false
+  },
+  "laude-institute/harbor": {
+   "stars": 7530,
+   "pushed": "2026-11-25",
+   "lic": "Apache-2.0",
+   "lang": "Python",
+   "archived": false
+  },
+  "sigstore/cosign": {
+   "stars": 6485,
+   "pushed": "2026-11-25",
+   "lic": "Apache-2.0",
+   "lang": "Go",
+   "archived": false
+  },
+  "SWE-bench/SWE-bench": {
+   "stars": 6261,
+   "pushed": "2026-09-18",
+   "lic": "MIT",
+   "lang": "Python",
+   "archived": false
+  },
+  "ossf/scorecard": {
+   "stars": 5879,
+   "pushed": "2026-11-27",
+   "lic": "Apache-2.0",
+   "lang": "Go",
+   "archived": false
+  },
+  "bheisler/criterion.rs": {
+   "stars": 5555,
+   "pushed": "2026-04-23",
+   "lic": "Apache-2.0",
+   "lang": "Rust",
+   "archived": false
+  },
+  "dubzzz/fast-check": {
+   "pushed": "",
+   "lic": null
+  },
+  "KDE/heaptrack": {
+   "pushed": "",
+   "lic": null
+  },
+  "kevin1024/vcrpy": {
+   "pushed": "",
+   "lic": null
+  },
+  "laude-institute/terminal-bench": {
+   "pushed": "",
+   "lic": null
+  },
+  "slsa-framework/slsa": {
+   "pushed": "",
+   "lic": null
+  },
+  "sourcefrog/cargo-mutants": {
+   "pushed": "",
+   "lic": null
+  },
+  "in-toto/in-toto": {
+   "pushed": "",
+   "lic": null
+  },
+  "LiveCodeBench/LiveCodeBench": {
+   "pushed": "",
+   "lic": null
+  },
+  "SWE-bench/SWE-smith": {
+   "pushed": "",
+   "lic": null
+  },
+  "bigcode-project/bigcodebench": {
+   "pushed": "",
+   "lic": null
+  },
+  "multi-swe-bench/multi-swe-bench": {
+   "pushed": "",
+   "lic": null
+  },
+  "commit-0/commit0": {
+   "pushed": "",
+   "lic": null
+  },
+  "facebookresearch/cruxeval": {
+   "pushed": "",
+   "lic": null
+  },
+  "swe-bench/sb-cli": {
+   "pushed": "",
+   "lic": null
+  }
+ }
+}

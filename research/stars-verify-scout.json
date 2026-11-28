@@ -1,0 +1,204 @@
+{
+ "fetched_at": "2026-11-28",
+ "method": "github.com HTML",
+ "repos": [
+  {
+   "repo": "SWE-bench/SWE-bench",
+   "stars": null,
+   "license": null,
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 0
+  },
+  {
+   "repo": "laude-institute/terminal-bench",
+   "stars": null,
+   "license": null,
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 0
+  },
+  {
+   "repo": "laude-institute/harbor",
+   "stars": null,
+   "license": null,
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 0
+  },
+  {
+   "repo": "Aider-AI/aider",
+   "stars": null,
+   "license": null,
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 0
+  },
+  {
+   "repo": "SWE-bench/SWE-smith",
+   "stars": null,
+   "license": null,
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 0
+  },
+  {
+   "repo": "commit-0/commit0",
+   "stars": null,
+   "license": null,
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 0
+  },
+  {
+   "repo": "facebookresearch/cruxeval",
+   "stars": null,
+   "license": null,
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 0
+  },
+  {
+   "repo": "bigcode-project/bigcodebench",
+   "stars": null,
+   "license": null,
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 0
+  },
+  {
+   "repo": "LiveCodeBench/LiveCodeBench",
+   "stars": "979",
+   "license": "MIT",
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 297825
+  },
+  {
+   "repo": "multi-swe-bench/multi-swe-bench",
+   "stars": "365",
+   "license": "is",
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 306407
+  },
+  {
+   "repo": "sharkdp/hyperfine",
+   "stars": "29.4k",
+   "license": "MIT",
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 384995
+  },
+  {
+   "repo": "KDE/heaptrack",
+   "stars": "4.2k",
+   "license": null,
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 338420
+  },
+  {
+   "repo": "bheisler/criterion.rs",
+   "stars": "5.6k",
+   "license": "MIT",
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 236300
+  },
+  {
+   "repo": "HypothesisWorks/hypothesis",
+   "stars": "9.3k",
+   "license": null,
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 253995
+  },
+  {
+   "repo": "dubzzz/fast-check",
+   "stars": "5.3k",
+   "license": "MIT",
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 424820
+  },
+  {
+   "repo": "sigstore/cosign",
+   "stars": "6.5k",
+   "license": "Apache-2.0",
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 539217
+  },
+  {
+   "repo": "slsa-framework/slsa",
+   "stars": "2.0k",
+   "license": null,
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 276341
+  },
+  {
+   "repo": "ossf/scorecard",
+   "stars": "5.9k",
+   "license": "is",
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 629601
+  },
+  {
+   "repo": "swe-bench/sb-cli",
+   "stars": null,
+   "license": null,
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 0
+  },
+  {
+   "repo": "kevin1024/vcrpy",
+   "stars": "3.0k",
+   "license": "MIT",
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 241677
+  },
+  {
+   "repo": "sourcefrog/cargo-mutants",
+   "stars": "1.4k",
+   "license": "MIT",
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 301978
+  },
+  {
+   "repo": "in-toto/in-toto",
+   "stars": "1.1k",
+   "license": null,
+   "lang": null,
+   "last_commit": null,
+   "archived": false,
+   "bytes": 329481
+  }
+ ]
+}

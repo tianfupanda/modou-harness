@@ -1,0 +1,530 @@
+[
+ {
+  "name": "tree-sitter-query",
+  "stars": 81,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:02Z"
+ },
+ {
+  "name": "tree-sitter-commonlisp",
+  "stars": 63,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:02Z"
+ },
+ {
+  "name": "tree-sitter-hcl",
+  "stars": 147,
+  "archived": false,
+  "pushed": "2026-09-17T13:04:36Z"
+ },
+ {
+  "name": "tree-sitter-cuda",
+  "stars": 36,
+  "archived": false,
+  "pushed": "2026-11-22T14:52:31Z"
+ },
+ {
+  "name": "tree-sitter-lua",
+  "stars": 106,
+  "archived": false,
+  "pushed": "2026-06-19T10:53:14Z"
+ },
+ {
+  "name": "tree-sitter-glsl",
+  "stars": 50,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:34Z"
+ },
+ {
+  "name": "tree-sitter-markdown",
+  "stars": 632,
+  "archived": false,
+  "pushed": "2026-10-24T09:38:48Z"
+ },
+ {
+  "name": "tree-sitter-diff",
+  "stars": 71,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:18Z"
+ },
+ {
+  "name": "tree-sitter-hlsl",
+  "stars": 14,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:51Z"
+ },
+ {
+  "name": "tree-sitter-ungrammar",
+  "stars": 5,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:40Z"
+ },
+ {
+  "name": "tree-sitter-thrift",
+  "stars": 7,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:32Z"
+ },
+ {
+  "name": "tree-sitter-meson",
+  "stars": 10,
+  "archived": false,
+  "pushed": "2026-09-23T11:43:57Z"
+ },
+ {
+  "name": "tree-sitter-gitattributes",
+  "stars": 20,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:33Z"
+ },
+ {
+  "name": "tree-sitter-pymanifest",
+  "stars": 2,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:57Z"
+ },
+ {
+  "name": "tree-sitter-poe-filter",
+  "stars": 4,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:48Z"
+ },
+ {
+  "name": "tree-sitter-tcl",
+  "stars": 28,
+  "archived": false,
+  "pushed": "2026-11-09T17:06:05Z"
+ },
+ {
+  "name": "tree-sitter-chatito",
+  "stars": 1,
+  "archived": false,
+  "pushed": "2026-09-13T07:50:59Z"
+ },
+ {
+  "name": "tree-sitter-arduino",
+  "stars": 7,
+  "archived": false,
+  "pushed": "2026-09-13T07:50:42Z"
+ },
+ {
+  "name": "tree-sitter-wgsl-bevy",
+  "stars": 12,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:50Z"
+ },
+ {
+  "name": "tree-sitter-qmldir",
+  "stars": 3,
+  "archived": false,
+  "pushed": "2026-10-14T20:54:21Z"
+ },
+ {
+  "name": "tree-sitter-capnp",
+  "stars": 5,
+  "archived": false,
+  "pushed": "2026-09-13T07:50:57Z"
+ },
+ {
+  "name": "tree-sitter-kdl",
+  "stars": 49,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:06Z"
+ },
+ {
+  "name": "tree-sitter-func",
+  "stars": 6,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:29Z"
+ },
+ {
+  "name": "tree-sitter-move",
+  "stars": 3,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:24Z"
+ },
+ {
+  "name": "tree-sitter-go-sum",
+  "stars": 10,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:40Z"
+ },
+ {
+  "name": "tree-sitter-ron",
+  "stars": 7,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:09Z"
+ },
+ {
+  "name": "tree-sitter-po",
+  "stars": 6,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:46Z"
+ },
+ {
+  "name": "tree-sitter-starlark",
+  "stars": 25,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:25Z"
+ },
+ {
+  "name": "tree-sitter-yuck",
+  "stars": 6,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:55Z"
+ },
+ {
+  "name": "tree-sitter-smali",
+  "stars": 8,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:19Z"
+ },
+ {
+  "name": "tree-sitter-bicep",
+  "stars": 10,
+  "archived": false,
+  "pushed": "2026-09-13T07:50:48Z"
+ },
+ {
+  "name": "tree-sitter-cpon",
+  "stars": 1,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:04Z"
+ },
+ {
+  "name": "tree-sitter-firrtl",
+  "stars": 1,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:26Z"
+ },
+ {
+  "name": "tree-sitter-luap",
+  "stars": 9,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:16Z"
+ },
+ {
+  "name": "tree-sitter-squirrel",
+  "stars": 4,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:22Z"
+ },
+ {
+  "name": "tree-sitter-uxntal",
+  "stars": 2,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:41Z"
+ },
+ {
+  "name": "tree-sitter-cairo",
+  "stars": 3,
+  "archived": false,
+  "pushed": "2026-09-13T07:50:55Z"
+ },
+ {
+  "name": "tree-sitter-odin",
+  "stars": 42,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:39Z"
+ },
+ {
+  "name": "tree-sitter-hare",
+  "stars": 13,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:46Z"
+ },
+ {
+  "name": "tree-sitter-pony",
+  "stars": 8,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:50Z"
+ },
+ {
+  "name": "tree-sitter-tablegen",
+  "stars": 4,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:29Z"
+ },
+ {
+  "name": "tree-sitter-luadoc",
+  "stars": 21,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:14Z"
+ },
+ {
+  "name": "tree-sitter-kotlin",
+  "stars": 8,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:07Z"
+ },
+ {
+  "name": "tree-sitter-vim",
+  "stars": 39,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:45Z"
+ },
+ {
+  "name": "tree-sitter-puppet",
+  "stars": 9,
+  "archived": false,
+  "pushed": "2024-12-22T02:47:15Z"
+ },
+ {
+  "name": "tree-sitter-luau",
+  "stars": 8,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:17Z"
+ },
+ {
+  "name": "tree-sitter-objc",
+  "stars": 42,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:36Z"
+ },
+ {
+  "name": "tree-sitter-ispc",
+  "stars": 3,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:56Z"
+ },
+ {
+  "name": "tree-sitter-pem",
+  "stars": 3,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:41Z"
+ },
+ {
+  "name": "tree-sitter-requirements",
+  "stars": 10,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:07Z"
+ },
+ {
+  "name": "tree-sitter-xml",
+  "stars": 51,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:54Z"
+ },
+ {
+  "name": "tree-sitter-zig",
+  "stars": 44,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:57Z"
+ },
+ {
+  "name": "tree-sitter-gpg-config",
+  "stars": 4,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:42Z"
+ },
+ {
+  "name": "tree-sitter-bitbake",
+  "stars": 14,
+  "archived": false,
+  "pushed": "2026-09-13T07:50:50Z"
+ },
+ {
+  "name": "tree-sitter-csv",
+  "stars": 12,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:11Z"
+ },
+ {
+  "name": "tree-sitter-hyprlang",
+  "stars": 161,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:54Z"
+ },
+ {
+  "name": "tree-sitter-printf",
+  "stars": 8,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:52Z"
+ },
+ {
+  "name": "tree-sitter-gstlaunch",
+  "stars": 1,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:44Z"
+ },
+ {
+  "name": "tree-sitter-re2c",
+  "stars": 1,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:04Z"
+ },
+ {
+  "name": "tree-sitter-doxygen",
+  "stars": 17,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:21Z"
+ },
+ {
+  "name": "tree-sitter-zsh",
+  "stars": 25,
+  "archived": true,
+  "pushed": "2023-08-26T18:43:29Z"
+ },
+ {
+  "name": "tree-sitter-ssh-config",
+  "stars": 13,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:24Z"
+ },
+ {
+  "name": "tree-sitter-nqc",
+  "stars": 2,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:31Z"
+ },
+ {
+  "name": "tree-sitter-kconfig",
+  "stars": 7,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:04Z"
+ },
+ {
+  "name": "tree-sitter-gn",
+  "stars": 7,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:36Z"
+ },
+ {
+  "name": "tree-sitter-udev",
+  "stars": 6,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:38Z"
+ },
+ {
+  "name": "tree-sitter-xcompose",
+  "stars": 3,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:52Z"
+ },
+ {
+  "name": "tree-sitter-slang",
+  "stars": 7,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:17Z"
+ },
+ {
+  "name": "tree-sitter-linkerscript",
+  "stars": 11,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:10Z"
+ },
+ {
+  "name": "tree-sitter-properties",
+  "stars": 7,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:53Z"
+ },
+ {
+  "name": "tree-sitter-readline",
+  "stars": 2,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:05Z"
+ },
+ {
+  "name": ".github",
+  "stars": 2,
+  "archived": false,
+  "pushed": "2026-07-24T07:37:46Z"
+ },
+ {
+  "name": "tree-sitter-make",
+  "stars": 17,
+  "archived": false,
+  "pushed": "2026-09-13T07:52:19Z"
+ },
+ {
+  "name": "tree-sitter-yaml",
+  "stars": 60,
+  "archived": false,
+  "pushed": "2026-05-22T05:56:15Z"
+ },
+ {
+  "name": "tree-sitter-toml",
+  "stars": 17,
+  "archived": false,
+  "pushed": "2025-07-10T07:05:27Z"
+ },
+ {
+  "name": "tree-sitter-vue",
+  "stars": 26,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:47Z"
+ },
+ {
+  "name": "template",
+  "stars": 24,
+  "archived": false,
+  "pushed": "2026-06-20T04:32:10Z"
+ },
+ {
+  "name": "tree-sitter-fuzz-action",
+  "stars": 0,
+  "archived": true,
+  "pushed": "2024-02-24T18:46:32Z"
+ },
+ {
+  "name": "tree-sitter-svelte",
+  "stars": 23,
+  "archived": false,
+  "pushed": "2026-09-13T07:53:27Z"
+ },
+ {
+  "name": "actions",
+  "stars": 2,
+  "archived": true,
+  "pushed": "2024-02-23T22:56:50Z"
+ },
+ {
+  "name": "tree-sitter-examples-action",
+  "stars": 1,
+  "archived": true,
+  "pushed": "2024-02-23T09:17:56Z"
+ },
+ {
+  "name": "tree-sitter-test",
+  "stars": 12,
+  "archived": false,
+  "pushed": "2025-08-29T08:33:19Z"
+ },
+ {
+  "name": "tree-sitter-scss",
+  "stars": 9,
+  "archived": false,
+  "pushed": "2026-11-16T19:23:16Z"
+ },
+ {
+  "name": "tree-sitter-cst",
+  "stars": 3,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:09Z"
+ },
+ {
+  "name": "tree-sitter-julia",
+  "stars": 1,
+  "archived": false,
+  "pushed": "2026-09-29T09:46:28Z"
+ },
+ {
+  "name": "tree-sitter-haskell",
+  "stars": 1,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:47Z"
+ },
+ {
+  "name": "tree-sitter-cyberchef",
+  "stars": 0,
+  "archived": false,
+  "pushed": "2026-09-13T07:51:14Z"
+ },
+ {
+  "name": "tree-sitter-c",
+  "stars": 0,
+  "archived": false,
+  "pushed": "2026-11-07T10:19:03Z"
+ }
+]

@@ -1,0 +1,30 @@
+digraph org_chart {
+  graph [rankdir=TB, splines=polyline, nodesep=0.55, ranksep=0.55, pad=0.3, bgcolor="white", fontname="Source Han Mono SC", label="组织架构与门禁：按写域并行，按验证独立", labelloc=t, fontsize=15];
+  node [shape=box, style="rounded,filled", fontname="Source Han Mono SC", fontsize=10, margin="0.22,0.12", color="#5b6b7c", fillcolor="#eef3f8"];
+  edge [color="#7b8794", arrowsize=0.7, fontname="Source Han Mono SC", fontsize=8];
+
+  human [label="Human\n预算 · 审批\n合并", width=1.60, height=0.88, fixedsize=true, fillcolor="#f7d9d0"];
+  lead [label="Lead\nDAG · 租约\n预算 · 仲裁", width=1.60, height=0.88, fixedsize=true, fillcolor="#dbe9f6"];
+  arch [label="Architect\n现状分析\n接口契约", width=1.60, height=0.88, fixedsize=true, fillcolor="#e8f1e4"];
+  i1 [label="Implementer A\n写域 1\n最小 diff", width=1.68, height=0.88, fixedsize=true, fillcolor="#e8f1e4"];
+  i2 [label="Implementer B\n写域 2\n最小 diff", width=1.68, height=0.88, fixedsize=true, fillcolor="#e8f1e4"];
+  ver [label="Verifier\n干净 worktree\n隐藏测试", width=1.63, height=0.88, fixedsize=true, fillcolor="#fdf1d6"];
+  rev [label="Reviewer\n6 维 rubric\n任一 0 阻断", width=1.60, height=0.88, fixedsize=true, fillcolor="#fdf1d6"];
+  integ [label="Integrator\n合并\n全量回归", width=1.60, height=0.88, fixedsize=true, fillcolor="#f3e6f5"];
+
+  { rank=same; arch; ver; }
+  { rank=same; i1; i2; rev; }
+
+  human -> lead [label="目标/预算"];
+  lead -> arch [label="G1 计划"];
+  lead -> i1 [label="G2 任务卡"];
+  lead -> i2 [label="G2 任务卡"];
+  lead -> ver [label="验收条件", style=dashed];
+  arch -> i1 [label="契约", style=dashed];
+  arch -> i2 [label="契约", style=dashed];
+  i1 -> ver [label="G3 自测"];
+  i2 -> ver [label="G3 自测"];
+  ver -> rev [label="G4→G5 证据"];
+  rev -> integ [label="G5 通过"];
+  integ -> human [label="G7 合并审批", style=dashed, constraint=false];
+}
