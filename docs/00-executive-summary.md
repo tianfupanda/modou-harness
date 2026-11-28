@@ -14,11 +14,11 @@
 
 三层结构，每层都有可验证的产出：
 
-1. **代码图谱层（经线）**：内嵌 colbymchenry/codegraph（79,006★，MIT，1.6.5），用 SQLite 图 + FTS5 + tree-sitter/Rust kernel，把"文件检索"换成"符号/调用链/blast radius 检索"。
+1. **代码图谱层（弹线）**：内嵌 colbymchenry/codegraph（79,006★，MIT，1.6.5），用 SQLite 图 + FTS5 + tree-sitter/Rust kernel，把"文件检索"换成"符号/调用链/blast radius 检索"。
    - 5 个检索工具：`modou_explore / trace / impact / read / search`；
    - 6 条不变式：Read 等价、禁止 grep 复核、禁止委派探索、覆盖度自检、预算硬顶、新鲜度标记；
    - 残余上下文治理：内容寻址账本 + 引用占位 + 折叠（上游实测 residual +80% 是主要反效果）。
-2. **组织层（纬线）**：Lead/Architect/Implementer/Verifier/Reviewer/Integrator 六角色，按"写域租约"并行；7 道门禁（计划→设计→自测→独立验证→评审→集成→人工）；Verifier 不读实现者自述；小任务自动降级单 agent（阈值写死）。
+2. **组织层（施工）**：Lead/Architect/Implementer/Verifier/Reviewer/Integrator 六角色，按"写域租约"并行；7 道门禁（计划→设计→自测→独立验证→评审→集成→人工）；Verifier 不读实现者自述；小任务自动降级单 agent（阈值写死）。
 3. **Skill 层（方法）**：不重写角色 prompt，vendor 顶级方法论（superpowers 的 TDD/系统化调试/完成前验证，spec-kit 的 spec 流程，anthropics 的前端/测试 skill），按角色绑定、按需加载、逐项 A/B 才保留。
 
 ## 3. 关键数字（目标，非承诺）
