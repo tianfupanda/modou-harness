@@ -1,4 +1,4 @@
-# Loom —— 以代码图谱为经线、以角色组织为纬线的 CLI 编程 harness
+# 墨斗 Modou —— 以代码图谱定线、以角色组织施工的 CLI 编程 harness
 
 > **状态：设计稿（design-only）**。本仓库只有方案、调研证据与图表，不含可运行实现。
 > 目标是回答一个问题：**新一代 CLI 编程 agent 应该长什么样，才能既"看懂结构"又"多人可靠协作"，并且能被第三方证明比现状好？**
@@ -17,8 +17,8 @@
 
 | 层 | 做什么 | 关键设计 | 验证方式 |
 |---|---|---|---|
-| 代码图谱（经线） | 用符号/调用链/blast radius 替代文件检索 | 5 个检索工具、6 条不变式、残余上下文账本 | 图 precision/recall、A/B 工具调用与 token、coverage 缺口 |
-| 组织（纬线） | 六角色 + 写域租约 + 7 道门禁 | 任务卡/交接 schema/独立 Verifier/成本熔断 | org 任务集、一次通过率、写冲突、成本与墙钟 |
+| 代码图谱（弹线） | 用符号/调用链/blast radius 替代文件检索 | 5 个检索工具、6 条不变式、残余上下文账本 | 图 precision/recall、A/B 工具调用与 token、coverage 缺口 |
+| 组织（施工） | 六角色 + 写域租约 + 7 道门禁 | 任务卡/交接 schema/独立 Verifier/成本熔断 | org 任务集、一次通过率、写冲突、成本与墙钟 |
 | Skill（方法） | vendor 顶级方法论，不重写角色 prompt | 三层常驻预算、按角色装载、逐项 A/B | 触发准确率、遵循率、增益 ≥10pp 才保留 |
 
 ## 关键目标（目标值，不是承诺）
@@ -45,7 +45,7 @@
 5. [04 多智能体组织](docs/04-multi-agent-org.md) —— 阈值、角色卡、租约、handoff、7 门禁、度量
 6. [05 Skill 体系](docs/05-skill-system.md) —— 按 star/license 选型、三层预算、A/B 保留制
 7. [06 性能与资源预算](docs/06-performance-budget.md) —— 指标、内存、cache、CI 门禁
-8. [07 验证与评测](docs/07-verification-and-eval.md) —— loom-bench、对比臂、图正确性、外部证明
+8. [07 验证与评测](docs/07-verification-and-eval.md) —— modou-bench、对比臂、图正确性、外部证明
 9. [08 实施路线](docs/08-roadmap.md) —— M0–M5、LOC 预算、不做清单
 10. [09 风险与未决问题](docs/09-risks-and-open-questions.md) —— 14 风险、6 个待拍板、止损条件
 
@@ -82,28 +82,31 @@ rsvg-convert -w 1600 diagrams/02-architecture.svg -o diagrams/02-architecture.pn
 | [02-harness-arch.md](research/02-harness-arch.md) | 11 个竞品架构、多 agent 数据、cache、评测、Node 性能 | 478 行 |
 | [03-codeintel-landscape.md](research/03-codeintel-landscape.md) | 图存储/解析/搜索选型 + 本机实测 + codegraph 盲区补位 | 690 行 |
 | [04-verification.md](research/04-verification.md) | 基准可用性、证据包 schema、外部证明方、红队 | 480 行 |
+| [codegraph 源码笔记](research/evidence/codegraph-source-notes.md) | schema/API/MCP 行为/explore 预算/A-B 原始数字/上游被否决的设计 | 66 行 |
 
 原始 star/license 数据在 `research/stars-*.json`、`research/repo-meta-verify-scout.json`。
 
 ## 这套方案如何被证明（不是自嗨）
 
 1. **官方 harness 本地复算**：SWE-bench Verified（500 实例）、Terminal-Bench 2.0（89 任务）、Aider polyglot，不自研评分器；商业产品无投稿资格，因此公开日志 + 原始数据。
-2. **隐藏测试 + 真实 PR**：loom-bench 的测试不进入上下文，任务来自已合并 PR。
+2. **隐藏测试 + 真实 PR**：modou-bench 的测试不进入上下文，任务来自已合并 PR。
 3. **公开 CI artifact**：每次提交绑定测试/基准结果，commit 可追溯。
 4. **供应链证明**：npm provenance / SLSA / cosign 签名。
 5. **第三方复跑 + 跨 provider**：换机器、换模型（DeepSeek/vLLM/Ollama）各跑一遍。
 6. **反例入库**：失败任务与退化指标公开。
 
-## 需要你拍板（不默认）
+## 已拍板决策（2026-11-28）
 
-| 编号 | 问题 | 影响 |
+| 编号 | 决策 | 结论 |
 |---|---|---|
-| Q1 | 首发平台：Linux/macOS 先行，还是三平台 | 二进制分发与路径处理 |
-| Q2 | 是否允许 tsc/LSP 作为精确层（sidecar） | 图准确率 vs 依赖体积 |
-| Q3 | 默认模型与每任务预算 | 成本/质量曲线 |
-| Q4 | 文档与 CLI 输出语言 | 交互体验 |
-| Q5 | skill 默认开还是关 | 首屏 token 与能力 |
-| Q6 | 组织模式默认自动升级，还是单 agent 起步 | 协作收益 vs 成本 |
+| Q1 | 首发平台 | **仅 Linux**（Ubuntu 24.04+/Debian 12+）；macOS 次里程碑；Windows 只调研 |
+| Q2 | 精确层 | **允许 `tsc`/LSP sidecar**；TS/JS 默认开启、超时自动降级 |
+| Q3 | 模型与预算 | 按成本/质量曲线取拐点：默认 DeepSeek 系 OpenAI 兼容端点，**$0.50/任务、$5/会话**（可配置） |
+| Q4 | 语言 | **CLI 与文档中文**；代码/标识符/JSON 字段英文 |
+| Q5 | skill | **默认开启**内置 9 个；远程 registry 默认关 |
+| Q6 | 组织模式 | **按阈值默认自动升级**；成本 >1.6× 自动降级 |
+
+仍待定：开源 license（Apache-2.0 vs MIT）与商业边界。
 
 ## 仓库结构
 

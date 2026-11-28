@@ -61,17 +61,17 @@
 ## 4. 集成架构
 
 ~~~text
-┌─────────────────────────────── Loom 进程（单进程） ───────────────────────────────┐
+┌─────────────────────────────── Modou 进程（单进程） ───────────────────────────────┐
 │  Org Runtime（角色/DAG/租约/证据）                                                │
 │        │                                                                          │
-│  Retrieval Protocol  (`loom_explore / trace / impact / read / affected`)           │
+│  Retrieval Protocol  (`modou_explore / trace / impact / read / affected`)           │
 │        │  预算器 · 去重账本 · 新鲜度闸门 · 覆盖度自检 · 熔断器                       │
 │  Graph Service（单连接、prepared stmts、worker 查询、releaseMemory）               │
 │        │                                                                          │
 │  codegraph facade（lazy engine）─── 可选 native kernel（.node，失败回退 wasm）      │
 │        │                                                                          │
 │  .codegraph/codegraph.db（上游 schema，只读语义；我们只触发索引/sync）              │
-│  .loom/loom.db（我们的任务/租约/证据/trace；独立文件，ATTACH 只读 join）           │
+│  .modou/modou.db（我们的任务/租约/证据/trace；独立文件，ATTACH 只读 join）           │
 └───────────────────────────────────────────────────────────────────────────────────┘
 ~~~
 
@@ -85,7 +85,7 @@
 **原则：上游数据只读语义，harness 数据独立。**
 
 - `.codegraph/codegraph.db`：我们只通过 `CodeGraph` API 写入（index/sync），**不手工改 schema、不迁移**。启动时校验 `schema_versions`；不匹配 → 触发一次重建索引（可取消）而不是就地 ALTER。
-- `.loom/loom.db`：任务 DAG、写域租约、证据包、会话 trace、覆盖度事件、成本账本。通过 `ATTACH DATABASE ... AS loom` 只读 join 图数据（例如"某任务触碰的符号所在文件 → 依赖测试"），不写回图。
+- `.modou/modou.db`：任务 DAG、写域租约、证据包、会话 trace、覆盖度事件、成本账本。通过 `ATTACH DATABASE ... AS modou` 只读 join 图数据（例如"某任务触碰的符号所在文件 → 依赖测试"），不写回图。
 - 版本 pin：`@colbymchenry/codegraph` 固定为 `1.6.5`（精确版本，非 `^`）。升级流程 = 契约测试（见 `13）+ 全量重建索引 + A/B 复测，三步全过才 bump。
 - 离线：平台二进制与 npm 包走内网镜像；不依赖运行时网络。
 
@@ -95,11 +95,11 @@
 
 | 工具 | 输入 | 输出 | 预算 | 何时用 | 何时禁用 |
 |---|---|---|---|---|---|
-| `loom_explore` | 自然语言问题，或符号/文件名词袋 | 按文件分组的**逐行源码** + 调用路径 + blast radius + 覆盖度信号 | 自适应 8–24K 字符，硬顶 25K | 任何"X 是什么/在哪/怎么工作/要改它" | 纯配置/文档/未索引目录 |
-| `loom_trace` | 两个（或多个）符号名 | 只给路径与每跳边类型（含动态分派跳），源码按需 | 4–8K | "X 如何到达 Y" | 非流程问题 |
-| `loom_impact` | 符号/文件 + depth | 反向依赖、受影响文件、候选测试、风险分 | 6–12K | 改前评估、测试选择 | 探索未知区域 |
-| `loom_read` | 文件 + 行区间（或符号） | 与 Read 完全同格式的片段 | 按需 | 图谱明确未覆盖、或文件已变更 | 能用 explore 时优先 explore |
-| `loom_search` | 正则 + 路径 glob + 上限 | 命中行（截断） | ≤4K | 非代码资产、explore 返回空 | **禁止用于复核 explore 结果** |
+| `modou_explore` | 自然语言问题，或符号/文件名词袋 | 按文件分组的**逐行源码** + 调用路径 + blast radius + 覆盖度信号 | 自适应 8–24K 字符，硬顶 25K | 任何"X 是什么/在哪/怎么工作/要改它" | 纯配置/文档/未索引目录 |
+| `modou_trace` | 两个（或多个）符号名 | 只给路径与每跳边类型（含动态分派跳），源码按需 | 4–8K | "X 如何到达 Y" | 非流程问题 |
+| `modou_impact` | 符号/文件 + depth | 反向依赖、受影响文件、候选测试、风险分 | 6–12K | 改前评估、测试选择 | 探索未知区域 |
+| `modou_read` | 文件 + 行区间（或符号） | 与 Read 完全同格式的片段 | 按需 | 图谱明确未覆盖、或文件已变更 | 能用 explore 时优先 explore |
+| `modou_search` | 正则 + 路径 glob + 上限 | 命中行（截断） | ≤4K | 非代码资产、explore 返回空 | **禁止用于复核 explore 结果** |
 
 ### 6.2 协议不变式（写进系统提示，也用代码强制）
 
@@ -108,7 +108,7 @@
 - **R3 禁止委派探索**：不把"读文件找答案"丢给子 agent；子 agent 只接"已定位的实现/验证"任务。
 - **R4 覆盖度自检**：每次 explore 返回 `coverage` 字段——解析到的符号数、未解析引用数、动态分派跳数、因预算被裁掉的文件数。`coverage` 不足时协议要求升级（trace/impact/read），并上报 `coverage_gap` 事件。
 - **R5 预算**：每次调用有字符上限；每任务有 explore 总预算；跨调用去重（见 `7）。
-- **R6 新鲜度**：响应带 stale banner 时按 banner 指示处理；auto-sync 不可用时对变更文件强制走 `loom_read`。
+- **R6 新鲜度**：响应带 stale banner 时按 banner 指示处理；auto-sync 不可用时对变更文件强制走 `modou_read`。
 
 ### 6.3 输出信封（所有图工具统一）
 
@@ -139,11 +139,11 @@ interface GraphToolResult {
 
 **我们的解法（默认开启，因为上下文由我们拥有）**：
 
-1. **内容寻址账本**：`.loom/loom.db` 存 `(content_hash, symbol_id, first_sent_turn, last_sent_turn)`。同一 `content_hash` 在同一会话内只发一次。
-2. **引用占位**：再次命中时返回 `<<src:sha256:ab12…|lines 40-88|symbol Foo.bar>>`，agent 需要时用 `loom_read --ref` 展开；展开不重复计费（本地展开）。
+1. **内容寻址账本**：`.modou/modou.db` 存 `(content_hash, symbol_id, first_sent_turn, last_sent_turn)`。同一 `content_hash` 在同一会话内只发一次。
+2. **引用占位**：再次命中时返回 `<<src:sha256:ab12…|lines 40-88|symbol Foo.bar>>`，agent 需要时用 `modou_read --ref` 展开；展开不重复计费（本地展开）。
 3. **会话级折叠**：一轮结束把已消费源码折叠为结构引用（节点/边/行号范围），保留可重取能力。
 4. **预算曲线**：任务开始 24K/次，随轮次递减到 8K；总预算超限时只给结构+diff 相关片段。
-5. **度量**：会话末 residual tokens、重复发送率、`loom_read --ref` 展开率；目标 residual ≤ 基线的 1.3×，重复发送 < 5%。
+5. **度量**：会话末 residual tokens、重复发送率、`modou_read --ref` 展开率；目标 residual ≤ 基线的 1.3×，重复发送 < 5%。
 
 > 这是本方案与"直接挂 codegraph MCP"最大的差异：**图谱的价值必须在不膨胀上下文的前提下兑现**。
 
@@ -157,13 +157,13 @@ interface GraphToolResult {
 
 **我们的落地**：
 1. **Framework Packs（声明式规则包）**：每个框架一个 JSON/YAML 包，含检测条件（依赖/文件特征）、路由/绑定/回调规则、正例负例 fixture。内置 packs：Express、NestJS、React、Vue、Django、Rails、Laravel、Spring、ASP.NET、Gin、Actix；可扩展。
-2. **覆盖度命令**：`loom graph coverage` 输出：解析率、未解析引用 top-N、动态跳数、按文件/语言/框架的缺口热力图。
-3. **缺口事件流**：R4 的 `coverage_gap` 写入 `.loom`，按仓库聚合，成为 pack 的迭代输入（这是"图谱越用越准"的闭环）。
-4. **不追求 100%**：目标是 gold task 上"端到端连通率"≥ 80%，缺口一律显式降级到 `loom_read`，并计入指标。
+2. **覆盖度命令**：`modou graph coverage` 输出：解析率、未解析引用 top-N、动态跳数、按文件/语言/框架的缺口热力图。
+3. **缺口事件流**：R4 的 `coverage_gap` 写入 `.modou`，按仓库聚合，成为 pack 的迭代输入（这是"图谱越用越准"的闭环）。
+4. **不追求 100%**：目标是 gold task 上"端到端连通率"≥ 80%，缺口一律显式降级到 `modou_read`，并计入指标。
 
 ## 9. 索引生命周期与性能
 
-- **首启**：后台 `indexAll`（可取消、带进度）；未完成时 `loom_explore` 返回 `indexing` 状态 + 降级读，不阻塞会话。
+- **首启**：后台 `indexAll`（可取消、带进度）；未完成时 `modou_explore` 返回 `indexing` 状态 + 降级读，不阻塞会话。
 - **稳态**：`watch` 监听，300ms debounce；写文件后本地预估失效，下一次查询前 `sync` 该文件（`indexFiles`），避免整树重扫。
 - **并发**：单写者（索引线程）+ 多读者（查询 worker）；`FileLock` 防多进程同时索引；读连接只读。
 - **内存**：查询结果流式返回、不缓存整文件；`releaseMemory()` 在空闲/大查询后调用；kernel worker 池按 cgroup 核数；LRU 上限可配。
@@ -174,6 +174,13 @@ interface GraphToolResult {
 | 1 万行 / 100 文件 | < 2s | < 100ms | < 50ms | < 150MB |
 | 10 万行 / 1k 文件 | < 15s | < 150ms | < 200ms | < 400MB |
 | 100 万行 / 10k 文件 | < 180s | < 300ms | < 400ms | < 1.2GB |
+
+### 9.1 精确层 sidecar（Q2 已拍板）
+
+- **默认**：TS/JS 仓库 `graph.precision = "tsc"`；启动时跑一次 `tsc --noEmit`，并把 LSP 的 definition/reference/implementation 作为第二真值，补 codegraph 的类型级盲区（重载、泛型、类型推断）。
+- **成本**：独立子进程、按需启动、空闲 60s 退出；内存上限 200MB（计入 06 章预算）；`modou doctor` 检查 `tsc` 版本与 tsconfig。
+- **降级**：8s 超时或结果不完整 → 回退语法级结果，记 `precision_fallback` 指标，不阻塞查询。
+- **边界**：只用于**校验与补边**，不替代图查询；sidecar 原始输出不进 prompt，先进 GraphToolResult 信封。
 
 ## 10. 角色 × 图谱接线
 
@@ -194,8 +201,8 @@ interface GraphToolResult {
 | 索引陈旧 | stale banner / `isIndexStale()` | 触发 sync；必要时拒绝从变更文件出源码 |
 | 索引损坏/锁冲突 | SQLite 错误码 / `FileLock` | 关闭重开；失败则重建索引（保留旧库备份） |
 | kernel ABI 不匹配 | loader 返回 null | 静默回退 wasm，计 `kernel_fallback` 指标 |
-| 超大文件 | file.size > 4MB | 跳过并记录；`loom_read` 兜底 |
-| 不支持语言 | 无 grammar | 文件级跳过；`loom_search` 兜底 |
+| 超大文件 | file.size > 4MB | 跳过并记录；`modou_read` 兜底 |
+| 不支持语言 | 无 grammar | 文件级跳过；`modou_search` 兜底 |
 | Monorepo 多根 | 多个 `.codegraph/` | 按 cwd 最近索引；跨根用 `projectPath` |
 | 工具被滥用（复核式 grep） | `anti_pattern_events` | 提示纠正；连续 3 次则收紧工具面 |
 

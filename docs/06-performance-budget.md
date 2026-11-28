@@ -1,6 +1,6 @@
 # 06 性能与资源预算：把"快和省"变成可测的硬指标
 
-> 图：`diagrams/06-budget-envelope.dot`
+> 图：预算包络以 §3 表为准（不单独出静态图，避免维护成本）；分层见 `diagrams/02-architecture.dot`
 > 原则：**先定预算，再写代码**；每个模块有内存/时延/依赖上限，超了必须砍功能，不是加机器。
 
 ## 1. 为什么专门有一章
@@ -15,7 +15,7 @@
 
 - **硬件基线**：Intel Core Ultra 7 155H / 22 线程 / 30GiB / Linux 6.6（本机）；另记录一台 4 核 8GB 低配机作为"低配红线"。
 - **仓库样本**：S = 1 万行 TS（约 300 文件）；M = 10 万行（约 2,000 文件）；L = 100 万行（约 15,000 文件，取真实 OSS 仓库）。
-- **测量工具**：`hyperfine`（冷/热启动）、`/usr/bin/time -v`（峰值 RSS）、`node --cpu-prof`、`heaptrack`、`perf stat`、`strace -c`、SQLite `EXPLAIN QUERY PLAN`、自建 `loom doctor --bench`。
+- **测量工具**：`hyperfine`（冷/热启动）、`/usr/bin/time -v`（峰值 RSS）、`node --cpu-prof`、`heaptrack`、`perf stat`、`strace -c`、SQLite `EXPLAIN QUERY PLAN`、自建 `modou doctor --bench`。
 - **统计口径**：每项 ≥5 次，报中位数与 p95；冷启动前清 page cache（`echo 3 > /proc/sys/vm/drop_caches`，需 root，CI 用容器）。
 - **禁止**：用"感觉快了"、用单次跑分、用不同机器对比、用未 pin 版本的依赖对比。
 
@@ -25,8 +25,8 @@
 
 | 指标 | 目标（基线机） | 低配红线（4C/8G） | 测量点 |
 |---|---|---|---|
-| `loom --version` 冷启动 | ≤ 80 ms | ≤ 150 ms | hyperfine |
-| `loom run` 到首个模型请求发出 | ≤ 1.2 s | ≤ 2.5 s | 打点 |
+| `modou --version` 冷启动 | ≤ 80 ms | ≤ 150 ms | hyperfine |
+| `modou run` 到首个模型请求发出 | ≤ 1.2 s | ≤ 2.5 s | 打点 |
 | 工具调用往返（本地） | ≤ 50 ms p95 | ≤ 120 ms | 打点 |
 | 图谱查询 explore（M 仓库） | ≤ 120 ms p95 | ≤ 300 ms | 打点 |
 | 图谱查询 impact 深度 3 | ≤ 80 ms p95 | ≤ 200 ms | 打点 |
@@ -145,4 +145,4 @@
 
 `scripts/bench/run.sh` 输出 JSON：`{commit, machine, repo, cold_start_ms, first_token_ms, index_s, index_peak_rss_mb, explore_p50/p95_ms, impact_p95_ms, session_rss_50turns_mb, tool_calls, tokens, cost}`，进 `bench/results/<date>/` 并纳入 git，形成可对比的历史曲线。
 
-> 没有基线数字的"高性能"是修辞；本章的验收标准是"`loom doctor --bench` 能跑出与本文目标表对照的数字"。
+> 没有基线数字的"高性能"是修辞；本章的验收标准是"`modou doctor --bench` 能跑出与本文目标表对照的数字"。

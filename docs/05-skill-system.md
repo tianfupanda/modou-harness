@@ -11,6 +11,8 @@
 4. **可执行的必须做成 code tool，不做成 skill。** semgrep（LGPL-2.1）、trufflehog（AGPL-3.0）、playwright-mcp、serena 等只能子进程/用户自装/可选插件；AGPL/LGPL 不能静态链接进发布物。
 5. **spec 流程四选一，不叠加。** superpowers / spec-kit / OpenSpec / BMAD 都会打断彼此；本方案选 **spec-kit 模板（MIT）** 做`spec→plan→tasks`，选 **superpowers** 做执行纪律。
 
+6. **Q5 已拍板（2026-11-28）：内置 skill 默认开启**（9 个纯 Markdown、零依赖方法论，pin commit + sha256）；远程 registry 仍默认关闭，开启需签名与显式配置。
+
 ## 2. 什么是 skill（本方案定义）
 
 ~~~text
@@ -28,7 +30,7 @@ skill = 触发条件 + 方法论正文（Markdown）+ 可选脚本 + 可选资�
 name: test-driven-development
 description: 在写实现前先写失败测试，红-绿-重构；适用于新增行为、修 bug
 license: MIT
-compatibility: [loom>=0.1, claude-code, codex]
+compatibility: [modou>=0.1, claude-code, codex]
 metadata: { source: obra/superpowers, commit: <sha>, stars: 328706 }
 allowed-tools: [file_read, file_edit, shell, test]
 ---
@@ -102,7 +104,7 @@ Agent Skills 的官方口径是"description 预算约为上下文的 1%"。常�
 | awesome-copilot / cursorrules 集合 | 41,646 / 41,200 | 规则集合非 skill 形态，且部分停更；只做参考 |
 | serena | 31,778 | LSP 符号服务与自研图谱正面竞争，GPL-3.0+ 且需常驻；只在"精确重构"场景作为可选 sidecar |
 | semgrep / trufflehog 内置 | 18,031 / 29,763 | LGPL/AGPL 传染性；只允许外部进程调用 |
-| Graphiti / 记忆类框架 | — | 与 `.loom/loom.db` 的 evidence 表重复，且引入外部服务 |
+| Graphiti / 记忆类框架 | — | 与 `.modou/modou.db` 的 evidence 表重复，且引入外部服务 |
 
 ## 5. Skill 运行时
 
@@ -110,19 +112,19 @@ Agent Skills 的官方口径是"description 预算约为上下文的 1%"。常�
 resolve(role, task, repo_signals) →
   1. 角色默认包（静态）
   2. 仓库信号匹配（package.json 有 react → 前端包；有 prisma → 数据包）
-  3. 显式覆盖（loom.toml [skills] enable/disable）
+  3. 显式覆盖（modou.toml [skills] enable/disable）
   4. 预算裁剪（总 skill 正文 ≤ 8K token，超出按优先级截断并记录）
 ~~~
 
-- **优先级**：项目 `.loom/skills/*.md` > 用户 `~/.loom/skills` > 内置 > 远程 registry。
-- **项目内 skill 视为不可信输入**：默认只读、需 `loom skills trust` 显式信任；防止 prompt injection 通过仓库文件进入系统提示。
+- **优先级**：项目 `.modou/skills/*.md` > 用户 `~/.modou/skills` > 内置 > 远程 registry。
+- **项目内 skill 视为不可信输入**：默认只读、需 `modou skills trust` 显式信任；防止 prompt injection 通过仓库文件进入系统提示。
 - **冲突检测**：同一 `name` 多来源 → 报错并列出来源，不静默覆盖。
 - **版本锁定**：内置 skill 随 npm 包发版（semver + sha256）；远程 skill 必须带 `integrity`。
-- **禁用**：`loom.toml [skills] disabled = [...]`；CI 环境默认禁用所有网络型 skill。
+- **禁用**：`modou.toml [skills] disabled = [...]`；CI 环境默认禁用所有网络型 skill。
 
 ## 6. 分发与合规
 
-- 内置包：`@loom/skills@0.1.0`，含 `skills/<name>/SKILL.md + scripts/ + LICENSE`；npm provenance（SLSA）。
+- 内置包：`@modou/skills@0.1.0`，含 `skills/<name>/SKILL.md + scripts/ + LICENSE`；npm provenance（SLSA）。
 - 第三方 vendor：保留原 LICENSE 与 NOTICE，`THIRD_PARTY_NOTICES.md` 记录 repo/commit/文件清单。
 - 远程 registry：默认关闭；开启需 `registry.url + registry.pubkey`，校验签名后才加载。
 - 遥测：skill 触发次数（本地聚合），默认不上传。

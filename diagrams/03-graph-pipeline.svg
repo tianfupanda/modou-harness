@@ -109,7 +109,7 @@
 <title>tool</title>
 <path fill="#e8f1e4" stroke="#5b6b7c" d="M897.28,-72.84C897.28,-72.84 703.84,-72.84 703.84,-72.84 697.84,-72.84 691.84,-66.84 691.84,-60.84 691.84,-60.84 691.84,-35.16 691.84,-35.16 691.84,-29.16 697.84,-23.16 703.84,-23.16 703.84,-23.16 897.28,-23.16 897.28,-23.16 903.28,-23.16 909.28,-29.16 909.28,-35.16 909.28,-35.16 909.28,-60.84 909.28,-60.84 909.28,-66.84 903.28,-72.84 897.28,-72.84"/>
 <text xml:space="preserve" text-anchor="middle" x="800.56" y="-51" font-family="Source Han Mono SC" font-size="10.00">agent tool call</text>
-<text xml:space="preserve" text-anchor="middle" x="800.56" y="-39" font-family="Source Han Mono SC" font-size="10.00">loom_explore / trace / impact</text>
+<text xml:space="preserve" text-anchor="middle" x="800.56" y="-39" font-family="Source Han Mono SC" font-size="10.00">modou_explore / trace / impact</text>
 </g>
 <!-- tool&#45;&gt;funnel -->
 <g id="edge5" class="edge">

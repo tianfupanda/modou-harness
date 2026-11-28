@@ -24,6 +24,8 @@
 | 涉及安全/权限/支付/数据迁移 | 组织 + 强制独立 Verifier + 人工审批 |
 | 纯调查/定位（不改代码） | 单 agent + 图谱（不派生子 agent 探索） |
 
+> **Q6 已拍板（2026-11-28）：默认按上表阈值自动升级**，用户不需要手动"打开组织"；但 <30 行单文件路径永远单 agent，且成本超 1.6× 自动降级。
+>
 > 这条阈值直接回应"最小代码、别过度设计"：组织是**工具**，不是默认宗教。
 
 ## 2. 组织结构
@@ -127,7 +129,7 @@ type Handoff =
   | { kind: 'merge';    tasks: string[]; commit: string; regression: CommandResult[] };
 ~~~
 
-- 每次 handoff 落 `.loom/loom.db`，带 `from/to/task/created_at`，可审计。
+- 每次 handoff 落 `.modou/modou.db`，带 `from/to/task/created_at`，可审计。
 - 拒绝理由用枚举：`MISSING_ACCEPTANCE`、`DIFF_TOO_LARGE`、`OUT_OF_SCOPE`、`TEST_FLAKY`、`EVIDENCE_INCOMPLETE`、`REGRESSION`、`SECURITY`。
 - 自然语言"我改好了"不是 handoff；缺 schema 直接打回。
 

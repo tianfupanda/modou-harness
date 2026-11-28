@@ -1,13 +1,13 @@
 # 08 实施路线与最小代码预算
 
-> 图：`diagrams/08-milestones.dot`
+> 图：`diagrams/08-roadmap.puml`（M0–M5 甘特图）
 > 目标：用**最少的代码**换**可验证的能力**。每个里程碑都有可运行的产物和退出标准，不做"先搭框架后填功能"。
 
 ## 1. 总体策略
 
 - **一条竖切先跑通**：M1 就交付"能在一个真实仓库里改一个文件并通过测试"的端到端 CLI，而不是先写 12 个模块的骨架。
 - **图谱早于组织**：图谱是单人也能验证的能力；组织是放大器，底座不稳时放大的是混乱。
-- **每个里程碑可 dogfood**：用 Loom 改 Loom 自己的代码，从 M1 开始。
+- **每个里程碑可 dogfood**：用 Modou 改 Modou 自己的代码，从 M1 开始。
 - **LOC 预算即设计约束**：超预算先砍功能，不砍验证。
 
 ## 2. 里程碑
@@ -17,16 +17,17 @@
 - 仓库骨架（`package.json`、`tsconfig`、`vitest`、CI）；
 - `scripts/bench/run.sh` 空跑通，产出 JSON；
 - 架构决策记录（ADR-001 单进程、ADR-002 图谱嵌入、ADR-003 仅 OpenAI 兼容、ADR-004 不 vendor 全量 skill）；
-- codegraph pin 1.6.5 并跑通 `init/index/explore`。
+- codegraph pin 1.6.5 并跑通 `init/index/explore`；
+- 平台基线：Ubuntu 24.04 + Node 24，CI 仅 Linux（Q1 已拍板）。
 
-退出标准：`loom doctor` 能报告 Node 版本、codegraph 版本、SQLite 版本、内存基线；CI 绿。
+退出标准：`modou doctor` 能报告 Node 版本、codegraph 版本、SQLite 版本、内存基线；CI 绿。
 
 ### M1 竖切（3 周）——"能改一个文件"
 范围：cli、session、model（OpenAI 兼容）、tools（file_read/edit/write、shell、test）、graph（explore/read 等价）、最小 TUI/流式输出。
 不做：多 agent、skill 运行时、trace/impact、eval。
 退出标准：
 - 在 3 个真实 TS 仓库完成"改一个函数并通过测试"任务 ≥ 8/10；
-- `loom --version` ≤ 80ms，空会话 RSS ≤ 120MB；
+- `modou --version` ≤ 80ms，空会话 RSS ≤ 120MB；
 - 工具调用有硬顶与结构化错误；
 - 证据包（run.json）落盘。
 
@@ -47,14 +48,14 @@
 - 熔断/降级路径有测试。
 
 ### M4 Skill 与评测（2 周）
-范围：SKILL.md 加载器、9 个内置 skill、skill A/B、loom-bench（smoke 12 + core 60）、官方 harness 接入（SWE-bench 子集）。
+范围：SKILL.md 加载器、9 个内置 skill、skill A/B、modou-bench（smoke 12 + core 60）、官方 harness 接入（SWE-bench 子集）。
 退出标准：
 - 内置 skill 触发准确率 ≥ 90%；
 - 有/无 skill 对比达标（≥10 个百分点才保留）；
 - core 集可一键复跑并产出报告。
 
 ### M5 性能与发布（2 周）
-范围：性能门禁、低配机验证、npm provenance、SBOM、文档、`loom eval` 报告、Windows 评估（先出调研不承诺）。
+范围：性能门禁、低配机验证、npm provenance、SBOM、文档、`modou eval` 报告、Windows 评估（先出调研不承诺）。
 退出标准：
 - 06 章全部目标达标或书面降级；
 - 第三方复跑一次；
@@ -111,7 +112,7 @@ M0 ──► M1（竖切）──► M2（图谱协议）──► M3（组织�
 - 插件市场与远程 skill 安装（只留格式兼容）；
 - 向量检索与 embedding 索引（实验开关也不做，留 ADR）；
 - 多 provider 原生适配（只做 OpenAI 兼容）；
-- Windows 首发（先 Linux/macOS，Windows 只做兼容性调研）；
+- 三平台同步首发（Q1 已拍板：**只发 Linux**，macOS 次里程碑，Windows 仅兼容性调研）；
 - 自研 parser / 自建图数据库 / 自研 LSP；
 - 自动合并到主分支（必须人工 approve）。
 

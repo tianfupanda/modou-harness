@@ -1,11 +1,11 @@
-digraph loom_architecture {
-  graph [rankdir=LR, splines=ortho, nodesep=0.35, ranksep=0.55, pad=0.25, bgcolor="white", fontname="Source Han Mono SC", fontsize=11, label="Loom 总体架构（单进程，无网络依赖的本地优先设计）", labelloc=t, fontsize=15];
+digraph modou_architecture {
+  graph [rankdir=LR, splines=ortho, nodesep=0.35, ranksep=0.55, pad=0.25, bgcolor="white", fontname="Source Han Mono SC", fontsize=11, label="Modou 总体架构（单进程，无网络依赖的本地优先设计）", labelloc=t, fontsize=15];
   node [shape=box, style="rounded,filled", fontname="Source Han Mono SC", fontsize=10, color="#5b6b7c", fillcolor="#eef3f8", penwidth=1.1];
   edge [color="#7b8794", arrowsize=0.7, fontname="Source Han Mono SC", fontsize=9];
 
   subgraph cluster_client {
     label="入口"; style="rounded,dashed"; color="#9aa7b4"; fontname="Source Han Mono SC";
-    cli [label="CLI / TUI\nloom run · graph · eval", width=2.63, height=0.69, fixedsize=true, fillcolor="#dbe9f6"];
+    cli [label="CLI / TUI\nmodou run · graph · eval", width=2.63, height=0.69, fixedsize=true, fillcolor="#dbe9f6"];
   }
 
   subgraph cluster_core {
@@ -38,7 +38,7 @@ digraph loom_architecture {
   subgraph cluster_ext {
     label="可扩展与持久化"; style="rounded,dashed"; color="#9aa7b4"; fontname="Source Han Mono SC";
     skills [label="Skill 加载器\nSKILL.md · 角色包", width=1.99, height=0.69, fixedsize=true, fillcolor="#f0f0f0"];
-    store [label=".loom/loom.db\ntasks · leases · evidence · costs", width=3.52, height=0.69, fixedsize=true, shape=cylinder, fillcolor="#e4e4e4"];
+    store [label=".modou/modou.db\ntasks · leases · evidence · costs", width=3.52, height=0.69, fixedsize=true, shape=cylinder, fillcolor="#e4e4e4"];
   }
 
   cli -> sess [label="命令"];

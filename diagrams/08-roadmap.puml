@@ -1,7 +1,7 @@
 @startgantt
 skinparam defaultFontName "Source Han Mono SC"
 Project starts 2026-12-01
-title Loom 实施路线（13 周，单人 + agent 团队）
+title Modou 实施路线（13 周，单人 + agent 团队）
 
 [M0 基线 1w] starts 2026-12-01 and lasts 5 days
 [M1 竖切 3w] starts at [M0 基线 1w]'s end and lasts 15 days

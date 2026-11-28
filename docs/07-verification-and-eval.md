@@ -17,12 +17,12 @@
 | L1 单元/属性 | 组件逻辑正确 | vitest、fast-check 属性测试、golden files | 任何人本地跑 |
 | L2 集成 | 工具/图谱/会话串起来能用 | 真实仓库端到端脚本、隐藏测试 | CI 日志 |
 | L3 图正确性 | 图谱的边/符号没瞎编 | 与 tsc/LSP 真值对比 precision/recall；差分测试；覆盖率审计 | 第三方用同脚本复跑 |
-| L4 任务效果 | 真的能完成编程任务 | SWE-bench Verified 子集、Terminal-Bench、自建 loom-bench | 官方 harness / 复跑 |
+| L4 任务效果 | 真的能完成编程任务 | SWE-bench Verified 子集、Terminal-Bench、自建 modou-bench | 官方 harness / 复跑 |
 | L5 性能资源 | 快且省 | hyperfine、time -v、heaptrack、perf | 任意同硬件机器 |
 | L6 交付可信 | 产物没被篡改、来源可溯 | npm provenance/SLSA、cosign 签名、commit pin、SBOM | 签名验证工具 |
 | L7 真实采用 | 有人真的用 | 早期用户、issue/PR 数据、留存 | 公开数据 |
 
-## 3. 评测集设计（loom-bench）
+## 3. 评测集设计（modou-bench）
 
 ### 3.1 任务来源（原始素材，不用二手整理）
 
@@ -79,7 +79,7 @@
 
 1. **真值对比（TS）**：取 200 个符号，用 `tsc --declaration` + LSP 得到定义/引用/实现，与图谱边对比，算 precision/recall；目标 precision ≥ 0.95、recall ≥ 0.85（语法级解析的合理上限）。
 2. **差分测试**：同一查询分别走图谱与"全仓 grep + 人工规则"，结果差异逐条解释；无法解释的差异记为 bug。
-3. **覆盖率审计**：`loom graph coverage` 输出 unresolved 比例、动态分派洞数量；端到端连通率 ≥ 80%（03 章目标）。
+3. **覆盖率审计**：`modou graph coverage` 输出 unresolved 比例、动态分派洞数量；端到端连通率 ≥ 80%（03 章目标）。
 4. **新鲜度测试**：改文件后 1 秒内查询必须反映（或明确标 stale）；随机 50 次改动验证。
 5. **跨语言抽样**：Python/Go 各 50 个符号人工抽检（由第三方做，避免自证）。
 6. **回归集**：把历史上出过的图谱错误固化为测试（错误边、漏边、错文件）。
@@ -101,7 +101,7 @@
 | 隐藏测试 | 任务自带、模型不可见 | 防背答案/防过拟合 |
 | 上游项目自身 CI | codegraph 仓库的测试与 benchmark 结果（pin 版本） | 我们没改它 |
 | npm provenance / SLSA | `npm publish --provenance` 生成 attestation | 密码学证明构建来源 |
-| 第三方复跑 | 外部评估者按其环境跑 `loom-bench` + `bench/run.sh` | 独立环境、独立数据 |
+| 第三方复跑 | 外部评估者按其环境跑 `modou-bench` + `bench/run.sh` | 独立环境、独立数据 |
 | 跨 provider 复跑 | 同任务在 DeepSeek/Qwen/Llama 上各跑一遍 | 排除"只对一个模型调优" |
 | 真实用户数据 | 早期用户的任务成功率/留存（匿名聚合） | 外部行为，不是自评 |
 | 安全审计 | 第三方对工具沙箱/权限/密钥处理出报告 | 独立攻击视角 |
