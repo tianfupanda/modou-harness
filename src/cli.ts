@@ -250,6 +250,9 @@ async function main(): Promise<ExitCode> {
         // 独立验证结果（04 §7 G4）。漏掉这个字段会让所有下游评测读到 null，
         // 于是"验证到底跑没跑"无从判断。
         verify: r.verify,
+        // 残余上下文治理与反模式的实测记账（03 §7 度量项）。
+        // 漏掉这个字段会让下游读到 null，无法判断去重/R2 到底有没有生效。
+        ledger: session.ledgerStats(),
       })),
     }, null, 2) + '\n');
   } else if (!o.plain) {

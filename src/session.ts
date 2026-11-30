@@ -130,6 +130,12 @@ export class Session {
   }
 
   getTasks(): TaskItem[] { return this.ctx.tasks; }
+
+  /** 残余上下文治理与反模式的实测记账（03 §7 度量项）。 */
+  ledgerStats() {
+    const l = this.ctx.ledger as ContentLedger | undefined;
+    return l?.snapshot?.() ?? { savedChars: 0, sentFragments: 0, repeats: 0, antiPatterns: {}, coverageGaps: {} };
+  }
   getUsage(): Usage { return this.usage; }
 
   /** 单次用户输入 → 完整 agent 循环直到 finish 或无 tool_use。 */
