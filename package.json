@@ -27,7 +27,9 @@
     "test:skill": "node tools/skill-trigger-eval.mjs",
     "test:real": "node tools/m1-real-eval.mjs --tasks 7",
     "check:graph": "node tools/graph-correctness.mjs",
-    "check:perf": "node tools/bench.mjs"
+    "check:perf": "node tools/bench.mjs",
+    "sbom": "node tools/sbom.mjs --out sbom.cdx.json",
+    "check:lowspec": "node tools/lowspec-bench.mjs"
   },
   "dependencies": {
     "@colbymchenry/codegraph": "1.6.5"

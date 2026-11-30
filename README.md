@@ -76,6 +76,7 @@
 22. [21 Skill 系统](docs/21-skill-system.md) —— 用真实上游格式验证；**05 章三条预算假设与真实生态不符**
 23. [22 真实仓库评测](docs/22-real-repo-eval.md) —— 7 任务跨 5 模块全过；**又抓到 3 个 harness bug，1/2→7/7 主要是修工具**
 24. [23 M5 发布准备](docs/23-m5-release.md) —— 启动 p95 90→25ms（.mjs 入口）、体积比分档、图正确性 1.000/0.977（**前两次测量都错了**）
+25. [24 SBOM 与低配验证](docs/24-sbom-lowspec.md) —— CycloneDX 交叉验证（官方工具丢 scope）、4C/8G cgroup 实测三项全过
 
 ## 图表（专业工具绘制，源文件可改）
 

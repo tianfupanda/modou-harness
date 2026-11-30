@@ -1,0 +1,160 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:77b49ab0-5c01-480e-a709-8885ea73c8e2",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-11-30T10:35:06.346Z",
+    "tools": [
+      {
+        "vendor": "modou",
+        "name": "tools/sbom.mjs",
+        "version": "0.1.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "bom-ref": "pkg:npm/modou-cli@0.1.0",
+      "name": "modou-cli",
+      "version": "0.1.0",
+      "purl": "pkg:npm/modou-cli@0.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40colbymchenry/codegraph@1.6.5",
+      "name": "@colbymchenry/codegraph",
+      "version": "1.6.5",
+      "purl": "pkg:npm/%40colbymchenry/codegraph@1.6.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "Iups31HYMwfi1vJ//0DvcgF25F3IEbnEMp0yRsS1tOHaH4lhtiEZWlWwIP1iPt9P9nKMqMV1parH4/ZAljwkVg=="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40colbymchenry/codegraph-linux-x64@1.6.5",
+      "name": "@colbymchenry/codegraph-linux-x64",
+      "version": "1.6.5",
+      "purl": "pkg:npm/%40colbymchenry/codegraph-linux-x64@1.6.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "QROujP4QAJv33tHHLtndGiFWXYippzmIbnaWC7FxQQ5BY+/+JrAIOobQBwVrI4J+h7Pc1pB15jFWCTWFC30Baw=="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40types/node@24.19.4",
+      "name": "@types/node",
+      "version": "24.19.4",
+      "purl": "pkg:npm/%40types/node@24.19.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw=="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/typescript@5.9.3",
+      "name": "typescript",
+      "version": "5.9.3",
+      "purl": "pkg:npm/typescript@5.9.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/undici-types@7.24.6",
+      "name": "undici-types",
+      "version": "7.24.6",
+      "purl": "pkg:npm/undici-types@7.24.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg=="
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:npm/modou-cli@0.1.0",
+      "dependsOn": [
+        "pkg:npm/%40colbymchenry/codegraph@1.6.5"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40colbymchenry/codegraph@1.6.5",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40colbymchenry/codegraph-linux-x64@1.6.5",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40types/node@24.19.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/typescript@5.9.3",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/undici-types@7.24.6",
+      "dependsOn": []
+    }
+  ]
+}
