@@ -20,10 +20,13 @@
 //
 // 用法：node tools/graph-correctness.mjs <repo> [--sample 50] [--json out.json]
 import { writeFileSync } from 'node:fs';
+import { resolve as resolvePath } from 'node:path';
 import { verdict } from './lib.mjs';
 import { join } from 'node:path';
 
-const repo = process.argv[2];
+// 必须 resolve 成绝对路径：传 "." 时，后面 join(repo,'node_modules','typescript') 会变成
+// "node_modules/typescript"，动态 import 会当成裸包名解析并报 ERR_MODULE_NOT_FOUND。
+const repo = resolvePath(process.argv[2] ?? '.');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? Number(process.argv[i + 1]) : d; };
 const SAMPLE = arg('--sample', 50);
 const jsonOut = process.argv.includes('--json') ? process.argv[process.argv.indexOf('--json') + 1] : null;

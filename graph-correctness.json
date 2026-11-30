@@ -1,0 +1,309 @@
+{
+  "schema": "modou/graph-correctness/v1",
+  "created_at": "2026-11-30T11:50:13.886Z",
+  "repo": "/home/xiongyan/Projects/open-source/modou",
+  "method": "codegraph incoming edges vs TypeScript language service findReferences（±2 行容差）",
+  "sample_requested": 60,
+  "sample_used": 60,
+  "skipped": 19,
+  "tp": 33,
+  "fp": 1,
+  "fn": 0,
+  "precision": 0.971,
+  "recall": 1,
+  "targets": {
+    "precision": 0.95,
+    "recall": 0.85
+  },
+  "meets": true,
+  "verdict": "PRECISION_OK+RECALL_OK",
+  "per_symbol": [
+    {
+      "name": "parseArgs",
+      "file": "src/cli.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "sha",
+      "file": "src/evidence.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "loadCodegraph",
+      "file": "src/graph.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "pidAlive",
+      "file": "src/journal.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "failureClass",
+      "file": "src/longrun.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "readModelConfig",
+      "file": "src/model.ts",
+      "graph": 3,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "globToRe",
+      "file": "src/org.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "inferAcceptanceCommands",
+      "file": "src/planner.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "systemPrompt",
+      "file": "src/session.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "parseTestCountsLazy",
+      "file": "src/tools.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "width",
+      "file": "src/tui.ts",
+      "graph": 3,
+      "truth": 3,
+      "matched": 3
+    },
+    {
+      "name": "parseTestCounts",
+      "file": "src/verify.ts",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "repo",
+      "file": "test/longrun.test.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "realRepo",
+      "file": "test/orchestrate.test.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "fixture",
+      "file": "test/unit.test.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "existsSyncSafe",
+      "file": "test/verify.test.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "nextTurn",
+      "file": "src/dedup.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "feed",
+      "file": "test/screen.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "main",
+      "file": "src/cli.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "gitInfo",
+      "file": "src/evidence.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "at",
+      "file": "src/journal.ts",
+      "graph": 3,
+      "truth": 3,
+      "matched": 3
+    },
+    {
+      "name": "envHash",
+      "file": "src/longrun.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "ctxFor",
+      "file": "src/orchestrate.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "inScope",
+      "file": "src/org.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "extractJson",
+      "file": "src/planner.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "buildSkillSection",
+      "file": "src/session.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "parseFrontmatter",
+      "file": "src/skills.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "wrap",
+      "file": "src/tui.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "fakeSession",
+      "file": "test/orchestrate.test.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "hash",
+      "file": "src/dedup.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "csi",
+      "file": "test/screen.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "buildEvidence",
+      "file": "src/evidence.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "open",
+      "file": "src/graph.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "create",
+      "file": "src/journal.ts",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "runAccept",
+      "file": "src/longrun.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "resolveModel",
+      "file": "src/model.ts",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "evFor",
+      "file": "src/orchestrate.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "scopeOverlap",
+      "file": "src/org.ts",
+      "graph": 3,
+      "truth": 3,
+      "matched": 3
+    },
+    {
+      "name": "validatePlan",
+      "file": "src/planner.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "getTasks",
+      "file": "src/session.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "validateMeta",
+      "file": "src/skills.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    }
+  ]
+}
