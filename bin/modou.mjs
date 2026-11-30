@@ -32,6 +32,8 @@ const HELP = `墨斗 Modou ${VERSION} —— 以代码图谱定线的 CLI 编程
       --plan-only           只读模式，不允许改文件
       --allow-shell         允许白名单外的命令
       --verify              任务结束后跑独立验证（G4）
+      --approve <net:host|path>
+                            签发一次性 capability：允许出网到 host 或写受保护路径
       --skill <a,b|*>       激活指定 skill 的正文
       --tier <t>            haiku|sonnet|opus|reasoning
       --max-turns <n>       最大轮次（默认 40）

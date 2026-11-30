@@ -1,0 +1,126 @@
+// 授权门测试（12 §5.8 / 09 §R17）。
+//
+// 核心风险：沙箱断网只是"网络不通"，不是"显式拒绝"。
+// 沙箱一降级（bwrap 不可用，实测 CI runner 常见），`git push` 就会真的发出去。
+// 所以必须有能力级判定 + 一次性 capability，且**默认拒绝**。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { classifyCommand, classifyPath, ApprovalGate, hostFromUrl } from '../src/approval.ts';
+import { dispatch } from '../src/tools.ts';
+
+// ── 能力判定：按能力不按二进制名 ────────────────────────────
+test('classify: git push 是 R2（按能力识别，不是按 git 这个二进制）', () => {
+  assert.equal(classifyCommand('git push origin master').level, 'R2');
+  assert.equal(classifyCommand('git status').level, 'R0', 'git status 不出网，不该拦');
+});
+
+test('classify: 包管理器会出网', () => {
+  for (const c of ['npm install', 'pnpm add x', 'yarn publish', 'pip install requests', 'cargo add serde', 'go get x']) {
+    assert.equal(classifyCommand(c).level, 'R2', `${c} 应当被判 R2`);
+  }
+  assert.equal(classifyCommand('npm test').level, 'R0', 'npm test 本地执行，不该拦');
+});
+
+test('classify: 内联脚本里的网络模块也要识别（白名单挡不住）', () => {
+  assert.equal(classifyCommand('node -e "fetch(1)"').level, 'R2');
+  assert.equal(classifyCommand('python3 -c "import requests"').level, 'R2');
+});
+
+test('classify: curl/wget 的 host 要正确提取', () => {
+  assert.equal(classifyCommand('curl -s http://x.com/p').need?.host, 'x.com');
+  assert.equal(classifyCommand('curl --header a:b https://api.github.com/x').need?.host, 'api.github.com');
+});
+
+test('classify: force push / 删远端分支是 R3（永不自动）', () => {
+  assert.equal(classifyCommand('git push -f origin main').level, 'R3');
+  assert.equal(classifyCommand('git push --force origin main').level, 'R3');
+  assert.equal(classifyCommand('git push --delete origin feat').level, 'R3');
+  assert.equal(classifyCommand('gh repo delete x/y').level, 'R3');
+});
+
+test('classifyPath: CI 配置 / 密钥 / git 配置是 R2', () => {
+  for (const p of ['.github/workflows/ci.yml', '.gitcode/workflows/ci.yml', '.env.local', '.git/config', 'secrets/k.txt']) {
+    assert.equal(classifyPath(p).level, 'R2', `${p} 应受保护`);
+  }
+  assert.equal(classifyPath('src/a.ts').level, 'R1');
+});
+
+// ── capability：一次性、默认拒绝 ────────────────────────────
+test('capability: 未签发时 consume 返回 false（默认拒绝）', () => {
+  const g = new ApprovalGate();
+  assert.equal(g.consume('api.github.com'), false);
+});
+
+test('capability: 签发后可用一次，第二次失效', () => {
+  const g = new ApprovalGate();
+  g.grant('api.github.com', 'r1', 's1');
+  assert.equal(g.consume('api.github.com'), true);
+  assert.equal(g.consume('api.github.com'), false, '一次性：用掉必须失效');
+});
+
+test('capability: host 不匹配不放行', () => {
+  const g = new ApprovalGate();
+  g.grant('a.com', 'r1', 's1');
+  assert.equal(g.consume('b.com'), false);
+});
+
+test('capability: * 通配可用于无 host 的场景', () => {
+  const g = new ApprovalGate();
+  g.grant('*', 'r1', 's1');
+  assert.equal(g.consume('<unspecified>'), true);
+});
+
+test('capability: 未指定 host 时，非通配 capability 不放行（默认拒绝）', () => {
+  // 回归：初版把 '<unspecified>' 当成通配，签 wronghost.com 也能放行 git push，
+  // 与"默认拒绝"完全相反。
+  const g = new ApprovalGate();
+  g.grant('wronghost.com', 'r1', 's1');
+  assert.equal(g.consume('<unspecified>'), false, '不该因为命令没写 host 就放行');
+});
+
+test('hostFromUrl: 从 https 与 ssh 形式抽 host', () => {
+  assert.equal(hostFromUrl('https://github.com/a/b.git'), 'github.com');
+  assert.equal(hostFromUrl('git@atomgit.com:x/y.git'), 'atomgit.com');
+  assert.equal(hostFromUrl(''), null);
+});
+
+test('classify: 有 remoteUrl 时 git push 的 host 是精确的', () => {
+  const v = classifyCommand('git push origin master', 'https://github.com/a/b.git');
+  assert.equal(v.need?.host, 'github.com', '能精确匹配才能避免逼用户签 net:*');
+});
+
+test('capability: 从 --approve net:<host> 参数签发', () => {
+  const g = new ApprovalGate();
+  g.grantFromArgs(['--approve', 'net:example.com'], 'r1');
+  assert.equal(g.consume('example.com'), true);
+});
+
+// ── 接线：dispatch 必须真的执行判定 ────────────────────────
+const ctxWith = (approval?: ApprovalGate): any => ({
+  root: '/tmp', readOnly: false, tasks: [], onTasks: () => {},
+  allowShell: true, sandbox: true, approval,
+});
+
+test('接线: 有授权门时 R2 命令默认被拒', async () => {
+  await assert.rejects(
+    () => dispatch('shell', { command: 'curl -s http://example.com' }, ctxWith(new ApprovalGate())),
+    (e: any) => /R2 需授权/.test(e.message) && /--approve net:/.test(e.message),
+    '错误信息必须告诉用户怎么授权',
+  );
+});
+
+test('接线: R3 即使签了 capability 也拒（永不自动）', async () => {
+  const g = new ApprovalGate();
+  g.grant('*', 'r1', 's1');
+  await assert.rejects(
+    () => dispatch('shell', { command: 'git push -f origin main' }, ctxWith(g)),
+    (e: any) => /R3 拒绝/.test(e.message),
+  );
+});
+
+test('接线: 受保护路径的写操作需要授权', async () => {
+  await assert.rejects(
+    () => dispatch('file_write', { path: '.github/workflows/x.yml', content: 'a' }, ctxWith(new ApprovalGate())),
+    (e: any) => /受保护路径/.test(e.message),
+  );
+});

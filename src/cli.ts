@@ -37,6 +37,8 @@ const HELP = `墨斗 Modou ${VERSION} —— 以代码图谱定线的 CLI 编程
       --plan-only           只读模式，不允许改文件
       --allow-shell         允许白名单外的命令
       --verify              任务结束后跑独立验证（G4），失败则整体判失败
+      --approve <net:host|path>
+                            签发一次性 capability：允许出网到 host 或写受保护路径
       --skill <a,b|*>       激活指定 skill 的正文（默认只出骨架，不装正文）
       --trace               --json 时附每次工具调用的名字/参数/输出长度
       --tier <t>            haiku|sonnet|opus|reasoning 选择模型档
@@ -55,7 +57,7 @@ function parseArgs(argv: string[]) {
     cmd: 'interactive' as 'interactive' | 'doctor' | 'index' | 'org' | 'verify' | 'stats' | 'run' | 'plan' | 'help' | 'version',
     print: undefined as string | undefined,
     cwd: process.cwd(), json: false, plain: false, planOnly: false, allowShell: false,
-    trace: false, verify: false, skills: [] as string[] | '*',
+    trace: false, verify: false, skills: [] as string[] | '*', approve: [] as string[],
     tier: undefined as ModelTierName | undefined, maxTurns: 40,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -78,6 +80,7 @@ function parseArgs(argv: string[]) {
       case '--allow-shell': o.allowShell = true; break;
       case '--trace': o.trace = true; break;
       case '--verify': o.verify = true; break;
+      case '--approve': o.approve.push(argv[++i] ?? ''); break;
       case '--skill': {
         const v = argv[++i] ?? '';
         o.skills = v === '*' ? '*' : v.split(',').map(x => x.trim()).filter(Boolean);
@@ -130,8 +133,20 @@ async function main(): Promise<ExitCode> {
   }
 
   // --json：stdout 必须是且只是一个 JSON 文档，所以连纯流式也要静音（进度走 stderr）。
+  // 授权门（12 §5.8）：--approve 签一次性 capability。
+  // 只在显式给了 --approve 时启用门禁；单 agent 交互模式仍靠沙箱兜底。
+  const { ApprovalGate } = await import('./approval.ts');
+  const gate = o.approve.length ? new ApprovalGate() : undefined;
+  if (gate) {
+    for (const a of o.approve) {
+      const host = a.replace(/^net:/, '');
+      gate.grant(host, 'cli', 'cli');
+    }
+  }
+
   const tui = new Tui({ enabled: !o.plain, silent: o.json });
   const ctx: import('./tools.ts').ToolContext = {
+    approval: gate,
     root: o.cwd, graph, readOnly: o.planOnly, tasks: [], onTasks: () => {}, allowShell: o.allowShell,
     sandbox: process.env.MODOU_NO_SANDBOX !== '1',
   };

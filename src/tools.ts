@@ -5,6 +5,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import type { ToolDef, TaskItem } from './types.ts';
 import type { GraphService } from './graph.ts';
+import { classifyCommand, classifyPath, type ApprovalGate } from './approval.ts';
 import { parseTestCounts as parseTestCountsCore } from './verify.ts';
 
 /** 薄封装：让 summarizeTestOutput 与 verify 用同一套解析（单一实现，避免两份正则漂移）。 */
@@ -35,6 +36,11 @@ export interface ToolContext {
    * 没有它（单 agent 模式）则放行——组织是可选能力，不是默认前提。
    */
   orgGuard?: { taskId: string; owner: string; assertWritable(path: string): void };
+  /**
+   * 授权门（12 §5.8）。给了就按能力判定；没给（单 agent 交互）则只靠沙箱。
+   * 长任务必须给——否则 R17（shell 绕过）敞着。
+   */
+  approval?: ApprovalGate;
 }
 
 /**
@@ -267,6 +273,18 @@ function guardWrite(ctx: ToolContext, path: string): void {
   }
 }
 
+/** 受保护路径（CI 配置/密钥/git 配置）：R2，需要显式授权。 */
+function guardPath(ctx: ToolContext, path: string): void {
+  const v = classifyPath(path);
+  if (v.level !== 'R2') return;
+  if (!ctx.approval) {
+    throw new ToolError(`受保护路径：${v.reason}。需要 --approve 才能改。`, 'USER');
+  }
+  if (!ctx.approval.consume('path')) {
+    throw new ToolError(`受保护路径：${v.reason}。用 --approve path 签发一次性许可后重试。`, 'USER');
+  }
+}
+
 /** 判断一次 shell 调用是不是"在跑测试"，且输出确实带测试报告结构。 */
 export function looksLikeTestRun(command: string, output: string): boolean {
   const wantsTest = /\b(npm (run )?test|node --test|vitest|jest|pytest|go test|cargo test)\b/.test(command);
@@ -392,6 +410,7 @@ export async function dispatch(name: string, input: Record<string, any>, ctx: To
     case 'file_edit': {
       if (ctx.readOnly) throw new ToolError('只读模式（--plan-only）不允许改文件。', 'USER');
       guardWrite(ctx, input.path);
+      guardPath(ctx, input.path);
       const abs = assertInside(ctx.root, input.path);
       const src = await readFile(abs, 'utf8').catch(() => { throw new ToolError(`文件不存在：${input.path}。先用 modou_query/modou_read 确认路径。`, 'USER'); });
       const count = src.split(input.old_string).length - 1;
@@ -406,6 +425,7 @@ export async function dispatch(name: string, input: Record<string, any>, ctx: To
     case 'file_write': {
       if (ctx.readOnly) throw new ToolError('只读模式（--plan-only）不允许写文件。', 'USER');
       guardWrite(ctx, input.path);
+      guardPath(ctx, input.path);
       const abs = assertInside(ctx.root, input.path);
       await mkdir(dirname(abs), { recursive: true });
       const exists = await stat(abs).then(() => true).catch(() => false);
@@ -417,6 +437,31 @@ export async function dispatch(name: string, input: Record<string, any>, ctx: To
       const bin = input.command.trim().split(/\s+/)[0];
       if (!ctx.allowShell && !SHELL_ALLOW.has(bin)) {
         throw new ToolError(`命令 "${bin}" 不在白名单（${[...SHELL_ALLOW].join(', ')}）。需要时用 --allow-shell 启动。`, 'USER');
+      }
+      // 授权门：按能力判定出网（不按二进制名）。默认拒绝。
+      // 12 §5.8 / 09 §R17：沙箱断网只是"网络不通"，不是"显式拒绝"——
+      // 沙箱一降级（bwrap 不可用）这条防线就没了，所以必须有能力级判定。
+      // 解析 git remote 的真实 host，让 capability 能精确匹配到具体主机，
+      // 而不是逼用户签 `--approve net:*`（那样等于全局放开出网）。
+      const remoteUrl = (() => {
+        if (!/\bgit\s+(push|pull|fetch)\b/.test(String(input.command))) return undefined;
+        try {
+          return execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: ctx.root, encoding: 'utf8' }).trim();
+        } catch { return undefined; }
+      })();
+      const verdict = classifyCommand(String(input.command), remoteUrl);
+      if (verdict.level === 'R3') {
+        throw new ToolError(`R3 拒绝：${verdict.reason}。这类操作永不自动执行，请人工完成。`, 'USER');
+      }
+      if (verdict.level === 'R2' && ctx.approval) {
+        const host = (verdict.need as any)?.host ?? '<unspecified>';
+        if (!ctx.approval.consume(host)) {
+          throw new ToolError(
+            `R2 需授权：${verdict.reason}（目标 ${host}）。`
+            + `用 --approve net:${host === '<unspecified>' ? '*' : host} 签发一次性许可后重试。`,
+            'USER',
+          );
+        }
       }
       // `cd <dir> && ...` 是最常见的无效绕路：工作目录本来就在仓库根，且 cd 会改掉沙箱 chdir。
       // 与其让模型试错，不如直接告诉它真相（M1 实测里模型为 cd 白烧了一轮）。

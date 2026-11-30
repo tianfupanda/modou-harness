@@ -93,6 +93,7 @@ modou index / org / verify / stats / doctor
 23. [22 真实仓库评测](docs/22-real-repo-eval.md) —— 7 任务跨 5 模块全过；**又抓到 3 个 harness bug，1/2→7/7 主要是修工具**
 25. [25 功能核对](docs/25-feature-audit.md) —— 11 项声称逐项验证；发现 plan/run/resume 有库无 CLI 入口
 26. [26 实现状态口径](docs/26-implementation-status.md) —— **先读这一页**：三档状态定义 + 全局状态表
+27. [27 授权门](docs/27-approval-gate.md) —— 按能力拒绝出网（R2/R3），一次性 capability；沙箱断网≠显式拒绝
 24. [23 M5 发布准备](docs/23-m5-release.md) —— 启动 p95 90→25ms（.mjs 入口）、体积比分档、图正确性 1.000/0.977（**前两次测量都错了**）
 25. [24 SBOM 与低配验证](docs/24-sbom-lowspec.md) —— CycloneDX 交叉验证（官方工具丢 scope）、4C/8G cgroup 实测三项全过
 
