@@ -198,6 +198,24 @@ check('通过率计算防除零', () => {
   return hits.length ? hits.join(' | ') : true;
 });
 
+// 15) shell 脚本里 `cmd | filter` 之后再用 $? 判成败 → 读的是 filter 的退出码
+//     （push-all.sh 初版两端都失败却返回 0；同类问题在本仓库已第二次出现）
+check('shell 脚本不把管道退出码当命令退出码', () => {
+  const hits = [];
+  for (const f of files('tools', /\.sh$/)) {
+    const lines = read(f).split('\n');
+    lines.forEach((l, i) => {
+      const piped = /\|\s*(sed|grep|awk|tail|head|tee)\b/.test(l);
+      // 往下一行找 $?
+      if (piped) {
+        const next = lines[i + 1] ?? '';
+        if (/\$\?/.test(next) && !/^\s*#/.test(l)) hits.push(`${f}:${i + 1} 管道后紧跟 $?`);
+      }
+    });
+  }
+  return hits.length ? hits.join(' | ') : true;
+});
+
 for (const o of ok) process.stdout.write(`PASS  ${o}\n`);
 for (const f of fail) process.stdout.write(`FAIL  ${f}\n`);
 process.stdout.write(`\n${ok.length} passed, ${fail.length} failed\n`);

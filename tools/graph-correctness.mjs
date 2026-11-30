@@ -170,3 +170,6 @@ const out = {
 console.log(JSON.stringify({ ...out, per_symbol: undefined }, null, 2));
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify(out, null, 2) + '\n');
 g.close();
+// 不达标必须退出非 0——否则 CI 里这条命令永远绿，等于把门槛当装饰品。
+// 这是 CLAUDE.md 原则 8「检查本身也要验证它能失败」的直接要求。
+if (!out.meets) process.exit(1);

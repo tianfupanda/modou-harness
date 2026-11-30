@@ -43,7 +43,7 @@ stages:
     fail_fast: true
     jobs:
       test:
-        name: 类型 + 183 例测试 + 10 项 lint
+        name: 类型 + 223 例测试 + 14 项 lint
         runs-on: default
         steps:
           - name: 检出代码
@@ -87,7 +87,7 @@ stages:
           - name: 单元测试（含真实 kill -9 / 沙箱属性）
             run: npm test
 
-          - name: harness lint（10 条规则）
+          - name: harness lint（14 条规则）
             run: node tools/lint-harness.mjs
 
           - name: 设计文档一致性（数字不自相矛盾）

@@ -47,12 +47,12 @@ jobs:
       - name: 类型检查
         run: npm run typecheck
 
-      - name: 单元测试（183 例，含真实 kill -9 / 沙箱属性）
+      - name: 单元测试（223 例，含真实 kill -9 / 沙箱属性）
         run: npm test
 
-      # lint-harness 的 10 条规则对应"会让人得出错误结论"的 bug 类别，
+      # lint-harness 的 14 条规则对应"会让人得出错误结论"的 bug 类别，
       # 以及 CLAUDE.md 的 8 条验证原则完整性 + 提交署名
-      - name: harness lint（10 条规则）
+      - name: harness lint（14 条规则）
         run: node tools/lint-harness.mjs
 
       - name: 设计文档一致性（数字不自相矛盾）
@@ -138,13 +138,15 @@ jobs:
       - name: 性能基准
         run: node tools/bench.mjs > bench.json || true
 
-      # 图正确性对本仓库自身：n=60 实测 precision 0.971 / recall 1.0。
+      # 图正确性对本仓库自身：n=60 实测 precision 0.96–0.97 / recall 1.0。
       # 不用 n=30：只需 1 个 fp 就把 precision 拉到 0.938，小样本噪声会误报失败。
       # 注意：必须先建图（CI 是新 clone，没有 .codegraph）。
       - name: 建图（供正确性检查用）
         run: node src/cli.ts index -C .
 
-      - name: 图正确性（对本仓库自身，n=60）
+      # 脚本在 !meets 时退出码 1（已实测：--sample 0 会 FAIL、n=60 会 PASS）。
+      # 所以这一步是真门禁，不是"跑一下留个 JSON"。
+      - name: 图正确性门禁（n=60，precision≥0.95 且 recall≥0.85）
         run: node tools/graph-correctness.mjs "$(pwd)" --sample 60 --json graph-correctness.json
 
       - uses: actions/upload-artifact@v4
@@ -177,16 +179,17 @@ jobs:
 
       # GitHub runner 没有 systemd --user，改用 systemd-run --system（有 sudo）
       # 或退化为 cgroup 字段直接写。先探测哪种可用。
+      # 注意：写进 $GITHUB_ENV 的值要到**下一个 step** 才是环境变量，
+      # 同一 step 里读 $MODE 是空的（初版 echo 永远打不出模式）。
       - name: 探测 cgroup 限制方式
         run: |
           if systemd-run --user --scope --quiet true 2>/dev/null; then
             echo "MODE=user" >> $GITHUB_ENV
-          elif sudo systemd-run --scope --quiet true 2>/dev/null; then
+          elif sudo -n systemd-run --scope --quiet true 2>/dev/null; then
             echo "MODE=system" >> $GITHUB_ENV
           else
             echo "MODE=none" >> $GITHUB_ENV
           fi
-          echo "cgroup 模式: $MODE"
 
       - name: 低配基准（cgroup 可用时）
         if: env.MODE != 'none'
