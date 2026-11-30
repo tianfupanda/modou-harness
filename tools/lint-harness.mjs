@@ -153,7 +153,20 @@ check('沙箱测试在无 bwrap 时跳过而非失败', () => {
   return true;
 });
 
-// 12) 评测脚本里出现除法求通过率时，必须防 0 分母
+// 12) 两份 HELP 必须同步（bin/modou.mjs 是快速入口，有独立的 HELP 副本）
+check('bin 与 src 的 CLI 帮助命令列表一致', () => {
+  const src = read('src/cli.ts');
+  const bin = read('bin/modou.mjs');
+  // 从 src/cli.ts 的 HELP 里抽出所有 "modou <cmd>" 行的命令名
+  const cmds = new Set([...src.matchAll(/^  modou (run|plan|verify|stats|org|index|doctor)\b/gm)].map(m => m[1]));
+  const missing = [...cmds].filter(c => !new RegExp(`^  modou ${c}\\b`, 'm').test(bin));
+  if (missing.length) {
+    return `bin/modou.mjs 的 HELP 缺：${missing.join(', ')}——两份副本漂移会让 --version 路径的用户看不到新命令`;
+  }
+  return true;
+});
+
+// 13) 评测脚本里出现除法求通过率时，必须防 0 分母
 check('通过率计算防除零', () => {
   const hits = [];
   for (const f of files('tools', /\.mjs$/)) {

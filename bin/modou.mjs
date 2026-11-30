@@ -18,7 +18,11 @@ const HELP = `墨斗 Modou ${VERSION} —— 以代码图谱定线的 CLI 编程
   modou doctor              环境/模型/图谱/沙箱自检
   modou index               建立/更新代码图谱
   modou org <plan.json>     组织层：建任务 DAG、查就绪/租约（无模型）
+  modou run <plan.json>     按任务卡组织执行（Lead/Implementer/Verifier）
+  modou run resume <id>     从 .run/<id> 续跑长任务（幂等重放）
+  modou plan "<goal>"       Lead 规划：把目标拆成可验收任务卡（输出 JSON）
   modou verify              独立验证：干净副本复跑验收命令
+  modou stats               查看落库的覆盖缺口与工具统计
 
 选项：
   -C, --cwd <dir>           工作目录（默认当前目录）

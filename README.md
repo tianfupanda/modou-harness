@@ -50,6 +50,22 @@
 | 组织成本 | ≤1.6× 单 agent，墙钟 ≤0.8× | 超了自动降级 |
 | 代码量 | 预算 7,700 行 + ~3,000 行测试（M1 后按实测重估）；长任务模块另计 600 行 | 08:66–80 表内求和 7,700；12 §6 |
 
+## 实现状态口径
+
+本仓库区分三档状态：**库已实现 / CLI 已接入 / 端到端验证过**。
+只有第三档才意味着"能用"。逐项状态见 **[26 实现状态口径](docs/26-implementation-status.md)**。
+
+当前可用命令：
+
+```bash
+modou                       # 交互（双栏 TUI）
+modou -p "<task>"           # 单任务
+modou plan "<goal>"         # Lead 规划 → 任务卡 JSON
+modou run <plan.json>       # 组织执行（Lead/Implementer/Verifier）
+modou run resume <run-id>   # 长任务续跑
+modou index / org / verify / stats / doctor
+```
+
 ## 阅读顺序
 
 1. [00 执行摘要](docs/00-executive-summary.md) —— 一页看懂
@@ -75,6 +91,8 @@
 21. [20 异构任务与任务数扫参](docs/20-task-count-sweep.md) —— N=8 墙钟 1.03×/1.13×，N≤4 明显更贵；**阈值应改为"独立任务数 ≥8"**
 22. [21 Skill 系统](docs/21-skill-system.md) —— 用真实上游格式验证；**05 章三条预算假设与真实生态不符**
 23. [22 真实仓库评测](docs/22-real-repo-eval.md) —— 7 任务跨 5 模块全过；**又抓到 3 个 harness bug，1/2→7/7 主要是修工具**
+25. [25 功能核对](docs/25-feature-audit.md) —— 11 项声称逐项验证；发现 plan/run/resume 有库无 CLI 入口
+26. [26 实现状态口径](docs/26-implementation-status.md) —— **先读这一页**：三档状态定义 + 全局状态表
 24. [23 M5 发布准备](docs/23-m5-release.md) —— 启动 p95 90→25ms（.mjs 入口）、体积比分档、图正确性 1.000/0.977（**前两次测量都错了**）
 25. [24 SBOM 与低配验证](docs/24-sbom-lowspec.md) —— CycloneDX 交叉验证（官方工具丢 scope）、4C/8G cgroup 实测三项全过
 
