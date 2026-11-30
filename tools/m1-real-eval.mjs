@@ -17,21 +17,63 @@ const WORK = '/tmp/m1-real';
 // 每个任务 = 一处真实代码里的真实变异 + 仓库自己的测试套件当门禁 + 一份隐藏测试快照。
 // 变异都选「语义明确、有既有用例覆盖」的点，保证「改前红灯、改后绿灯」两态都能实测。
 const TASKS = [
+  // 全部经 tools/find-mutants.mjs 筛选，7/7 DISCRIMINATING（跨 5 模块 / 24–159 行）。
+  // 未筛选的变异点会 produce skip，而 skip 会让通过率变成 0/0 的假达标。
   {
-    id: 'trim-tail-off-by-one',
-    file: 'src/lib/core/process-manager.ts',
-    find: '  if (value.length <= maxChars) return value;\n\n  const cutIndex = value.length - maxChars;',
-    replace: '  if (value.length < maxChars) return value;\n\n  const cutIndex = value.length - maxChars + 1;',
-    tests: ['tests/process-manager.test.ts'],
-    prompt: 'process manager 的测试挂了，找到根因修掉，跑测试确认。',
+    id: 'engcfg-skills-subdir',
+    file: 'src/lib/engines/engine-config.ts',
+    find: "return `${getEngineConfigDir(engineType)}/skills`;",
+    replace: "return `${getEngineConfigDir(engineType)}/skill`;",
+    tests: ['tests/engine-config.test.ts'],
+    prompt: '引擎配置的测试挂了，找到根因修掉，跑测试确认。不要改测试文件。',
   },
   {
-    id: 'trimtotail-drops-one',
-    file: 'src/lib/core/process-manager.ts',
-    find: 'function trimToTail(value: string, maxChars: number): string {\n  if (value.length <= maxChars) return value;\n  return value.slice(-maxChars);\n}',
-    replace: 'function trimToTail(value: string, maxChars: number): string {\n  if (value.length <= maxChars) return value;\n  return value.slice(-(maxChars - 1));\n}',
-    tests: ['tests/process-manager.test.ts'],
+    id: 'engcfg-shared-dir',
+    file: 'src/lib/engines/engine-config.ts',
+    find: "export const SHARED_AGENT_CONFIG_DIR = '.agents';",
+    replace: "export const SHARED_AGENT_CONFIG_DIR = '.agent';",
+    tests: ['tests/engine-config.test.ts'],
     prompt: '有测试失败了，定位并修复，不要改测试。',
+  },
+  {
+    id: 'slash-sdk-strip',
+    file: 'src/lib/chat/engine-slash-command.ts',
+    find: ".replace(/-sdk$/, '')",
+    replace: ".replace(/-sdkx$/, '')",
+    tests: ['tests/engine-slash-command.test.ts'],
+    prompt: '斜杠命令归一化的测试挂了，找到根因修复。',
+  },
+  {
+    id: 'wfc-entry-bool',
+    file: 'src/lib/chat/workflow-creator-entry.ts',
+    find: 'export function isAiWorkflowCreatorAction(input: unknown): boolean {',
+    replace: 'export function isAiWorkflowCreatorAction(input: unknown): boolean { return false; }\nfunction _unused(input: unknown): boolean {',
+    tests: ['tests/workflow-creator-entry.test.ts'],
+    prompt: '工作流创建入口的判断有 bug，测试挂了，修好它。',
+  },
+  {
+    id: 'patchitem-validate',
+    file: 'src/lib/ai/workflow-patch-items.ts',
+    find: 'export function validateWorkflowPatchItem(',
+    replace: 'export function validateWorkflowPatchItem_(',
+    tests: ['tests/workflow-patch-items.test.ts'],
+    prompt: 'workflow patch 的校验函数有问题，测试失败，定位并修复。',
+  },
+  {
+    id: 'selfupd-at-shorthand',
+    file: 'src/lib/core/self-update.ts',
+    find: "if (/^@[^/]+$/.test(trimmed)) return trimmed.slice(1);",
+    replace: "if (/^@[^/]+$/.test(trimmed)) return trimmed;",
+    tests: ['tests/self-update.test.ts'],
+    prompt: '自更新模块的测试挂了，定位并修复，跑测试确认。',
+  },
+  {
+    id: 'selfupd-slice-offset',
+    file: 'src/lib/core/self-update.ts',
+    find: 'normalizedTarget.slice(packageName.length + 1)',
+    replace: 'normalizedTarget.slice(packageName.length)',
+    tests: ['tests/self-update.test.ts'],
+    prompt: 'npm 包版本解析有 bug，测试失败，修好并验证。',
   },
 ];
 
@@ -84,8 +126,12 @@ function runGate(task, root) {
 }
 
 const only = process.argv.includes('--tasks') ? Number(process.argv[process.argv.indexOf('--tasks') + 1]) : TASKS.length;
+// 重复轮数。单轮是点估计，无法算 CI；每任务 ≥3 次才能报"成功率"。
+// 成本参考：7 任务 × 1 轮 ≈ 46 万 token / 23 分钟。
+const rounds = process.argv.includes('--rounds') ? Number(process.argv[process.argv.indexOf('--rounds') + 1]) : 1;
 const results = [];
 
+for (let round = 1; round <= rounds; round++)
 for (const task of TASKS.slice(0, only)) {
   const t0 = Date.now();
   const root = prepare(task);
@@ -126,6 +172,7 @@ for (const task of TASKS.slice(0, only)) {
 
   results.push({
     id: task.id,
+    round,
     pass: green,   // 门禁为准；自述只作参考信号
     gate_green: green,
     agent_ok: ev?.ok ?? null,
@@ -143,6 +190,29 @@ for (const task of TASKS.slice(0, only)) {
 const valid = results.filter(r => !r.skip);
 const passed = valid.filter(r => r.pass).length;
 const v = _verdict(passed, valid.length, 0.8);
+
+// 按任务聚合：单轮是点估计，多轮才能看稳定性
+const byTask = {};
+for (const r of valid) {
+  const b = byTask[r.id] ??= { id: r.id, n: 0, pass: 0, runs: [] };
+  b.n++; b.pass += r.pass ? 1 : 0; b.runs.push(r.pass ? 1 : 0);
+}
+// Wilson 95% CI（比例的小样本标准做法，二项正态近似在 n 小时不可靠）
+const wilson = (k, n) => {
+  if (!n) return null;
+  const z = 1.959963984540054, p = k / n;
+  const d = 1 + z * z / n;
+  const c = p + z * z / (2 * n);
+  const s = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n));
+  return [+((c - s) / d).toFixed(3), +((c + s) / d).toFixed(3)];
+};
+const perTask = Object.values(byTask).map(b => ({
+  id: b.id, runs: b.n, passed: b.pass,
+  rate: +(b.pass / b.n).toFixed(3),
+  wilson95: wilson(b.pass, b.n),
+  unstable: b.pass > 0 && b.pass < b.n,   // 有时过有时不过 = 不稳定
+}));
+const unstableTasks = perTask.filter(t => t.unstable);
 const out = {
   schema: 'modou/m1-real-eval/v1',
   created_at: new Date().toISOString(),

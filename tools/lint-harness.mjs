@@ -166,7 +166,26 @@ check('bin 与 src 的 CLI 帮助命令列表一致', () => {
   return true;
 });
 
-// 13) 评测脚本里出现除法求通过率时，必须防 0 分母
+// 13) 真实仓库评测的任务集必须与已验证的变异清单一致
+//     （踩过三次"文件恢复导致内容倒退"，其中一次把 7 个已验证任务退回成 2 个无覆盖的旧任务）
+check('m1-real-eval 的任务集与已验证变异清单一致', () => {
+  const evalSrc = read('tools/m1-real-eval.mjs');
+  const ids = [...evalSrc.matchAll(/^    id: '([a-z0-9-]+)',$/gm)].map(m => m[1]);
+  if (ids.length < 7) {
+    return `只有 ${ids.length} 个任务（应为 7）——可能退回了旧版；旧任务多为无覆盖变异，会让评测全 skip`;
+  }
+  let manifest;
+  try { manifest = JSON.parse(read('research/evidence/22-mutants.json')); }
+  catch { return '缺 research/evidence/22-mutants.json（已验证变异清单）'; }
+  const verified = new Set((manifest.mutants ?? []).map(m => m.id));
+  const unknown = ids.filter(id => !verified.has(id));
+  if (unknown.length) {
+    return `任务集含未验证变异：${unknown.join(', ')}（必须先跑 find-mutants 确认可区分）`;
+  }
+  return true;
+});
+
+// 14) 评测脚本里出现除法求通过率时，必须防 0 分母
 check('通过率计算防除零', () => {
   const hits = [];
   for (const f of files('tools', /\.mjs$/)) {
