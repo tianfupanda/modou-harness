@@ -1,0 +1,193 @@
+name: CI
+
+# 平台：AtomGit Action（不是 GitHub Actions）。
+# 依据（2026-11-30 读官方文档确认，非猜测）：
+#   · 配置目录是 .gitcode/workflows/，不是 .github/workflows/
+#     https://docs.gitcode.com/docs/help/home/org_project/pipeline/quick-start
+#   · 顶层用 stages: 包 jobs:，阶段间串行、阶段内并行
+#     https://docs.gitcode.com/docs/help/home/org_project/pipeline/core-concepts/workflow-job-step-action
+#   · uses 不带 actions/ 前缀（uses: checkout 而非 actions/checkout@v4）
+#     https://docs.gitcode.com/docs/help/home/org_project/pipeline/examples/nodejs-ci
+#   · runs-on 是三段式数组 [ubuntu-latest, x64, small]，或直接用 default
+#     https://docs.gitcode.com/docs/help/home/org_project/pipeline/runner-management/selecting-runner-labels
+#
+# 设计取舍：只跑确定性检查，不需要模型 API。
+# 需要模型的评测（m1-real-eval / ab-eval / org-arm-eval / task-count-sweep）
+# 明确排除——成本高（46 万 token/轮）、结果依赖模型版本与端点延迟，不适合做提交门禁。
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  pull_request:
+    branches:
+      - master
+      - main
+  workflow_dispatch:
+
+concurrency:
+  max: 1
+  exceed-action: QUEUE
+
+permissions:
+  repository: read
+
+env:
+  NODE_VERSION: '24'
+
+stages:
+  # ── 阶段 1：类型 / 测试 / 一致性 ──────────────────────────────
+  check:
+    name: 检查
+    fail_fast: true
+    jobs:
+      test:
+        name: 类型 + 183 例测试 + 10 项 lint
+        runs-on: default
+        steps:
+          - name: 检出代码
+            uses: checkout
+
+          - name: 设置 Node.js
+            uses: setup-node
+            with:
+              node-version: ${{ env.NODE_VERSION }}
+
+          # Node ≥22.18 是硬要求（原生 TS 类型剥离 + node:sqlite）
+          - name: 校验 Node 版本
+            run: |
+              node --version
+              node -e "const [maj,min]=process.versions.node.split('.').map(Number);
+              if (maj<22 || (maj===22 && min<18)) { console.error('需要 Node ≥22.18'); process.exit(1); }
+              console.log('Node 版本满足要求');"
+
+          - name: 安装依赖
+            uses: cache
+            path: ~/.npm
+
+          - run: npm ci
+
+          - name: 类型检查
+            run: npm run typecheck
+
+          - name: 单元测试（含真实 kill -9 / 沙箱属性）
+            run: npm test
+
+          - name: harness lint（10 条规则）
+            run: node tools/lint-harness.mjs
+
+          - name: 设计文档一致性（数字不自相矛盾）
+            run: node tools/check-consistency.mjs
+
+          - name: 设计文档与实现一致（基线哈希）
+            run: node tools/verify-design-doc.mjs
+
+          # 变异筛选：确认 fixture 里每个 bug 都能被测试抓住
+          - name: 变异筛选（8/8 可区分）
+            run: node tools/verify-mutants.mjs
+
+  # ── 阶段 2：性能门禁 ─────────────────────────────────────────
+  perf:
+    name: 性能门禁
+    fail_fast: true
+    jobs:
+      startup:
+        name: 启动 p95 ≤150ms（CI 门槛）
+        runs-on: default
+        steps:
+          - uses: checkout
+          - uses: setup-node
+            with:
+              node-version: ${{ env.NODE_VERSION }}
+          - run: npm ci
+
+          # 06 §3.1：--version p95 ≤80ms（本机）。CI 机器较慢，门槛放 150ms。
+          # 放宽不是放水：这个 job 抓的是"有人把 import 挪回顶层"这类 +40ms 级退化。
+          - name: 启动 p50/p95
+            run: |
+              node - <<'EOF'
+              const { execFileSync } = require('child_process');
+              const times = [];
+              for (let i = 0; i < 20; i++) {
+                const t = process.hrtime.bigint();
+                execFileSync('node', ['bin/modou.mjs', '--version'], { stdio: 'ignore' });
+                times.push(Number(process.hrtime.bigint() - t) / 1e6);
+              }
+              times.sort((a, b) => a - b);
+              const p50 = Math.round(times[10]), p95 = Math.round(times[18]);
+              console.log(`p50=${p50}ms p95=${p95}ms max=${Math.round(times[19])}ms (n=20)`);
+              if (p95 > 150) { console.error(`p95 ${p95}ms 超过 CI 门槛 150ms`); process.exit(1); }
+              console.log('启动门禁通过');
+              EOF
+
+  # ── 阶段 3：SBOM 与证据 artifact ─────────────────────────────
+  evidence:
+    name: 证据
+    jobs:
+      build:
+        name: SBOM + bench + 图正确性
+        runs-on: default
+        steps:
+          - uses: checkout
+          - uses: setup-node
+            with:
+              node-version: ${{ env.NODE_VERSION }}
+          - run: npm ci
+
+          - name: 生成 SBOM（CycloneDX 1.5）
+            run: node tools/sbom.mjs --out sbom.cdx.json
+
+          - name: 校验 SBOM 结构
+            run: |
+              node - <<'EOF'
+              const bom = JSON.parse(require('fs').readFileSync('sbom.cdx.json', 'utf8'));
+              const need = ['bomFormat','specVersion','serialNumber','metadata','components','dependencies'];
+              const missing = need.filter(k => !(k in bom));
+              if (missing.length) { console.error('缺少必填字段:', missing.join(', ')); process.exit(1); }
+              if (bom.bomFormat !== 'CycloneDX') { console.error('bomFormat 必须是 CycloneDX'); process.exit(1); }
+              if (!bom.components.length) { console.error('组件为空'); process.exit(1); }
+              console.log(`SBOM: ${bom.components.length} 组件，许可证缺失 ${bom.components.filter(c=>!c.licenses?.length).length}`);
+              EOF
+
+          - name: 性能基准
+            run: node tools/bench.mjs > bench.json
+
+          # 必须先建图（CI 是新 clone，没有 .codegraph）
+          - name: 建图
+            run: node src/cli.ts index -C . >/dev/null
+
+          # n=60 实测 0.971/1.0；n=30 时 1 个 fp 就拉到 0.938，小样本噪声会误报
+          - name: 图正确性（对本仓库自身）
+            run: node tools/graph-correctness.mjs . --sample 60 --json graph-correctness.json
+
+          - name: 上传证据
+            uses: upload-artifact
+            name: evidence-${{ env.ATOMGIT_SHA }}
+            path: |
+              sbom.cdx.json
+              bench.json
+              graph-correctness.json
+
+  # ── 阶段 4：低配机红线（只在主分支 push 时跑）──────────────────
+  lowspec:
+    name: 低配红线
+    jobs:
+      bench:
+        name: 4C/8G 索引与查询
+        runs-on: default
+        if: ${{ env.ATOMGIT_EVENT_NAME == 'push' || env.ATOMGIT_EVENT_NAME == 'workflow_dispatch' }}
+        steps:
+          - uses: checkout
+          - uses: setup-node
+            with:
+              node-version: ${{ env.NODE_VERSION }}
+          - run: npm ci
+
+          # GitHub runner 无 systemd --user 时自动降级（脚本内部探测）
+          - name: 低配基准
+            run: node tools/lowspec-bench.mjs --json lowspec.json
+
+          - uses: upload-artifact
+            name: lowspec-${{ env.ATOMGIT_SHA }}
+            path: lowspec.json

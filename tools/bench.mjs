@@ -6,7 +6,12 @@ import { sh } from './lib.mjs';
 import { mkdirSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-const CLI = new URL('../src/cli.ts', import.meta.url).pathname;
+// 启动测速必须用 .mjs 快速入口：06 §3.1 的口径是 `modou --version`，
+// 而 bin/modou.mjs 才是用户实际调用的入口（24–26ms）。
+// 用 src/cli.ts 会测出 65–98ms，那是类型剥离成本，不是产品启动时间。
+const CLI = new URL('../bin/modou.mjs', import.meta.url).pathname;
+// 索引/查询仍需真实 CLI（要 .ts 的能力）
+const TS_CLI = new URL('../src/cli.ts', import.meta.url).pathname;
 const GEN = '/tmp/modou-bench-repo';
 
 function synthRepo(files = 2000, linesPer = 50) {
@@ -52,7 +57,7 @@ async function main() {
   const files = readdirSync(join(repo, 'src')).length;
 
   const t0 = performance.now();
-  const idxRun = sh(`node ${CLI} index -C ${repo}`);
+  const idxRun = sh(`node ${TS_CLI} index -C ${repo}`);
   if (idxRun.code !== 0) throw new Error(`索引失败：${idxRun.out.slice(-400)}`);
   const idx = idxRun.out;
   const indexMs = Math.round(performance.now() - t0);
