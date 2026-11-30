@@ -7,6 +7,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyCommand, classifyPath, ApprovalGate, hostFromUrl } from '../src/approval.ts';
 import { dispatch } from '../src/tools.ts';
+import { LongRun } from '../src/longrun.ts';
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 // ── 能力判定：按能力不按二进制名 ────────────────────────────
 test('classify: git push 是 R2（按能力识别，不是按 git 这个二进制）', () => {
@@ -123,4 +128,56 @@ test('接线: 受保护路径的写操作需要授权', async () => {
     () => dispatch('file_write', { path: '.github/workflows/x.yml', content: 'a' }, ctxWith(new ApprovalGate())),
     (e: any) => /受保护路径/.test(e.message),
   );
+});
+
+// ── 长任务路径：授权门必须生效（27 §6 的欠账）──────────────
+function lrRepo(): string {
+  const r = mkdtempSync(join(tmpdir(), 'lrap-'));
+  mkdirSync(join(r, 'test'), { recursive: true });
+  writeFileSync(join(r, 'package.json'), '{"type":"module"}');
+  writeFileSync(join(r, 'test/a.test.ts'),
+    'import test from "node:test";\nimport assert from "node:assert/strict";\ntest("ok",()=>{assert.equal(1,1)});\n');
+  execFileSync('git', ['init', '-q'], { cwd: r });
+  execFileSync('git', ['add', '.'], { cwd: r });
+  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'i'], { cwd: r });
+  return r;
+}
+const mkRun = (root: string, accept: string[], approval?: ApprovalGate) => LongRun.start({
+  root, runId: 'r', goal: 'g', milestones: [{ id: 'm', accept }],
+  budget: { tokens: 1, minutes: 1 }, approval,
+});
+
+test('longrun: 无 approval 时 R2 命令被授权门拒绝（不是靠网络失败）', async () => {
+  const lr = mkRun(lrRepo(), ['npm install']);
+  const r = await lr.step('s1', 'in', ['npm install']);
+  assert.equal(r.ok, false);
+  assert.match(r.error ?? '', /R2 需授权/, '必须是授权门拒绝，不能靠 DNS 失败兜底');
+  lr.finish();
+});
+
+test('longrun: 签发 capability 后 R2 放行（会真的去装，这里只验前段放行）', async () => {
+  const g = new ApprovalGate();
+  g.grant('registry.npmjs.org', 'r', 's');
+  const lr = mkRun(lrRepo(), ['npm install'], g);
+  const r = await lr.step('s1', 'in', ['npm install']);
+  // 放行后可能因为网络/耗时失败，但不该报"R2 需授权"
+  assert.ok(!(r.error ?? '').includes('R2 需授权'), '签了 capability 就不该再拦');
+  lr.finish();
+});
+
+test('longrun: R3 即使签了 capability 也拒绝', async () => {
+  const g = new ApprovalGate();
+  g.grant('*', 'r', 's');
+  const lr = mkRun(lrRepo(), ['git push -f origin main'], g);
+  const r = await lr.step('s1', 'in', ['git push -f origin main']);
+  assert.equal(r.ok, false);
+  assert.match(r.error ?? '', /R3 拒绝/);
+  lr.finish();
+});
+
+test('longrun: R0 命令不受授权门影响', async () => {
+  const lr = mkRun(lrRepo(), ['node --test test/a.test.ts']);
+  const r = await lr.step('s1', 'in', ['node --test test/a.test.ts']);
+  assert.equal(r.ok, true, `R0 应当通过：${r.error}`);
+  lr.finish();
 });

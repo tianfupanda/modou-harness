@@ -120,10 +120,26 @@ modou -p "..." --approve path               # 允许写受保护路径（一次�
    取舍：宁可误报要求确认，不可漏报放行；但**没有做到完备**。
 2. **授权门只在给了 `--approve` 时启用**。默认单 agent 路径没有这道门。
    这意味着 R17 在"没给 --approve"时仍然只靠沙箱。
-3. **长任务未接入**：`longrun.step()` 现在没有传 approval 给 runGate 的子进程。
-   12 §5.8 要求的能力级拒绝在长任务路径上**尚未生效**。
+3. ~~长任务未接入~~ —— **已修**（见 §6.1）。
 4. **R3 只覆盖了常见形式**（`-f`/`--force`/`--delete`/`gh repo delete`），
    不覆盖所有等价写法（如 `git push origin +main`）。
+
+### 6.1 长任务路径已接入（2026-11-30 补）
+
+`LongRunOptions` 增加 `approval`；`step()` 在跑验收命令**之前**逐条判定：
+
+```
+无 approval + npm install（R2） → 授权门拒绝（不是靠 DNS 失败兜底）
+签发 registry.npmjs.org + npm install → 放行
+R3（git push -f）即使签发         → 拒绝
+R0（node --test）                → 不受影响
+```
+
+**关键：拒绝原因必须是"R2 需授权"，不能是"exit 1 ≠ 期望 0"或
+"Could not resolve host"。** 前者说明授权门生效，后者只是网络碰巧不通——
+两者在日志里可区分，测试断言前者的存在（`assert.match(r.error, /R2 需授权/)`）。
+
+不给 `approval` 时长任务**默认拒绝出网**（宁可不跑，不可静默放开）。
 
 ## 7. 复跑
 

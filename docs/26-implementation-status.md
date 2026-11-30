@@ -52,7 +52,7 @@
 | 止损（同类 3 次） | ✅ | — | ✅ | `SAME_FAILURE_STREAK` |
 | `modou run resume <id>` | ✅ | ✅ | ✅ | 重放 1 步不重复 |
 | 检查点 / 影子 ref | ❌ | — | — | 未实现 |
-| 授权门 capability（R2/R3） | ✅ | ✅ `--approve net:<host>` | ✅ | 27 章：按能力判定 + 一次性 capability；**长任务路径未接入** |
+| 授权门 capability（R2/R3） | ✅ | ✅ `--approve net:<host>` | ✅ | 27 章：按能力判定 + 一次性 capability；已接入长任务（27 §6.1） |
 | 压缩召回（20 事实 ≥95%） | ❌ | — | — | 未做 |
 | 阶段 1 / 2 实验 | ❌ | — | — | 未跑 |
 

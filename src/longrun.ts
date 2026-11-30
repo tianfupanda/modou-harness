@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RunDir, type JournalEvent, type RunState } from './journal.ts';
+import { classifyCommand, type ApprovalGate } from './approval.ts';
 
 export interface StepResult {
   stepId: string;
@@ -32,6 +33,11 @@ export interface LongRunOptions {
   milestones: Array<{ id: string; accept: string[]; status?: 'pending' | 'done' | 'failed' }>;
   budget: { tokens: number; minutes: number };
   stop?: StopPolicy;
+  /**
+   * 授权门（12 §5.8）。长任务必须给——否则 R17（shell 绕过）在这条路径上敞着。
+   * 不给时按"默认拒绝出网"处理：验收命令里出现 R2 能力即失败。
+   */
+  approval?: ApprovalGate;
 }
 
 export class StopError extends Error {
@@ -100,16 +106,19 @@ export class LongRun {
   /** 本次进程内已执行过的步骤：stepId → {inputHash, envHash} */
   private done = new Map<string, { inputHash: string; envHash: string }>();
 
-  private constructor(root: string, rd: RunDir, stop: StopPolicy) {
+  private approval?: ApprovalGate;
+
+  private constructor(root: string, rd: RunDir, stop: StopPolicy, approval?: ApprovalGate) {
     this.root = root;
     this.rd = rd;
     this.stopPolicy = stop;
+    this.approval = approval;
   }
 
   static start(opts: LongRunOptions): LongRun {
     const rd = RunDir.create(opts.root, opts.runId, opts.goal, opts.milestones as any, opts.budget);
     rd.acquireLock();
-    const lr = new LongRun(opts.root, rd, opts.stop ?? DEFAULT_STOP);
+    const lr = new LongRun(opts.root, rd, opts.stop ?? DEFAULT_STOP, opts.approval);
     lr.rd.append({ step_id: 'start', kind: 'intent', note: opts.goal });
     return lr;
   }
@@ -125,7 +134,7 @@ export class LongRun {
     rd.assertSeqContiguous();     // 不连续就不续跑
     rd.acquireLock();             // 拿不到锁说明另一进程在跑
     const state = rd.readState();
-    const lr = new LongRun(root, rd, opts.stop ?? DEFAULT_STOP);
+    const lr = new LongRun(root, rd, opts.stop ?? DEFAULT_STOP, opts.approval);
 
     // 重放已完成步骤：从事件日志重建 done 表
     let replayed = 0;
@@ -167,6 +176,27 @@ export class LongRun {
         note: `invalidated_by: ${prev.inputHash !== inputHash ? 'input' : 'env'}` });
     } else {
       this.rd.append({ step_id: stepId, kind: 'intent', input_hash: inputHash, env_hash: eHash });
+    }
+
+    // 授权门（12 §5.8）：验收命令也会出网（如 `npm test` 里装依赖、脚本里 curl）。
+    // 必须在执行前判——否则 R17 在长任务路径上敞着。
+    for (const cmd of accept) {
+      const v = classifyCommand(cmd);
+      if (v.level === 'R3') {
+        const fc = failureClass(stepId, `R3:${cmd}`);
+        this.rd.append({ step_id: stepId, kind: 'result', failure_class: fc, note: `R3 拒绝：${cmd}` });
+        return { ok: false, cached: false, code: 1, error: `R3 拒绝：${v.reason}` };
+      }
+      if (v.level === 'R2') {
+        const host = (v.need as any)?.host ?? '<unspecified>';
+        // 没给 approval 时默认拒绝出网（宁可不跑，不可静默放开）
+        const allowed = this.approval ? this.approval.consume(host) : false;
+        if (!allowed) {
+          const fc = failureClass(stepId, `R2:${host}`);
+          this.rd.append({ step_id: stepId, kind: 'result', failure_class: fc, note: `R2 需授权：${cmd}（${host}）` });
+          return { ok: false, cached: false, code: 1, error: `R2 需授权：${v.reason}（目标 ${host}）` };
+        }
+      }
     }
 
     // 验收走 verify.runGate 而不是裸 runAccept：长任务的验收不能比 M3 的验证器更弱。
