@@ -2,6 +2,8 @@
 import { streamMessage, withRetry, type ModelConfig, type StreamEvent, type Usage, emptyUsage } from './model.ts';
 import { dispatch, ToolError, toolsFor, type ToolContext } from './tools.ts';
 import type { Message, TaskItem } from './types.ts';
+import { ContentLedger } from './dedup.ts';
+import type { Store } from './store.ts';
 
 export interface SessionEvents {
   onText?: (t: string) => void;
@@ -99,15 +101,32 @@ export class Session {
   private model?: string;
   private verifyCfg?: VerifyConfig;
   private skillSection = '';
+  private store?: Store;
+  private sessionId = `s-${Date.now().toString(36)}`;
+  private turnNo = 0;
 
   constructor(cfg: ModelConfig, ctx: ToolContext, ev: SessionEvents, model?: string,
-              verifyCfg?: VerifyConfig, skillSection = '') {
+              verifyCfg?: VerifyConfig, skillSection = '', store?: Store) {
     this.cfg = cfg;
     this.ctx = ctx;
     this.ev = ev;
     this.model = model;
     this.verifyCfg = verifyCfg;
     this.skillSection = skillSection;
+    // 账本由 session 拥有：它是"一次会话内同一内容只发一次"的载体（03 §7）。
+    // 调用方不必记得接它——忘记接就等于静默关掉了治理。
+    if (!this.ctx.ledger) {
+      const l = new ContentLedger();
+      // 有 store 时把 coverage_gap 落库（03 §8.3），否则只留内存快照。
+      if (store) {
+        const s = store;
+        (l as any).coverageGap = (gap: { tool?: string; unresolved: number; dynamicHops: number }) => {
+          s.recordCoverageGap({ tool: gap.tool ?? 'unknown', unresolved: gap.unresolved, dynamicHops: gap.dynamicHops, at: Date.now() });
+        };
+      }
+      this.ctx.ledger = l;
+    }
+    this.store = store;
   }
 
   getTasks(): TaskItem[] { return this.ctx.tasks; }
@@ -122,6 +141,7 @@ export class Session {
     while (this.turns < maxTurns) {
       if (signal?.aborted) return this.result(false, '用户中断', t0);
       this.turns++;
+      this.turnNo = this.turns;
       this.ev.onTurnStart?.(this.turns);
       this.ev.onStatus?.('EXECUTING');
 
@@ -140,6 +160,10 @@ export class Session {
       this.usage.cacheRead += res.usage.cacheRead;
       this.usage.cacheCreate += res.usage.cacheCreate;
       this.ev.onUsage?.(this.usage);
+      this.store?.recordTurn({
+        sessionId: this.sessionId, turn: this.turnNo, model: this.model,
+        inputTokens: this.usage.input, outputTokens: this.usage.output,
+      });
 
       this.messages.push({ role: 'assistant', content: res.content });
       const uses = res.content.filter((b: any) => b.type === 'tool_use');
@@ -164,6 +188,10 @@ export class Session {
         }
         const ms = Math.round(performance.now() - start);
         this.toolLog.push({ name: use.name, input, output, ms });
+        this.store?.recordToolCall({
+          sessionId: this.sessionId, turn: this.turnNo, name: use.name,
+          ok: !output.startsWith('ERROR'), ms, outChars: output.length, at: Date.now(),
+        });
         this.ev.onToolResult?.(use.id, use.name, output, ms);
         results.push({ type: 'tool_result', tool_use_id: use.id, content: output });
         if (use.name === 'finish') this.finished = { summary: String(input.summary ?? '') };

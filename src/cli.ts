@@ -24,6 +24,7 @@ const HELP = `墨斗 Modou ${VERSION} —— 以代码图谱定线的 CLI 编程
   modou index               建立/更新代码图谱
   modou org <plan.json>     组织层：建任务 DAG、查就绪/租约（无模型）
   modou verify              独立验证：干净副本复跑验收命令，检测篡改/空测试/flaky
+  modou stats               查看落库的覆盖缺口与工具统计（03 §8.3）
 
 选项：
   -C, --cwd <dir>           工作目录（默认当前目录）
@@ -48,7 +49,7 @@ const HELP = `墨斗 Modou ${VERSION} —— 以代码图谱定线的 CLI 编程
 
 function parseArgs(argv: string[]) {
   const o = {
-    cmd: 'interactive' as 'interactive' | 'doctor' | 'index' | 'org' | 'verify' | 'help' | 'version',
+    cmd: 'interactive' as 'interactive' | 'doctor' | 'index' | 'org' | 'verify' | 'stats' | 'help' | 'version',
     print: undefined as string | undefined,
     cwd: process.cwd(), json: false, plain: false, planOnly: false, allowShell: false,
     trace: false, verify: false, skills: [] as string[] | '*',
@@ -63,6 +64,7 @@ function parseArgs(argv: string[]) {
       case 'index': o.cmd = 'index'; break;
       case 'org': o.cmd = 'org'; break;
       case 'verify': o.cmd = 'verify'; break;
+      case 'stats': o.cmd = 'stats'; break;
       case '-C': case '--cwd': o.cwd = resolve(argv[++i] ?? '.'); break;
       case '-p': case '--print': o.cmd = 'interactive'; o.print = argv[++i]; break;
       case '--json': o.json = true; o.plain = true; break;
@@ -97,6 +99,7 @@ async function main(): Promise<ExitCode> {
   if (o.cmd === 'index') return await indexCmd(o.cwd);
   if (o.cmd === 'org') return await orgCmd(o.cwd, process.argv.slice(3));
   if (o.cmd === 'verify') return await verifyCmd(o.cwd, process.argv.slice(3));
+  if (o.cmd === 'stats') return await statsCmd(o.cwd);
 
   const { ConfigError, readModelConfig, resolveModel } = await import('./model.ts');
   const { Session } = await import('./session.ts');
@@ -162,6 +165,16 @@ async function main(): Promise<ExitCode> {
     return 2;
   }
 
+  // 打开 store 让 coverage_gap / tool_calls / turns 真正落盘（03 §8.3、02 §11）。
+  // 打不开不影响主流程（只读文件系统、无写权限等），但要在 stderr 说清。
+  let store: import('./store.ts').Store | undefined;
+  try {
+    const { Store } = await import('./store.ts');
+    store = Store.open(join(o.cwd, '.modou', 'modou.db'));
+  } catch (e) {
+    process.stderr.write(`store 打开失败（不落库，功能不受影响）：${(e as Error).message}\n`);
+  }
+
   const session = new Session(cfg, ctx, {
     onText: t => tui.appendStream('text', t),
     onThinking: t => tui.appendStream('thinking', t),
@@ -179,7 +192,7 @@ async function main(): Promise<ExitCode> {
     onUsage: u => tui.setUsage(u),
     onStatus: s => tui.setStatus(s),
   }, model, verifyCommands.length ? { commands: verifyCommands, sandbox: process.env.MODOU_NO_SANDBOX !== '1' } : undefined,
-     skillSection);
+     skillSection, store);
 
   tui.start();
   tui.setStatus('READY');
@@ -417,6 +430,38 @@ async function verifyCmd(cwd: string, argv: string[]): Promise<ExitCode> {
   }
   process.stdout.write(`\n${report.ok ? '验证通过' : '验证失败'}（${(report.wallMs / 1000).toFixed(1)}s，受保护文件 ${guarded.length} 个，基线=${report.baselineSource}）\n`);
   return report.ok ? 0 : 1;
+}
+
+/**
+ * 落库数据的可读视图（03 §8.3 的闭环出口）。
+ * 数据落库了但没人能看，等于没落——所以必须有这个命令。
+ */
+async function statsCmd(cwd: string): Promise<ExitCode> {
+  const { existsSync } = await import('node:fs');
+  const dbPath = join(cwd, '.modou', 'modou.db');
+  if (!existsSync(dbPath)) {
+    process.stderr.write(`没有 ${dbPath}。先跑一次任务（modou -p "..."）再来看。\n`);
+    return 2;
+  }
+  const { Store } = await import('./store.ts');
+  const s = Store.open(dbPath);
+
+  const gaps = s.gapSummary();
+  process.stdout.write(`覆盖缺口（按工具聚合，共 ${gaps.length} 类）\n`);
+  if (!gaps.length) process.stdout.write('  （无。图在本次会话里没有出现过覆盖不足）\n');
+  for (const g of gaps) {
+    process.stdout.write(`  ${g.tool.padEnd(16)} ${String(g.count).padStart(4)} 次  `
+      + `最大未解析 ${String(g.maxUnresolved).padStart(4)}  最大动态分派 ${String(g.maxDynamicHops).padStart(3)}\n`);
+  }
+
+  const tools = s.toolStats();
+  process.stdout.write(`\n工具调用统计（共 ${tools.length} 类）\n`);
+  for (const t of tools.slice(0, 15)) {
+    process.stdout.write(`  ${t.name.padEnd(16)} ${String(t.calls).padStart(4)} 次  `
+      + `失败率 ${(t.failRate * 100).toFixed(0).padStart(3)}%  p50 ${String(t.p50ms).padStart(5)}ms  p95 ${String(t.p95ms).padStart(5)}ms\n`);
+  }
+  s.close();
+  return 0;
 }
 
 main().then(code => process.exit(code)).catch(e => {
