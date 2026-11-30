@@ -1,0 +1,227 @@
+// 会话：turn loop（02 §5）。状态机 IDLE→PLANNING→EXECUTING→VERIFYING→DONE/FAILED。
+import { streamMessage, withRetry, type ModelConfig, type StreamEvent, type Usage, emptyUsage } from './model.ts';
+import { dispatch, ToolError, toolsFor, type ToolContext } from './tools.ts';
+import type { Message, TaskItem } from './types.ts';
+
+export interface SessionEvents {
+  onText?: (t: string) => void;
+  onThinking?: (t: string) => void;
+  onToolStart?: (id: string, name: string, input: Record<string, unknown>) => void;
+  onToolResult?: (id: string, name: string, output: string, ms: number) => void;
+  onTasks?: (t: TaskItem[]) => void;
+  onTurnStart?: (n: number) => void;
+  onUsage?: (u: Usage) => void;
+  onStatus?: (s: string) => void;
+  /** 独立验证开始/结束（G4），让 UI 能显示"正在独立复核" */
+  onVerifyStart?: () => void;
+  onVerifyResult?: (r: { ok: boolean; reason: string }) => void;
+}
+
+/** 独立验证配置。不给就不验证（单 agent 轻量路径）。 */
+export interface VerifyConfig {
+  commands: Array<{ cmd: string; expect_exit: number }>;
+  sandbox?: boolean;
+}
+
+export interface RunResult {
+  ok: boolean;
+  summary: string;
+  turns: number;
+  usage: Usage;
+  wallMs: number;
+  tasks: TaskItem[];
+  toolCalls: Array<{ name: string; input: unknown; output: string; ms: number }>;
+  /**
+   * 独立验证结果（04 §7 G4）。只有配置了 verify 才有值。
+   * 关键语义：agent 说"我做完了"（ok=true）与"独立验证通过"（verify.ok=true）是**两件事**，
+   * 前者是自述，后者是证据。调用方决定以哪个为准。
+   */
+  verify?: { ok: boolean; reason: string; baselineSource: 'git' | 'worktree' };
+}
+
+function systemPrompt(hasGraph: boolean, skillSection = ''): string {
+  return `你是墨斗 Modou，一个命令行的编程 agent。
+
+运行环境：Node ${process.versions.node}（原生 TS 类型剥离）、工作目录是仓库根、shell 命令默认在断网沙箱内执行。
+
+检索：
+${hasGraph
+  ? `- 图谱已就绪，检索优先用 modou_query（定位）/ modou_node（定义）/ modou_callers（反查）/ modou_explore（概览）/ modou_impact（影响面）。
+- modou_search 是文本兜底，禁止用它复核图查询结果（R2）。`
+  : `- 本仓库未建图谱，用 file_read 读文件、file_search 做正则检索。`}
+
+改动：
+- 改动前先读到原文；file_edit 的 old_string 必须唯一命中。报错就重新取原文，不要猜。
+- 只改必须改的行。不做顺手重构、不做"未来可能需要"的抽象、不写的没人调用的新函数。
+- 每一行改动都要能解释为什么改。
+
+验证：
+- 跑测试优先用 test 工具：它自己推断运行器，并只返回"通过/失败计数 + 失败用例名 + 首行断言"，
+  比用 shell 跑测试省一个数量级 token（实测 8046 → 175 字符）。
+- 用退出码和用例结果判断，不要用"看起来对"判断。
+- 只有 test 工具不适用（非标准运行器、需要构建步骤）时才退回 shell，并自己把输出压窄（如 | tail -20）。
+- 若测试运行器本身跑不起来，先如实说明，再决定是用等价命令验证还是停下来问。
+
+协作：
+- 多步任务先用 task 列出清单，每完成一项立刻更新状态（右侧面板实时显示）。
+- 不确定就问用户，不要默认用户想要什么。
+
+完成后调用 finish，summary 用一两句说清改了什么、怎么验证的。${skillSection}`;
+}
+
+/**
+ * 生成 skill 段。放在系统提示**末尾**：skill 是按会话装的，
+ * 放前面会破坏稳定前缀、打掉 prompt cache（06 §3.6）。
+ */
+export function buildSkillSection(skeleton: string, bodies: Map<string, string>): string {
+  if (!skeleton && bodies.size === 0) return '';
+  const parts: string[] = ['', '', '# 可用方法论（skill）', ''];
+  if (skeleton) {
+    parts.push('以下 skill 有专门的方法论。判断当前任务是否匹配它的 description；匹配就按它做。');
+    parts.push('');
+    parts.push(skeleton);
+  }
+  for (const [name, body] of bodies) {
+    parts.push('', `## skill: ${name}`, '', body.trim());
+  }
+  return parts.join('\n');
+}
+
+export class Session {
+  private messages: Message[] = [];
+  private toolLog: RunResult['toolCalls'] = [];
+  private usage: Usage = emptyUsage();
+  private turns = 0;
+  private finished: { summary: string } | null = null;
+  private cfg: ModelConfig;
+  private ctx: ToolContext;
+  private ev: SessionEvents;
+  private model?: string;
+  private verifyCfg?: VerifyConfig;
+  private skillSection = '';
+
+  constructor(cfg: ModelConfig, ctx: ToolContext, ev: SessionEvents, model?: string,
+              verifyCfg?: VerifyConfig, skillSection = '') {
+    this.cfg = cfg;
+    this.ctx = ctx;
+    this.ev = ev;
+    this.model = model;
+    this.verifyCfg = verifyCfg;
+    this.skillSection = skillSection;
+  }
+
+  getTasks(): TaskItem[] { return this.ctx.tasks; }
+  getUsage(): Usage { return this.usage; }
+
+  /** 单次用户输入 → 完整 agent 循环直到 finish 或无 tool_use。 */
+  async run(userInput: string, maxTurns = 40, signal?: AbortSignal): Promise<RunResult> {
+    const t0 = performance.now();
+    this.messages.push({ role: 'user', content: userInput });
+    this.ev.onStatus?.('PLANNING');
+
+    while (this.turns < maxTurns) {
+      if (signal?.aborted) return this.result(false, '用户中断', t0);
+      this.turns++;
+      this.ev.onTurnStart?.(this.turns);
+      this.ev.onStatus?.('EXECUTING');
+
+      const res = await withRetry(() => streamMessage(
+        this.cfg,
+        { system: systemPrompt(!!this.ctx.graph, this.skillSection), messages: this.messages, tools: toolsFor(this.ctx), model: this.model },
+        (e: StreamEvent) => {
+          if (e.type === 'text') this.ev.onText?.(e.text);
+          else if (e.type === 'thinking') this.ev.onThinking?.(e.text);
+        },
+        signal,
+      ));
+
+      this.usage.input += res.usage.input;
+      this.usage.output += res.usage.output;
+      this.usage.cacheRead += res.usage.cacheRead;
+      this.usage.cacheCreate += res.usage.cacheCreate;
+      this.ev.onUsage?.(this.usage);
+
+      this.messages.push({ role: 'assistant', content: res.content });
+      const uses = res.content.filter((b: any) => b.type === 'tool_use');
+
+      if (!uses.length) {
+        if (res.stopReason === 'max_tokens') return this.result(false, '达到 max_tokens 上限', t0);
+        return this.result(true, '模型结束本轮（无工具调用）', t0);
+      }
+
+      const results: Array<Record<string, unknown>> = [];
+      for (const use of uses as any[]) {
+        const input = (use.input ?? {}) as Record<string, unknown>;
+        this.ev.onToolStart?.(use.id, use.name, input);
+        const start = performance.now();
+        let output: string;
+        try {
+          output = await dispatch(use.name, input, this.ctx);
+        } catch (e) {
+          output = e instanceof ToolError
+            ? `ERROR(${e.kind}): ${e.message}`
+            : `ERROR(FATAL): ${(e as Error).message}`;
+        }
+        const ms = Math.round(performance.now() - start);
+        this.toolLog.push({ name: use.name, input, output, ms });
+        this.ev.onToolResult?.(use.id, use.name, output, ms);
+        results.push({ type: 'tool_result', tool_use_id: use.id, content: output });
+        if (use.name === 'finish') this.finished = { summary: String(input.summary ?? '') };
+      }
+      this.messages.push({ role: 'user', content: results });
+
+      if (this.finished) {
+        // G4：agent 自述完成 ≠ 独立验证通过。验证必须在 finish 之后跑，
+        // 否则等于让写者给自己的结果签字（02 §1.6）。
+        const verify = await this.runVerify();
+        this.ev.onStatus?.(verify && !verify.ok ? 'FAILED' : 'DONE');
+        const r = this.result(true, this.finished.summary, t0);
+        if (verify) r.verify = verify;
+        // ok 反映"交付是否可信"：有验证就看验证，没验证才退回自述。
+        r.ok = verify ? verify.ok : true;
+        return r;
+      }
+      if (res.stopReason === 'max_tokens') return this.result(false, '达到 max_tokens 上限', t0);
+    }
+    this.ev.onStatus?.('FAILED');
+    return this.result(false, `超过最大轮次 ${maxTurns}`, t0);
+  }
+
+  /**
+   * 独立验证（04 §7 G4）。只看退出码、用例计数、篡改与 flaky，不看 agent 自述。
+   * 无配置时返回 undefined —— 单 agent 轻量路径不强制验证，但也就不提供"可信"结论。
+   */
+  private async runVerify(): Promise<RunResult['verify'] | undefined> {
+    if (!this.verifyCfg?.commands.length) return undefined;
+    this.ev.onVerifyStart?.();
+    this.ev.onStatus?.('VERIFYING');
+    try {
+      const { runGate, captureBaseline, listGuardedFiles } = await import('./verify.ts');
+      const guarded = listGuardedFiles(this.ctx.root);
+      const baseline = captureBaseline(this.ctx.root, guarded);
+      const rep = runGate(this.ctx.root, this.verifyCfg.commands, baseline, { sandbox: this.verifyCfg.sandbox });
+      const failed = rep.gates.filter(g => !g.ok);
+      const reason = rep.ok
+        ? rep.gates.map(g => `${g.cmd}: ${g.reason}`).join('；')
+        : failed.map(g => `${g.cmd}: ${g.reason}`).join('；');
+      const out = { ok: rep.ok, reason, baselineSource: rep.baselineSource };
+      this.ev.onVerifyResult?.({ ok: out.ok, reason: out.reason });
+      return out;
+    } catch (e) {
+      // 验证器自己崩了不能当成"通过"——那是把故障当绿灯。
+      const out = { ok: false, reason: `验证器异常：${(e as Error).message}`, baselineSource: 'worktree' as const };
+      this.ev.onVerifyResult?.({ ok: false, reason: out.reason });
+      return out;
+    }
+  }
+
+  private result(ok: boolean, summary: string, t0: number): RunResult {
+    return {
+      ok, summary, turns: this.turns, usage: this.usage,
+      wallMs: Math.round(performance.now() - t0),
+      // 真相源是 ctx.tasks：task 工具写的是它。读 this.tasks 会永远拿到空数组
+      // （实测证据包里 tasks=0/0，而右栏明明显示 3/3）。
+      tasks: this.ctx.tasks, toolCalls: this.toolLog,
+    };
+  }
+}

@@ -1,0 +1,175 @@
+// Skill 加载器测试。重点在"能否处理真实上游格式"——
+// 03 原则 2：不要用自己的整理稿当素材，要拿原始 SKILL.md 验。
+// 下面两个 fixture 直接照抄 anthropics/skills 的真实结构（含 `|-` 块与长 description）。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  parseFrontmatter, validateMeta, loadSkill, discoverSkills, planLoad, SkillError,
+} from '../src/skills.ts';
+
+/** 照抄 anthropics/skills 的 claude-api/SKILL.md 的 frontmatter 结构（`|-` 块 + TRIGGER/SKIP）。 */
+const REAL_STYLE = `---
+name: claude-api
+description: |-
+  Reference for the Claude API — model ids, pricing, params, streaming, tool use.
+  TRIGGER — read BEFORE opening the target file whenever: the prompt names Claude/Anthropic.
+  SKIP only when another provider is being worked on.
+license: Complete terms in LICENSE.txt
+allowed-tools: [file_read, shell]
+metadata: { source: anthropics/skills, commit: abc1234 }
+---
+
+# Building LLM-Powered Applications
+
+Body text here.
+`;
+
+/** 05 §2.1 的示例格式（内联数组 / 内联映射）。 */
+const DESIGN_STYLE = `---
+name: test-driven-development
+description: 在写实现前先写失败测试，红-绿-重构；适用于新增行为、修 bug
+license: MIT
+compatibility: [modou>=0.1, claude-code, codex]
+metadata: { source: obra/superpowers, commit: deadbee, stars: "328706" }
+allowed-tools: [file_read, file_edit, shell, test]
+---
+
+（正文：步骤、反模式、验收标准、示例）
+`;
+
+const skillDir = (name: string, content: string): string => {
+  const root = mkdtempSync(join(tmpdir(), 'sk-'));
+  mkdirSync(join(root, name));
+  writeFileSync(join(root, name, 'SKILL.md'), content);
+  return root;
+};
+
+// ── frontmatter 解析：必须吃下真实格式 ──────────────────────
+test('parseFrontmatter: 解析真实上游的 |- 块 description', () => {
+  const { meta, body } = parseFrontmatter(REAL_STYLE);
+  assert.equal(meta.name, 'claude-api');
+  assert.match(String(meta.description), /TRIGGER/);
+  assert.match(String(meta.description), /SKIP only when/);
+  assert.equal(meta.license, 'Complete terms in LICENSE.txt');
+  assert.deepEqual(meta['allowed-tools'], ['file_read', 'shell']);
+  assert.deepEqual(meta.metadata, { source: 'anthropics/skills', commit: 'abc1234' });
+  assert.match(body, /Building LLM-Powered Applications/);
+});
+
+test('parseFrontmatter: 解析 05 §2.1 的内联数组与映射格式', () => {
+  const { meta } = parseFrontmatter(DESIGN_STYLE);
+  assert.equal(meta.name, 'test-driven-development');
+  assert.deepEqual(meta.compatibility, ['modou>=0.1', 'claude-code', 'codex']);
+  assert.equal((meta.metadata as any).source, 'obra/superpowers');
+  assert.deepEqual(meta['allowed-tools'], ['file_read', 'file_edit', 'shell', 'test']);
+});
+
+test('parseFrontmatter: 没有 frontmatter 抛明确错误', () => {
+  assert.throws(() => parseFrontmatter('# just markdown'), (e: any) => e instanceof SkillError && e.code === 'NO_FRONTMATTER');
+});
+
+test('parseFrontmatter: 正文里的 --- 不会被当成结束符（只认第一个）', () => {
+  const { meta, body } = parseFrontmatter(`---\nname: a-b\ndescription: ${'x'.repeat(50)}\nlicense: MIT\n---\n\n---\n分隔线\n---\n`);
+  assert.equal(meta.name, 'a-b');
+  assert.match(body, /分隔线/);
+});
+
+// ── 校验：error 阻断、warn 放行 ─────────────────────────────
+test('validateMeta: 缺 license 是 error（合规强制）', () => {
+  const issues = validateMeta({ name: 'a-b', description: 'x'.repeat(50) });
+  assert.ok(issues.some(i => i.level === 'error' && /license/.test(i.message)));
+});
+
+test('validateMeta: name 必须小写连字符', () => {
+  const bad = validateMeta({ name: 'BadName', description: 'x'.repeat(50), license: 'MIT' });
+  assert.ok(bad.some(i => i.level === 'error' && /小写连字符/.test(i.message)));
+});
+
+test('validateMeta: description 过短只警告，不阻断', () => {
+  const issues = validateMeta({ name: 'a-b', description: '太短', license: 'MIT' });
+  assert.ok(issues.some(i => i.level === 'warn' && /过短/.test(i.message)));
+  assert.equal(issues.filter(i => i.level === 'error').length, 0);
+});
+
+test('validateMeta: 缺 metadata.source/commit 只警告', () => {
+  const issues = validateMeta({ name: 'a-b', description: 'x'.repeat(50), license: 'MIT' });
+  assert.ok(issues.some(i => i.level === 'warn' && /source/.test(i.message)));
+  assert.ok(issues.some(i => i.level === 'warn' && /commit/.test(i.message)));
+});
+
+// ── 发现：优先级与拒绝加载 ──────────────────────────────────
+test('discoverSkills: 高优先级目录的同名 skill 胜出', () => {
+  const hi = skillDir('dup', REAL_STYLE.replace('claude-api', 'dup-skill'));
+  const lo = skillDir('dup', REAL_STYLE.replace('claude-api', 'dup-skill').replace('Reference for the Claude API', 'LOW PRIORITY'));
+  const { skills } = discoverSkills([hi, lo]);
+  assert.equal(skills.length, 1);
+  assert.match(skills[0].meta.description, /Reference for the Claude API/, '高优先级应先出现并胜出');
+});
+
+test('discoverSkills: error 级 skill 被拒绝加载并报告', () => {
+  const root = skillDir('bad', `---\nname: bad-skill\ndescription: ${'x'.repeat(50)}\n---\n无 license\n`);
+  const { skills, errors } = discoverSkills([root]);
+  assert.equal(skills.length, 0);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0].error, /license/);
+});
+
+test('discoverSkills: 不存在的目录安静跳过', () => {
+  const { skills, errors } = discoverSkills(['/nonexistent-xyz']);
+  assert.equal(skills.length, 0);
+  assert.equal(errors.length, 0);
+});
+
+// ── 预算：这是 05 §2.2 的核心约束 ───────────────────────────
+const manySkills = (n: number, descLen = 80) => Array.from({ length: n }, (_, i) => {
+  const root = skillDir(`s${i}`, `---\nname: skill-${i}\ndescription: ${'d'.repeat(descLen)}\nlicense: MIT\n---\n${'body '.repeat(100)}\n`);
+  return loadSkill(join(root, `s${i}`, 'SKILL.md'));
+});
+
+test('planLoad: 骨架超出 600 token 时丢弃并给出原因', () => {
+  const skills = manySkills(20, 200);
+  const plan = planLoad(skills, { skeletonTokens: 600 });
+  assert.ok(plan.usage.skeleton <= 600, `骨架实际 ${plan.usage.skeleton} 超预算`);
+  assert.ok(plan.dropped.length > 0, '超预算必须有 dropped 记录');
+  assert.match(plan.dropped[0].reason, /骨架预算/);
+});
+
+test('planLoad: 默认不装载正文（只出骨架），避免常驻成本失控', () => {
+  const plan = planLoad(manySkills(3));
+  assert.equal(plan.bodies.size, 0, '未激活时不该装载正文');
+  assert.ok(plan.skeleton.length > 0);
+});
+
+test('planLoad: 激活后才装载正文，且受单条上限约束', () => {
+  const skills = manySkills(3);
+  const plan = planLoad(skills, { active: ['skill-0', 'skill-1'], perSkillTokens: 2000 });
+  assert.equal(plan.bodies.size, 2);
+  assert.ok(!plan.bodies.has('skill-2'), '未激活的不装载');
+});
+
+test('planLoad: 单 skill 正文超 2K 被拒', () => {
+  const root = skillDir('big', `---\nname: big-skill\ndescription: ${'x'.repeat(50)}\nlicense: MIT\n---\n${'word '.repeat(3000)}\n`);
+  const plan = planLoad([loadSkill(join(root, 'big', 'SKILL.md'))], { active: ['big-skill'] });
+  assert.equal(plan.bodies.size, 0);
+  assert.match(plan.dropped[0].reason, /单 skill 正文/);
+});
+
+test('planLoad: 正文总预算受系统提示 15% 限制（取更严者）', () => {
+  const skills = manySkills(10);
+  // 系统提示 10000 token → 15% = 1500，比默认 8000 更严
+  const plan = planLoad(skills, { active: skills.map(s => s.meta.name), systemPromptTokens: 10000, perSkillTokens: 2000 });
+  assert.ok(plan.usage.bodies <= 1500, `正文 ${plan.usage.bodies} 应 ≤1500（系统提示 15%）`);
+});
+
+test('planLoad: 预算充足时全部装载且 usage 可复算', () => {
+  const skills = manySkills(3);
+  const plan = planLoad(skills, { active: skills.map(s => s.meta.name), skeletonTokens: 100000, perSkillTokens: 100000, totalBodyTokens: 100000 });
+  assert.equal(plan.bodies.size, 3);
+  assert.equal(plan.dropped.length, 0);
+  let sum = 0;
+  for (const b of plan.bodies.values()) sum += Math.ceil(b.length / 3.5);
+  assert.equal(sum, plan.usage.bodies, 'usage.bodies 必须等于各正文估算之和');
+});

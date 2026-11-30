@@ -1,0 +1,74 @@
+// 证据包（02 §10 / 07 §2 L2）：每次非交互运行落一份 run.json。
+// 存在的意义：交付可信度不能靠"agent 说好了"，要有可复核的产物。
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { RunResult } from './session.ts';
+
+export interface EvidencePack {
+  schema: 'modou/evidence/v1';
+  run_id: string;
+  created_at: string;
+  cwd: string;
+  model: string;
+  task: string;
+  ok: boolean;
+  summary: string;
+  turns: number;
+  usage: { input: number; output: number; cache_read: number; cache_create: number };
+  wall_ms: number;
+  tasks: Array<{ subject: string; status: string }>;
+  tool_calls: Array<{ name: string; input_hash: string; output_hash: string; ms: number; ok: boolean }>;
+  /**
+   * 独立验证（04 §7 G4）。这是证据包里最重要的一条：
+   * 没有它，证据包只能证明"agent 说自己做完了"，不能证明"做对了"。
+   */
+  verify?: { ok: boolean; reason: string; baseline_source: 'git' | 'worktree' };
+  git: { head: string | null; dirty: boolean; diff_hash: string | null };
+}
+
+function sha(s: string): string { return createHash('sha256').update(s).digest('hex').slice(0, 16); }
+
+function gitInfo(root: string): { head: string | null; dirty: boolean; diff_hash: string | null } {
+  try {
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+    const status = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' });
+    let diff = '';
+    try { diff = execFileSync('git', ['diff', 'HEAD'], { cwd: root, encoding: 'utf8', maxBuffer: 16 << 20 }); } catch { /* 新仓库无 HEAD */ }
+    return { head, dirty: status.trim().length > 0, diff_hash: diff ? sha(diff) : null };
+  } catch {
+    return { head: null, dirty: false, diff_hash: null };
+  }
+}
+
+export function buildEvidence(root: string, model: string, task: string, r: RunResult): EvidencePack {
+  return {
+    schema: 'modou/evidence/v1',
+    run_id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    created_at: new Date().toISOString(),
+    cwd: root,
+    model,
+    task,
+    ok: r.ok,
+    verify: r.verify ? { ok: r.verify.ok, reason: r.verify.reason, baseline_source: r.verify.baselineSource } : undefined,
+    summary: r.summary,
+    turns: r.turns,
+    usage: { input: r.usage.input, output: r.usage.output, cache_read: r.usage.cacheRead, cache_create: r.usage.cacheCreate },
+    wall_ms: r.wallMs,
+    tasks: r.tasks.map(t => ({ subject: t.subject, status: t.status })),
+    tool_calls: r.toolCalls.map(c => ({
+      name: c.name, ms: c.ms, ok: !c.output.startsWith('ERROR'),
+      input_hash: sha(JSON.stringify(c.input)), output_hash: sha(c.output),
+    })),
+    git: gitInfo(root),
+  };
+}
+
+export function writeEvidence(root: string, pack: EvidencePack): string {
+  const dir = join(root, '.modou', 'runs');
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, `${pack.run_id}.json`);
+  writeFileSync(path, JSON.stringify(pack, null, 2) + '\n');
+  return path;
+}

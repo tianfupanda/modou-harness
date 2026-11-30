@@ -1,0 +1,412 @@
+#!/usr/bin/env node
+// CLI 入口（02 §13）：参数、退出码、信号、TUI 接线。
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { ConfigError, readModelConfig, resolveModel, type ModelTier } from './model.ts';
+import { Session } from './session.ts';
+import { Tui } from './tui.ts';
+const DIM = '\x1b[2m';
+const RESET = '\x1b[0m';
+const BOLD = '\x1b[1m';
+const CYAN = '\x1b[36m';
+import { TOOLS, type ToolContext } from './tools.ts';
+import type { ExitCode, TaskItem } from './types.ts';
+
+const VERSION = '0.1.0';
+
+const HELP = `墨斗 Modou ${VERSION} —— 以代码图谱定线的 CLI 编程 harness
+
+用法：
+  modou                     交互模式（双栏 TUI）
+  modou -p "<task>"         单任务非交互，流式输出到 stdout
+  modou -p "<task>" --json  非交互，最终输出结构化结果（CI）
+  modou doctor              环境/模型/图谱/沙箱自检
+  modou index               建立/更新代码图谱
+  modou org <plan.json>     组织层：建任务 DAG、查就绪/租约（无模型）
+  modou verify              独立验证：干净副本复跑验收命令，检测篡改/空测试/flaky
+
+选项：
+  -C, --cwd <dir>           工作目录（默认当前目录）
+  -p, --print <task>        非交互执行一次任务
+      --json                机器可读输出
+      --plain               关闭 TUI，纯流式（非 TTY 时自动）
+      --plan-only           只读模式，不允许改文件
+      --allow-shell         允许白名单外的命令
+      --verify              任务结束后跑独立验证（G4），失败则整体判失败
+      --skill <a,b|*>       激活指定 skill 的正文（默认只出骨架，不装正文）
+      --trace               --json 时附每次工具调用的名字/参数/输出长度
+      --tier <t>            haiku|sonnet|opus|reasoning 选择模型档
+      --max-turns <n>       最大轮次（默认 40）
+  -h, --help                显示帮助
+  -v, --version             显示版本
+
+环境变量（全部真实接线）：
+  MODOU_BASE_URL / MODOU_AUTH_TOKEN / MODOU_MODEL
+  MODOU_DEFAULT_HAIKU_MODEL / MODOU_DEFAULT_SONNET_MODEL
+  MODOU_DEFAULT_OPUS_MODEL / MODOU_REASONING_MODEL
+`;
+
+function parseArgs(argv: string[]) {
+  const o = {
+    cmd: 'interactive' as 'interactive' | 'doctor' | 'index' | 'org' | 'verify' | 'help' | 'version',
+    print: undefined as string | undefined,
+    cwd: process.cwd(), json: false, plain: false, planOnly: false, allowShell: false,
+    trace: false, verify: false, skills: [] as string[] | '*',
+    tier: undefined as ModelTier | undefined, maxTurns: 40,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    switch (a) {
+      case '-h': case '--help': o.cmd = 'help'; return o;
+      case '-v': case '--version': o.cmd = 'version'; return o;
+      case 'doctor': o.cmd = 'doctor'; break;
+      case 'index': o.cmd = 'index'; break;
+      case 'org': o.cmd = 'org'; break;
+      case 'verify': o.cmd = 'verify'; break;
+      case '-C': case '--cwd': o.cwd = resolve(argv[++i] ?? '.'); break;
+      case '-p': case '--print': o.cmd = 'interactive'; o.print = argv[++i]; break;
+      case '--json': o.json = true; o.plain = true; break;
+      case '--plain': o.plain = true; break;
+      case '--plan-only': o.planOnly = true; break;
+      case '--allow-shell': o.allowShell = true; break;
+      case '--trace': o.trace = true; break;
+      case '--verify': o.verify = true; break;
+      case '--skill': {
+        const v = argv[++i] ?? '';
+        o.skills = v === '*' ? '*' : v.split(',').map(x => x.trim()).filter(Boolean);
+        break;
+      }
+      // 子命令自己的参数原样透传
+      case '--cmd': case '--plan': break;
+      case '--tier': o.tier = argv[++i] as ModelTier; break;
+      case '--max-turns': o.maxTurns = Number(argv[++i] ?? 40); break;
+      default:
+        if (a.startsWith('-')) { process.stderr.write(`未知选项 ${a}\n`); process.exit(2); }
+        // 裸参数 = 任务
+        o.print = [a, ...argv.slice(i + 1)].join(' '); return o;
+    }
+  }
+  return o;
+}
+
+async function main(): Promise<ExitCode> {
+  const o = parseArgs(process.argv.slice(2));
+  if (o.cmd === 'help') { process.stdout.write(HELP); return 0; }
+  if (o.cmd === 'version') { process.stdout.write(`modou ${VERSION}\n`); return 0; }
+  if (o.cmd === 'doctor') return await doctor(o.cwd);
+  if (o.cmd === 'index') return await indexCmd(o.cwd);
+  if (o.cmd === 'org') return await orgCmd(o.cwd, process.argv.slice(3));
+  if (o.cmd === 'verify') return await verifyCmd(o.cwd, process.argv.slice(3));
+
+  let cfg;
+  try { cfg = readModelConfig(); }
+  catch (e) { if (e instanceof ConfigError) { process.stderr.write(`${e.message}\n`); return 3; } throw e; }
+
+  const tier = o.tier ?? null;
+  let model = cfg.model;
+  if (tier) {
+    try { const r = resolveModel(tier); model = r.model; } catch (e) { process.stderr.write(`${(e as Error).message}\n`); return 3; }
+  }
+
+  // 图谱：有索引就开；没有就提示（不自动 init，尊重用户 —— 03 §11）
+  let graph;
+  const { GraphService } = await import('./graph.ts');
+  if (GraphService.isInitialized(o.cwd)) {
+    try { graph = await GraphService.open(o.cwd); } catch (e) { process.stderr.write(`图谱打开失败（降级为无图）：${(e as Error).message}\n`); }
+  }
+
+  // --json：stdout 必须是且只是一个 JSON 文档，所以连纯流式也要静音（进度走 stderr）。
+  const tui = new Tui({ enabled: !o.plain, silent: o.json });
+  const ctx: ToolContext = {
+    root: o.cwd, graph, readOnly: o.planOnly, tasks: [], onTasks: () => {}, allowShell: o.allowShell,
+    sandbox: process.env.MODOU_NO_SANDBOX !== '1',
+  };
+
+  let toolStart = 0;
+  // Skill 装载（05 章）：项目 > 用户 > 内置，只出骨架，正文按 --skill 激活。
+  // 默认不装正文——常驻正文会吃掉任务上下文（05 §2.2）。
+  let skillSection = '';
+  try {
+    const { discoverSkills, planLoad } = await import('./skills.ts');
+    const { buildSkillSection } = await import('./session.ts');
+    const roots = [
+      join(o.cwd, '.modou', 'skills'),
+      join(process.env.HOME ?? '', '.modou', 'skills'),
+      join(import.meta.dirname ?? '.', '..', 'skills'),
+    ];
+    const found = discoverSkills(roots);
+    if (found.skills.length) {
+      const plan = planLoad(found.skills, {
+        active: o.skills === '*' ? '*' : (Array.isArray(o.skills) && o.skills.length ? o.skills : undefined),
+        systemPromptTokens: 4000,
+      });
+      skillSection = buildSkillSection(plan.skeleton, plan.bodies);
+      if (o.plain && !o.json) {
+        process.stderr.write(`skill: 发现 ${found.skills.length} 个，骨架 ${plan.usage.skeleton} token，正文 ${plan.bodies.size} 个（${plan.usage.bodies} token）\n`);
+      }
+      for (const e of found.errors) process.stderr.write(`skill 加载失败：${e.path} → ${e.error}\n`);
+      for (const d of plan.dropped) process.stderr.write(`skill 未装载：${d.name} → ${d.reason}\n`);
+    }
+  } catch (e) {
+    process.stderr.write(`skill 加载异常（不影响主流程）：${(e as Error).message}\n`);
+  }
+
+  // 独立验证：显式 --verify 或存在 .modou/accept.json 时启用。
+  const verifyCommands = o.verify ? await loadAcceptance(o.cwd, process.argv.slice(2)) : [];
+  if (o.verify && !verifyCommands.length) {
+    process.stderr.write('--verify 需要验收命令：用 --cmd "npm test" 或写 .modou/accept.json\n');
+    return 2;
+  }
+
+  const session = new Session(cfg, ctx, {
+    onText: t => tui.appendStream('text', t),
+    onThinking: t => tui.appendStream('thinking', t),
+    onToolStart: (id, name, input) => {
+      toolStart = Date.now();
+      tui.endStream();
+      tui.push(`${CYAN}⏺${RESET} ${name}(${summaryInput(input)})`);
+    },
+    onToolResult: (_id, name, out, ms) => {
+      const ok = !out.startsWith('ERROR');
+      const first = out.split('\n').find(l => l.trim()) ?? '';
+      tui.push(`  ${ok ? '' : ''}${ok ? '⎿' : '⎿'} ${ok ? '' : '\x1b[31m'}${first.slice(0, 160)}${ok ? '' : '\x1b[0m'} ${DIM}(${ms}ms)${RESET}`);
+    },
+    onTasks: t => tui.setTasks(t),
+    onUsage: u => tui.setUsage(u),
+    onStatus: s => tui.setStatus(s),
+  }, model, verifyCommands.length ? { commands: verifyCommands, sandbox: process.env.MODOU_NO_SANDBOX !== '1' } : undefined,
+     skillSection);
+
+  tui.start();
+  tui.setStatus('READY');
+
+  const runOnce = async (input: string) => {
+    tui.endStream();
+    tui.push('');
+    tui.push(`${DIM}${'─'.repeat(20)} 用户 ────────────────────${RESET}`);
+    tui.push(`${BOLD}${input}${RESET}`);
+    const res = await session.run(input, o.maxTurns);
+    tui.endStream();
+    return res;
+  };
+
+  const results = [];
+  try {
+    if (o.print !== undefined) {
+      const r = await runOnce(o.print);
+      results.push(r);
+      // 证据包落盘；失败不影响退出码，但要告诉用户文件位置
+      try {
+        const { buildEvidence, writeEvidence } = await import('./evidence.ts');
+        const pack = buildEvidence(o.cwd, model, o.print, r);
+        const path = writeEvidence(o.cwd, pack);
+        if (o.plain) process.stderr.write(`证据包：${path}\n`);
+      } catch (e) { process.stderr.write(`证据包写入失败：${(e as Error).message}\n`); }
+    } else {
+      // 交互 REPL
+      const readline = await import('node:readline');
+      const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+      // TUI 自己画输入行；这里用 readline 只取行
+      for await (const line of rl) {
+        if (!line.trim()) continue;
+        if (line.trim() === '/exit' || line.trim() === '/quit') break;
+        tui.setInput(line);
+        results.push(await runOnce(line));
+      }
+      rl.close();
+    }
+  } finally {
+    tui.stop();
+    graph?.close();
+  }
+
+  const last = results[results.length - 1];
+  if (o.json) {
+    process.stdout.write(JSON.stringify({
+      ok: results.every(r => r.ok),
+      results: results.map(r => ({
+        ok: r.ok, summary: r.summary, turns: r.turns, usage: r.usage, wall_ms: r.wallMs, tasks: r.tasks,
+        tool_calls: r.toolCalls.length,
+        // --trace：把每次工具调用的名字/参数/输出长度也吐出来，用于事后归因
+        // （不说"图更省"，要说清"省在哪一步"）
+        trace: o.trace ? r.toolCalls.map(c => ({ name: c.name, input: c.input, out_len: c.output.length, ms: c.ms })) : undefined,
+        // 独立验证结果（04 §7 G4）。漏掉这个字段会让所有下游评测读到 null，
+        // 于是"验证到底跑没跑"无从判断。
+        verify: r.verify,
+      })),
+    }, null, 2) + '\n');
+  } else if (!o.plain) {
+    // 备用屏已退出，把最终结果补到正常屏幕
+    process.stdout.write(`\n${last?.ok ? '✓ 完成' : '✗ 未完成'}：${last?.summary ?? ''}\n`);
+    process.stdout.write(`  ${last?.usage.input ?? 0} in / ${last?.usage.output ?? 0} out · ${((last?.wallMs ?? 0) / 1000).toFixed(1)}s\n`);
+  }
+  return results.every(r => r.ok) ? 0 : 1;
+}
+
+function summaryInput(input: Record<string, unknown>): string {
+  const keys = Object.keys(input);
+  if (!keys.length) return '';
+  const parts = keys.slice(0, 3).map(k => {
+    const v = input[k];
+    const s = typeof v === 'string' ? v : JSON.stringify(v);
+    return `${k}: ${s.length > 40 ? s.slice(0, 40) + '…' : s}`;
+  });
+  return parts.join(', ');
+}
+
+async function doctor(cwd: string): Promise<ExitCode> {
+  const lines: string[] = [];
+  const ok = (label: string, val: string, good = true) => lines.push(`${good ? '\x1b[32m✓\x1b[0m' : '\x1b[31m✗\x1b[0m'} ${label}: ${val}`);
+
+  ok('node', `${process.version} (ts=${process.features.typescript})`, Number(process.versions.node.split('.')[0]) >= 22);
+  try {
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(':memory:');
+    db.exec('select 1');
+    db.close();
+    ok('node:sqlite', '可用');
+  } catch (e) { ok('node:sqlite', (e as Error).message, false); }
+
+  try {
+    const cfg = readModelConfig();
+    ok('MODOU_BASE_URL', cfg.baseUrl);
+    ok('MODOU_MODEL', cfg.model);
+    for (const tier of ['haiku', 'sonnet', 'opus', 'reasoning'] as ModelTier[]) {
+      const r = resolveModel(tier);
+      ok(`  ${tier}`, `${r.model}${r.explicit ? '' : ' \x1b[33m(未显式配置，回落 MODOU_MODEL)\x1b[0m'}`, r.explicit);
+    }
+  } catch (e) { ok('模型配置', (e as Error).message, false); }
+
+  const { GraphService } = await import('./graph.ts');
+  if (GraphService.isInitialized(cwd)) {
+    try {
+      const g = await GraphService.open(cwd);
+      const s = g.stats();
+      ok('代码图谱', `${s.nodeCount} 节点 / ${s.edgeCount} 边 / ${(s.dbSizeBytes / 1e6).toFixed(1)}MB`, true);
+      g.close();
+    } catch (e) { ok('代码图谱', `打开失败：${(e as Error).message}`, false); }
+  } else {
+    const { existsSync } = await import('node:fs');
+    ok('代码图谱', existsSync(join(cwd, '.git')) ? '未初始化（运行 modou index）' : '未初始化且不是 git 仓库', false);
+  }
+
+  const { execFileSync } = await import('node:child_process');
+  try { execFileSync('bwrap', ['--version'], { stdio: 'pipe' }); ok('沙箱', 'bubblewrap 可用（--unshare-net）'); }
+  catch { ok('沙箱', 'bwrap 不可用，命令将不隔离网络', false); }
+
+  ok('TUI', process.stdout.isTTY ? `${process.stdout.columns}×${process.stdout.rows}` : '非 TTY（自动纯流式）', true);
+
+  process.stdout.write(lines.join('\n') + '\n');
+  return 0;
+}
+
+async function indexCmd(cwd: string): Promise<ExitCode> {
+  const { GraphService } = await import('./graph.ts');
+  try {
+    const g = await GraphService.open(cwd);
+    const t0 = performance.now();
+    const r = await g.index();
+    const s = g.stats();
+    process.stdout.write(`索引完成：${r.files} 文件 / ${r.nodes} 节点 / ${(performance.now() - t0).toFixed(0)}ms\n`);
+    // 库体积必须报出来：预算 ≤10× 源码字节，但该预算只在「自然代码」上成立。
+    // 实测同一 10 万行，真实仓库 7.7×、高符号密度合成仓库 15.0×——沉默地超预算
+    // 比超预算本身更糟，所以这里主动算并告警。
+    const { execSync } = await import('node:child_process');
+    let srcBytes = 0;
+    try {
+      srcBytes = Number(execSync(
+        `find . \\( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.jsx' -o -name '*.py' -o -name '*.go' -o -name '*.rs' \\) -type f -not -path './node_modules/*' -print0 | du -cb --files0-from=- | tail -1 | cut -f1`,
+        { cwd, encoding: 'utf8', shell: '/bin/bash' }).trim()) || 0;
+    } catch { /* 没有 du/find 的平台只是不报比例 */ }
+    const ratio = srcBytes ? s.dbSizeBytes / srcBytes : null;
+    // 比例只在样本足够大时有意义：SQLite 有固定开销（一个 2 文件小仓库也会出 0.2MB 库，
+    // 算出来 420×）。实测中位数：小仓库 <1MB 源码时该比值无判别力，所以不报、也不告警。
+    const MEANINGFUL_MIN_BYTES = 1_000_000;
+    const ratioShown = ratio !== null && srcBytes >= MEANINGFUL_MIN_BYTES ? ratio : null;
+    process.stdout.write(`${s.nodeCount} 节点 / ${s.edgeCount} 边 / 库 ${(s.dbSizeBytes / 1e6).toFixed(1)}MB` +
+      (ratioShown
+        ? ` / ${ratioShown.toFixed(2)}× 源码字节${ratioShown > 10 ? '  ⚠ 超过 06 §3.3 的 10× 预算（高符号密度仓库）' : ''}`
+        : `（源码 ${(srcBytes / 1e3).toFixed(0)}KB，样本过小不计算体积比）`) + '\n');
+    g.close();
+    return 0;
+  } catch (e) {
+    process.stderr.write(`索引失败：${(e as Error).message}\n`);
+    return 3;
+  }
+}
+
+/**
+ * 验收命令来源：--cmd 显式给 > .modou/accept.json。
+ */
+async function loadAcceptance(cwd: string, argv: string[] = []): Promise<Array<{ cmd: string; expect_exit: number }>> {
+  const i = argv.indexOf('--cmd');
+  if (i >= 0 && argv[i + 1]) return [{ cmd: argv[i + 1], expect_exit: 0 }];
+  const { readFileSync } = await import('node:fs');
+  try {
+    const spec = JSON.parse(readFileSync(join(cwd, '.modou', 'accept.json'), 'utf8'));
+    if (Array.isArray(spec.commands) && spec.commands.length) return spec.commands;
+  } catch { /* 没有就返回空 */ }
+  return [];
+}
+
+/**
+ * 组织层 CLI：只做确定性的部分（建图、看就绪、看租约）。
+ * 不触发任何模型调用——04 §1.1 的阈值判定和 04 §5 的租约可以离线验证。
+ */
+async function orgCmd(cwd: string, argv: string[]): Promise<ExitCode> {
+  const { readFileSync } = await import('node:fs');
+  const { TaskGraph, shouldUseOrg } = await import('./org.ts');
+  const planPath = argv[0];
+  if (!planPath) { process.stderr.write('用法：modou org <plan.json>\n'); return 2; }
+  let plan: any;
+  try { plan = JSON.parse(readFileSync(planPath, 'utf8')); }
+  catch (e) { process.stderr.write(`读取 plan 失败：${(e as Error).message}\n`); return 3; }
+  try {
+    const g = TaskGraph.from(plan.tasks ?? []);
+    process.stdout.write(`任务图：${g.all().length} 个任务\n`);
+    for (const t of g.all()) process.stdout.write(`  ${t.status.padEnd(8)} ${t.id.padEnd(12)} ${t.goal.slice(0, 50)}\n`);
+    const ready = g.ready();
+    process.stdout.write(`就绪：${ready.length ? ready.map(t => t.id).join(', ') : '（无）'}\n`);
+    for (const t of g.all()) {
+      const singleFile = t.writeScope.length === 1 && !/[*?]/.test(t.writeScope[0]);
+      if (singleFile) process.stdout.write(`  提示：${t.id} 写域是单个具体文件，按 04 §1.1 阈值应走单 agent。\n`);
+    }
+    return 0;
+  } catch (e) {
+    process.stderr.write(`组织图构建失败：${(e as Error).message}\n`);
+    return 2;
+  }
+}
+
+/**
+ * 独立验证（04 §7 G4）。判据只看退出码 + 用例计数 + 篡改检测，不看任何自述。
+ * 退出码：0 全绿；1 有门禁失败。
+ */
+async function verifyCmd(cwd: string, argv: string[]): Promise<ExitCode> {
+  const { runGate, captureBaseline, listGuardedFiles } = await import('./verify.ts');
+  const commands = await loadAcceptance(cwd, argv);
+  if (!commands.length) {
+    process.stderr.write('没有验收命令。用 --cmd "npm test" 或写 .modou/accept.json：\n  {"commands":[{"cmd":"npm test","expect_exit":0}]}\n');
+    return 2;
+  }
+  const guarded = listGuardedFiles(cwd);
+  const baseline = captureBaseline(cwd, guarded);
+  const report = runGate(cwd, commands, baseline, { sandbox: process.env.MODOU_NO_SANDBOX !== '1' });
+  for (const g of report.gates) {
+    process.stdout.write(`${g.ok ? '\x1b[32m✓\x1b[0m' : '\x1b[31m✗\x1b[0m'} ${g.cmd}\n     ${g.reason}\n`);
+    if (g.tests) process.stdout.write(`     用例：pass=${g.tests.pass} fail=${g.tests.fail} skip=${g.tests.skip}\n`);
+    if (!g.ok) process.stdout.write(`     输出尾部：\n${g.stdoutTail.split('\n').slice(-6).map(l => '       ' + l).join('\n')}\n`);
+  }
+  if (report.tampered.length) process.stdout.write(`\n篡改文件：${report.tampered.join(', ')}\n`);
+  if (report.flaky.length) process.stdout.write(`\nflaky 命令：${report.flaky.join(', ')}\n`);
+  if (report.baselineSource === 'worktree') {
+    process.stdout.write('\n⚠ 无 git 基线：篡改检测退化为"自证"，结论不可信。请在 git 仓库里验证，或先 commit。\n');
+  }
+  process.stdout.write(`\n${report.ok ? '验证通过' : '验证失败'}（${(report.wallMs / 1000).toFixed(1)}s，受保护文件 ${guarded.length} 个，基线=${report.baselineSource}）\n`);
+  return report.ok ? 0 : 1;
+}
+
+main().then(code => process.exit(code)).catch(e => {
+  process.stderr.write(`\x1b[31m错误：${e?.message ?? e}\x1b[0m\n`);
+  process.exit(3);
+});

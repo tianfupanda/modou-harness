@@ -1,0 +1,218 @@
+// 长任务机制测试（12 §7.1 阶段 0）。全部无模型、确定性。
+// 每条都对应一个已知的失败模式（F1–F8），失败即代码错。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { LongRun, failureClass, envHash, runAccept, StopError } from '../src/longrun.ts';
+import { RunDir } from '../src/journal.ts';
+
+// 验收现在走 verify.runGate（用例计数 + 篡改检测 + flaky），所以 fixture 必须有真测试。
+const REAL_TEST = `import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('ok', () => { assert.equal(1, 1); });\n`;
+const ACCEPT = 'node --test test/*.test.ts';
+
+function repo(extra: Record<string, string> = {}): string {
+  const r = mkdtempSync(join(tmpdir(), 'lr-'));
+  writeFileSync(join(r, 'package-lock.json'), '{"lockfileVersion":3}\n');
+  writeFileSync(join(r, 'package.json'), '{"name":"x","type":"module"}\n');
+  mkdirSync(join(r, 'test'), { recursive: true });
+  writeFileSync(join(r, 'test', 'a.test.ts'), REAL_TEST);
+  for (const [p, c] of Object.entries(extra)) writeFileSync(join(r, p), c);
+  execFileSync('git', ['init', '-q'], { cwd: r });
+  execFileSync('git', ['add', '.'], { cwd: r });
+  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'i'], { cwd: r });
+  return r;
+}
+
+const mkRun = (root: string, over: Partial<any> = {}) => LongRun.start({
+  root, runId: 'r1', goal: 'g',
+  milestones: [{ id: 'm1', accept: [ACCEPT] }, { id: 'm2', accept: [ACCEPT] }],
+  budget: { tokens: 10000, minutes: 60 },
+  ...over,
+});
+
+// ── F5：失败分类必须收敛同类 ─────────────────────────────────
+test('failureClass: 数字/路径/空白归一化后同类错误落在同一 class', () => {
+  const a = failureClass('m1', 'Error at /tmp/x/foo.ts:42 after 123ms');
+  const b = failureClass('m1', 'Error at /var/y/bar.ts:7 after 999ms');
+  assert.equal(a, b, '同类错误必须同 class，否则"连续 3 次"永远不触发');
+});
+
+test('failureClass: 不同类型的错误必须是不同 class', () => {
+  assert.notEqual(failureClass('m1', 'AssertionError: expected 5 got 4'), failureClass('m1', 'TypeError: undefined is not a function'));
+});
+
+test('failureClass: 不同 step 的相同错误必须是同一个 class（否则止损永不触发）', () => {
+  // 回归：初版把 stepId 混进 hash，导致每个 step 的相同错误都是新类，
+  // "连续 3 次同类失败"永远凑不齐，止损形同虚设。
+  assert.equal(failureClass('s1', 'AssertionError: expected 5'), failureClass('s2', 'AssertionError: expected 5'));
+  assert.equal(failureClass('m1-vs-build', ''), failureClass('m2', ''), '空输出也要能归为一类');
+});
+
+// ── F6：环境指纹 ─────────────────────────────────────────────
+test('envHash: 同一环境稳定，lockfile 变化即变', () => {
+  const r = repo();
+  const h1 = envHash(r);
+  assert.equal(envHash(r), h1, '同一状态必须稳定');
+  writeFileSync(join(r, 'package-lock.json'), '{"lockfileVersion":3,"x":1}\n');
+  assert.notEqual(envHash(r), h1, 'lockfile 变了就必须重跑');
+});
+
+// ── F3：幂等重放（双 hash 命中才跳过）────────────────────────
+test('longrun: 同一 step 双 hash 命中时跳过执行', async () => {
+  const root = repo();
+  const lr = mkRun(root);
+  const first = await lr.step('m1', 'input-A', [ACCEPT]);
+  assert.equal(first.ok, true);
+  assert.equal(first.cached, false);
+  const second = await lr.step('m1', 'input-A', [ACCEPT]);
+  assert.equal(second.cached, true, '双 hash 命中必须跳过（幂等）');
+  lr.finish();
+});
+
+test('longrun: input 变了就不能跳过（只看 env 不够）', async () => {
+  const root = repo();
+  const lr = mkRun(root);
+  await lr.step('m1', 'input-A', [ACCEPT]);
+  const again = await lr.step('m1', 'input-B', [ACCEPT]);
+  assert.equal(again.cached, false, '输入变了必须重跑');
+  lr.finish();
+});
+
+test('longrun: env 变了也不能跳过（lockfile 变了）', async () => {
+  const root = repo();
+  const lr = mkRun(root);
+  await lr.step('m1', 'input-A', [ACCEPT]);
+  writeFileSync(join(root, 'package-lock.json'), '{"lockfileVersion":3,"changed":true}\n');
+  const again = await lr.step('m1', 'input-A', [ACCEPT]);
+  assert.equal(again.cached, false, '环境变了必须重跑——只比改动文件集合会漏判');
+  lr.finish();
+});
+
+test('longrun: invalidated_by 记录重跑原因（可审计）', async () => {
+  const root = repo();
+  const lr = mkRun(root);
+  await lr.step('m1', 'A', [ACCEPT]);
+  await lr.step('m1', 'B', [ACCEPT]);
+  const notes = lr.runDir.readEvents().map(e => e.note ?? '').join('|');
+  assert.match(notes, /invalidated_by: input/);
+  lr.finish();
+});
+
+// ── 验收只看退出码 ───────────────────────────────────────────
+test('longrun: 验收失败即 step 失败，并记录失败类', async () => {
+  const root = repo();
+  const lr = mkRun(root);
+  const r = await lr.step('m1', 'x', ['node -e "process.exit(4)"']);
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 4);
+  const ev = lr.runDir.readEvents().filter(e => e.kind === 'result' && e.failure_class);
+  assert.equal(ev.length, 1);
+  lr.finish();
+});
+
+test('runAccept: 管道不再掩盖退出码', () => {
+  const root = repo();
+  const r = runAccept(root, 'node -e "process.exit(7)" | tail -2');
+  assert.equal(r.code, 7, 'pipefail 必须生效，否则失败的测试会被判成通过');
+});
+
+// ── F2/F8：resume ────────────────────────────────────────────
+test('longrun: resume 重建已完成步骤，不重复执行', async () => {
+  const root = repo();
+  const lr = mkRun(root);
+  await lr.step('m1', 'A', [ACCEPT]);
+  await lr.step('m2', 'B', [ACCEPT]);
+  lr.finish();
+
+  const { run: resumed, replayed } = LongRun.resume(root, 'r1');
+  assert.equal(replayed, 2, '两条 result 事件必须被重放出来');
+  const again = await resumed.step('m1', 'A', [ACCEPT]);
+  assert.equal(again.cached, true, 'resume 后同一 step 不能再执行一遍');
+  resumed.finish();
+});
+
+test('longrun: resume 递增 epoch（旧 epoch 写入据此拒绝）', () => {
+  const root = repo();
+  const lr = mkRun(root);
+  const before = lr.runDir.readState().epoch;
+  lr.finish();
+  const { state } = LongRun.resume(root, 'r1');
+  assert.equal(state.epoch, before + 1);
+  RunDir.at(root, 'r1').releaseLock();
+});
+
+test('longrun: run 不存在时 resume 直接拒绝（不猜）', () => {
+  assert.throws(() => LongRun.resume(repo(), 'nope'), (e: any) => e instanceof StopError && e.code === 'NO_STATE');
+});
+
+// ── F5：止损 ────────────────────────────────────────────────
+test('longrun: 同类失败连续 3 次触发止损', async () => {
+  const root = repo();
+  const lr = mkRun(root);
+  let caught: any = null;
+  for (let i = 0; i < 5 && !caught; i++) {
+    try { await lr.step(`s${i}`, String(i), ['node -e "process.exit(1)"']); }
+    catch (e) { caught = e; }
+  }
+  assert.ok(caught instanceof StopError, '必须止损');
+  assert.equal(caught.code, 'SAME_FAILURE_STREAK');
+  lr.finish();
+});
+
+test('longrun: 止损时写出 STATE.md 与 stop 事件', async () => {
+  const root = repo();
+  const lr = mkRun(root);
+  let caught: any = null;
+  for (let i = 0; i < 5 && !caught; i++) {
+    try { await lr.step(`s${i}`, String(i), ['node -e "process.exit(1)"']); } catch (e) { caught = e; }
+  }
+  assert.ok(caught);
+  const dir = lr.runDir.dir;
+  assert.equal(existsSync(join(dir, 'STATE.md')), true, '止损必须留下人可读的说明');
+  assert.match(readFileSync(join(dir, 'STATE.md'), 'utf8'), /止损/);
+  const stops = lr.runDir.readEvents().filter(e => e.kind === 'stop');
+  assert.equal(stops.length, 1);
+  lr.finish();
+});
+
+// ── 崩溃恢复（真实 kill -9）──────────────────────────────────
+test('longrun: kill -9 后 resume 能接着跑，且不重放已完成步骤', async () => {
+  const root = repo();
+  const script = join(root, 'worker.mjs');
+  writeFileSync(script, `
+import { LongRun } from ${JSON.stringify(new URL('../src/longrun.ts', import.meta.url).pathname)};
+const lr = LongRun.start({ root: ${JSON.stringify(root)}, runId: 'crash', goal: 'g',
+  milestones: [{ id: 'm1', accept: [${JSON.stringify(ACCEPT)}] }], budget: { tokens: 1000, minutes: 10 } });
+for (let i = 0; i < 8; i++) {
+  await lr.step('s' + i, 'in' + i, [${JSON.stringify(ACCEPT)}]);
+  process.stdout.write('step ' + i + '\\n');
+  await new Promise(r => setTimeout(r, 5));
+}
+`);
+  const { spawn } = await import('node:child_process');
+  let childErr = '';
+  const child = spawn('node', [script], { stdio: ['ignore', 'pipe', 'pipe'] });
+  child.stderr.on('data', (d) => { childErr += String(d); });
+  await new Promise<void>((res) => {
+    let n = 0;
+    child.stdout.on('data', (d) => { n += String(d).split('\n').filter(Boolean).length; if (n >= 4) res(); });
+    setTimeout(res, 5000);
+  });
+  child.kill('SIGKILL');
+  // 等退出必须有上限：子进程可能因为孙进程（沙箱）还占着 stdout 而不触发 exit，
+  // 那样测试会挂到全局超时。给 5s 上限，超时就继续——我们要验的是磁盘状态，不是回收速度。
+  await new Promise<void>((res) => {
+    const t = setTimeout(res, 5000);
+    child.on('exit', () => { clearTimeout(t); res(); });
+  });
+
+  try { execFileSync('pkill', ['-f', `bwrap.*${root}`]); } catch { /* 没有残留 */ }
+  const { run: resumed, replayed } = LongRun.resume(root, 'crash');
+  assert.ok(replayed > 0, `kill 之前完成的步骤必须能从事件日志重建（child stderr: ${childErr.slice(0, 400)}）`);
+  const done = await resumed.step('s0', 'in0', [ACCEPT]);
+  assert.equal(done.cached, true, '已完成的步骤不能再执行一遍（重复副作用）');
+  resumed.finish();
+});

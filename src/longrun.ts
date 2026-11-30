@@ -1,0 +1,227 @@
+// 长任务执行（12 §5）：里程碑驱动 + 幂等重放 + 止损。
+// 这一层刻意不碰模型：里程碑的推进只看验收命令的退出码，重放只看 hash。
+// 模型负责"怎么改"，这里负责"改到哪了、能不能重来、什么时候该停"。
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { RunDir, type JournalEvent, type RunState } from './journal.ts';
+
+export interface StepResult {
+  stepId: string;
+  inputHash: string;
+  envHash: string;
+  outputHash: string;
+  sideEffects: string[];
+  spec: (root: string) => Promise<{ ok: boolean; error?: string; outputHash?: string }>;
+}
+
+export interface StopPolicy {
+  /** 同类失败连续 N 次即停（12 §5.6，DSH 默认 3） */
+  sameFailureStreak: number;
+  /** 不同类失败总次数上限 */
+  totalFailures: number;
+}
+
+export const DEFAULT_STOP: StopPolicy = { sameFailureStreak: 3, totalFailures: 5 };
+
+export interface LongRunOptions {
+  root: string;
+  runId: string;
+  goal: string;
+  milestones: Array<{ id: string; accept: string[]; status?: 'pending' | 'done' | 'failed' }>;
+  budget: { tokens: number; minutes: number };
+  stop?: StopPolicy;
+}
+
+export class StopError extends Error {
+  code: string;
+  constructor(code: string, message: string) { super(message); this.code = code; }
+}
+
+export function sha(s: string): string { return createHash('sha256').update(s).digest('hex').slice(0, 16); }
+
+/**
+ * 失败分类：hash(归一化后的错误文本)。
+ *
+ * **不能把 stepId 混进来**：最初实现是 hash(phase=stepId, stderr)，结果每个 step 的
+ * 相同错误都成了不同的类，"连续 3 次"永远不会触发——止损形同虚设。
+ * 分类要回答的是"这是什么错"，不是"错在哪一步"；"在哪一步"由事件日志本身记录。
+ *
+ * 归一化必须去掉数字/路径/时间，否则同类错误的文本每次都不一样。
+ */
+export function failureClass(_phase: string, stderr: string): string {
+  const normalized = stderr
+    .slice(0, 200)
+    .replace(/\d+/g, 'N')
+    .replace(/\/[\w./-]+/g, 'P')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return sha(normalized || 'empty');
+}
+
+/** 收集环境指纹：lockfile、工具版本、git HEAD、工作区状态。任一变化都不能跳过重放。 */
+export function envHash(root: string): string {
+  const parts: string[] = [];
+  for (const f of ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'Cargo.lock', 'go.sum']) {
+    try { parts.push(f + ':' + sha(readFileSync(join(root, f), 'utf8'))); } catch { /* 没有就算了 */ }
+  }
+  parts.push('node:' + process.version);
+  try { parts.push('head:' + execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()); } catch { parts.push('head:none'); }
+  try {
+    const st = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' });
+    parts.push('dirty:' + sha(st));
+  } catch { parts.push('dirty:unknown'); }
+  return sha(parts.join('|'));
+}
+
+/** 跑一条验收命令，返回退出码与输出。只认退出码，不认自述。 */
+export function runAccept(root: string, cmd: string, timeoutMs = 600_000): { code: number; out: string } {
+  try {
+    const out = execFileSync('bash', ['-c', `set -o pipefail\n${cmd}`], { cwd: root, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 16 << 20 });
+    return { code: 0, out };
+  } catch (e: any) {
+    return { code: e.status ?? 1, out: String(e.stdout ?? '') + String(e.stderr ?? '') };
+  }
+}
+
+/**
+ * 长任务 run 的最小闭环：
+ *   start()   → 建盘上状态
+ *   resume()  → 校验 + 重放已完成步骤 + 继续
+ *
+ * 幂等的关键：跳过必须**双 hash 同时命中**（input + env）。
+ * 只看"改动文件集合"会在最需要它的场景误判（12 §5.3）。
+ */
+export class LongRun {
+  private rd: RunDir;
+  private root: string;
+  private stopPolicy: StopPolicy;
+  /** 本次进程内已执行过的步骤：stepId → {inputHash, envHash} */
+  private done = new Map<string, { inputHash: string; envHash: string }>();
+
+  private constructor(root: string, rd: RunDir, stop: StopPolicy) {
+    this.root = root;
+    this.rd = rd;
+    this.stopPolicy = stop;
+  }
+
+  static start(opts: LongRunOptions): LongRun {
+    const rd = RunDir.create(opts.root, opts.runId, opts.goal, opts.milestones as any, opts.budget);
+    rd.acquireLock();
+    const lr = new LongRun(opts.root, rd, opts.stop ?? DEFAULT_STOP);
+    lr.rd.append({ step_id: 'start', kind: 'intent', note: opts.goal });
+    return lr;
+  }
+
+  /**
+   * 从一个已存在的 run 恢复。
+   * 拒绝条件（12 §5.9）：状态缺失、seq 不连续、ref 不一致——一律不猜。
+   */
+  static resume(root: string, runId: string, opts: Partial<LongRunOptions> = {}): { run: LongRun; state: RunState; replayed: number } {
+    const rd = RunDir.at(root, runId);
+    if (!rd.exists()) throw new StopError('NO_STATE', `run ${runId} 不存在（state.json 缺失）`);
+    rd.truncateTornTail();        // kill -9 后的半行先截掉
+    rd.assertSeqContiguous();     // 不连续就不续跑
+    rd.acquireLock();             // 拿不到锁说明另一进程在跑
+    const state = rd.readState();
+    const lr = new LongRun(root, rd, opts.stop ?? DEFAULT_STOP);
+
+    // 重放已完成步骤：从事件日志重建 done 表
+    let replayed = 0;
+    for (const ev of rd.readEvents()) {
+      if (ev.kind === 'result' && ev.input_hash && ev.env_hash) {
+        lr.done.set(ev.step_id, { inputHash: ev.input_hash, envHash: ev.env_hash });
+        replayed++;
+      }
+    }
+    // epoch 单调递增：旧 epoch 的写入由调用方按 epoch 拒绝
+    const next: RunState = { ...state, epoch: state.epoch + 1, updatedAt: new Date().toISOString() };
+    rd.writeStateAtomic(next);
+    rd.append({ step_id: 'resume', kind: 'epoch', note: `epoch ${state.epoch} → ${next.epoch}` });
+    return { run: lr, state: next, replayed };
+  }
+
+  get runDir(): RunDir { return this.rd; }
+
+  /** 已执行完成的步骤数（含从日志重放出来的）。 */
+  get completedSteps(): number { return this.done.size; }
+
+  /**
+   * 执行一个里程碑的验收。
+   * 幂等：若该 step 的 input/env 双 hash 与日志一致，直接跳过并返回 cached。
+   */
+  async step(stepId: string, input: string, accept: string[]): Promise<{ ok: boolean; cached: boolean; code?: number; error?: string }> {
+    const inputHash = sha(input);
+    const eHash = envHash(this.root);
+
+    // 双 hash 命中才跳过
+    const prev = this.done.get(stepId);
+    if (prev && prev.inputHash === inputHash && prev.envHash === eHash) {
+      this.rd.append({ step_id: stepId, kind: 'result', input_hash: inputHash, env_hash: eHash, note: 'cached (双 hash 命中)' });
+      return { ok: true, cached: true };
+    }
+    if (prev) {
+      // 只有一半命中：必须重跑，并记录原因
+      this.rd.append({ step_id: stepId, kind: 'intent', input_hash: inputHash, env_hash: eHash,
+        note: `invalidated_by: ${prev.inputHash !== inputHash ? 'input' : 'env'}` });
+    } else {
+      this.rd.append({ step_id: stepId, kind: 'intent', input_hash: inputHash, env_hash: eHash });
+    }
+
+    // 验收走 verify.runGate 而不是裸 runAccept：长任务的验收不能比 M3 的验证器更弱。
+    // 之前只认退出码，于是"空测试集"和"--passWithNoTests"都能让里程碑过关——
+    // 那正好是 12 §5.5 花了整节篇幅要防的假绿。
+    const { runGate, captureBaseline, listGuardedFiles } = await import('./verify.ts');
+    const baseline = captureBaseline(this.root, listGuardedFiles(this.root));
+    const rep = runGate(this.root, accept.map(cmd => ({ cmd, expect_exit: 0 })), baseline, {
+      sandbox: process.env.MODOU_NO_SANDBOX !== '1', flakyPolicy: 'auto',
+    });
+    if (!rep.ok) {
+      const failed = rep.gates.find(g => !g.ok)!;
+      const fc = failureClass(stepId, failed.stdoutTail);
+      this.rd.append({ step_id: stepId, kind: 'result', input_hash: inputHash, env_hash: eHash,
+        failure_class: fc, note: `exit=${failed.exitCode} cmd=${failed.cmd} reason=${failed.reason}` });
+      this.checkStop(fc);
+      return { ok: false, cached: false, code: failed.exitCode, error: `${failed.reason}\n${failed.stdoutTail.slice(-600)}` };
+    }
+
+    this.rd.append({ step_id: stepId, kind: 'result', input_hash: inputHash, env_hash: eHash, side_effects: [] });
+    this.done.set(stepId, { inputHash, envHash: eHash });
+    return { ok: true, cached: false, code: 0 };
+  }
+
+  /**
+   * 止损（12 §5.6）：同类连续 3 次，或总失败超 5 次，即停。
+   * 停止时写 STATE 并抛 StopError，由 CLI 映射成退出码 3。
+   */
+  private checkStop(justFailedClass: string): void {
+    const evs = this.rd.readEvents().filter(e => e.kind === 'result' && e.failure_class);
+    let streak = 0;
+    for (let i = evs.length - 1; i >= 0; i--) {
+      if (evs[i].failure_class === justFailedClass) streak++;
+      else break;
+    }
+    const total = evs.length;
+    if (streak >= this.stopPolicy.sameFailureStreak) {
+      this.writeStopNote(justFailedClass, `同一失败类连续 ${streak} 次`);
+      throw new StopError('SAME_FAILURE_STREAK', `同类失败连续 ${streak} 次，止损。`);
+    }
+    if (total >= this.stopPolicy.totalFailures) {
+      this.writeStopNote(justFailedClass, `失败总数达到 ${total}`);
+      throw new StopError('TOO_MANY_FAILURES', `失败总数 ${total} 达到上限，止损。`);
+    }
+  }
+
+  private writeStopNote(fc: string, why: string): void {
+    this.rd.append({ step_id: 'stop', kind: 'stop', failure_class: fc, note: why });
+    try {
+      const md = `# 已止损\n\n原因：${why}\n失败类：${fc}\n时间：${new Date().toISOString()}\n`;
+      writeFileSync(join(this.rd.dir, 'STATE.md'), md);
+    } catch { /* 写不了就算了，事件日志里已有 */ }
+  }
+
+  finish(): void {
+    this.rd.releaseLock();
+  }
+}
