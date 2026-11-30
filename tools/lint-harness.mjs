@@ -1,0 +1,143 @@
+#!/usr/bin/env node
+// 防止"会让人得出错误结论"的 bug 复发。
+//
+// 这些不是风格问题——每一条都真实发生过，并直接导致过错误结论：
+//   pipefail   → `vitest | tail` 把红灯判成绿灯，评测得错误结论
+//   空真        → 0 个有效样本时 passed>=0 恒真，0/0 报成达标
+//   裸 execSync → 绕过 lib.mjs 的 pipefail 保护
+//   无 bind 的方法外传 → 只有接线后才炸，单测测不到
+// 用法：node tools/lint-harness.mjs   失败即退出码 1
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+const fail = [];
+const ok = [];
+const check = (name, fn) => {
+  try { const r = fn(); r === true ? ok.push(name) : fail.push(`${name} → ${r}`); }
+  catch (e) { fail.push(`${name} → ${e.message}`); }
+};
+
+const files = (dir, re) => readdirSync(dir).filter(f => re.test(f)).map(f => join(dir, f));
+const read = p => readFileSync(p, 'utf8');
+
+// 1) 评测脚本不得直接用 execSync（必须走 lib.mjs 的 sh，它带 pipefail）
+check('评测脚本不直接使用 execSync', () => {
+  const hits = [];
+  for (const f of files('tools', /\.mjs$/)) {
+    if (f.endsWith('lib.mjs')) continue;          // sh 的实现本身
+    const src = read(f);
+    // 允许注释里提到 execSync
+    const lines = src.split('\n').filter(l => /execSync\s*\(/.test(l) && !/^\s*(\/\/|\*)/.test(l));
+    for (const l of lines) hits.push(`${f}: ${l.trim().slice(0, 70)}`);
+  }
+  return hits.length ? hits.join(' | ') : true;
+});
+
+// 2) 判定"达标"必须走 verdict()，不得自己算（空真的来源）
+check('达标判定统一走 verdict()', () => {
+  const hits = [];
+  for (const f of files('tools', /\.mjs$/)) {
+    if (f.endsWith('lib.mjs')) continue;
+    const src = read(f);
+    src.split('\n').forEach((l, i) => {
+      if (/meets\s*:/.test(l) && !/v\.meets|verdict|_verdict/.test(l)) hits.push(`${f}:${i + 1} ${l.trim().slice(0, 60)}`);
+    });
+  }
+  return hits.length ? hits.join(' | ') : true;
+});
+
+// 3) 管道命令必须有 pipefail 保护（通过 sh 或显式 set -o pipefail）
+check('tools/ 里的管道命令有 pipefail 保护', () => {
+  const hits = [];
+  for (const f of files('tools', /\.mjs$/)) {
+    if (f.endsWith('lib.mjs')) continue;
+    const src = read(f);
+    if (/execSync\s*\(\s*`[^`]*\|/.test(src)) hits.push(`${f}: execSync 里有裸管道`);
+  }
+  return hits.length ? hits.join(' | ') : true;
+});
+
+// 4) 把对象方法赋值给变量再调用，必须 bind（丢 this 的 bug）
+check('对象方法外传时绑定 this', () => {
+  const hits = [];
+  for (const f of files('src', /\.ts$/)) {
+    read(f).split('\n').forEach((l, i) => {
+      const m = /const\s+\w+\s*=\s*(\w+)\.(\w+)\.(\w+)\s*;/.exec(l);
+      // 三级路径（a.b.c）摘下来单传几乎必然是丢 this；二级可能是普通函数导出
+      if (m && !/bind/.test(l)) hits.push(`${f}:${i + 1} ${l.trim().slice(0, 70)}`);
+    });
+  }
+  return hits.length ? hits.join(' | ') : true;
+});
+
+// 5) --json 输出必须包含 verify 字段（漏掉会让下游把"没验证"读成"验证不适用"）
+check('--json 输出序列化 verify 字段', () => {
+  const src = read('src/cli.ts');
+  const block = src.slice(src.indexOf('results: results.map'), src.indexOf('results: results.map') + 1200);
+  return /verify:\s*r\.verify|verify:\s*r\.verify/.test(block)
+    ? true
+    : '--json 的输出里没有 verify 字段；校准/评测会读到 null 并静默当成"不适用"';
+});
+
+// 6) 复制仓库做实验的脚本必须建 git 基线（否则 verify 退化成自证）
+check('复制仓库的评测脚本建 git 基线', () => {
+  const hits = [];
+  for (const f of files('tools', /\.mjs$/)) {
+    const src = read(f);
+    if (!/cpSync\(/.test(src)) continue;              // 不复制仓库的脚本不适用
+    if (/git init/.test(src)) continue;
+    // 白名单：只判断测试红绿、不调用 verify 的脚本不需要 git 基线
+    if (f.endsWith('find-mutants.mjs')) continue;
+    hits.push(`${f}: 用 cpSync 复制仓库但没有 git init——verify 的篡改检测会退化成自证`);
+  }
+  return hits.length ? hits.join(' | ') : true;
+});
+
+// 7) 通过判定不得依赖解析 agent 输出（解析失败会把"我们没抓到"错记成"agent 失败"）
+check('通过判定以门禁为准，不依赖 agent 自述', () => {
+  const hits = [];
+  for (const f of files('tools', /\.mjs$/)) {
+    if (f.endsWith('lint-harness.mjs')) continue;   // 本文件含示例文本，跳过自身
+    read(f).split('\n').forEach((l, i) => {
+      // 形如 pass: xxx && ev?.ok === true —— 把自述混进判定
+      if (/pass:\s*[^,]*(ev\?\.ok|agent_ok)\s*===?/.test(l)) {
+        hits.push(`${f}:${i + 1} ${l.trim().slice(0, 70)}`);
+      }
+    });
+  }
+  return hits.length ? hits.join(' | ') : true;
+});
+
+// 8) 编码规范必须存在且完整（CLAUDE.md 的 8 条验证原则）
+check('CLAUDE.md 的 8 条验证原则完整', () => {
+  const p = 'CLAUDE.md';
+  let src;
+  try { src = read(p); } catch { return 'CLAUDE.md 不存在——8 条验证原则会丢失'; }
+  const missing = [];
+  for (let i = 1; i <= 8; i++) {
+    // 每条原则都有一个 "## N. " 标题
+    // 模板字符串里要写四反斜杠才等于正则的字面点号：`\\.` 会被解析成正则的 `.`（任意字符），
+    // 那样 `## 5. DELETED` 也能匹配，守卫形同虚设（实测踩到）。
+    if (!src.split('\n').some(l => l.startsWith(`## ${i}. `))) missing.push(`原则 ${i}`);
+  }
+  if (missing.length) return `缺少：${missing.join(', ')}（规范被删减会让约束失效）`;
+  return true;
+});
+
+// 9) 评测脚本里出现除法求通过率时，必须防 0 分母
+check('通过率计算防除零', () => {
+  const hits = [];
+  for (const f of files('tools', /\.mjs$/)) {
+    read(f).split('\n').forEach((l, i) => {
+      if (/\/\s*valid\.length|\/\s*tasks\.length|\/\s*total\b/.test(l) && !/\?|\|\||verdict|Math\.max/.test(l)) {
+        hits.push(`${f}:${i + 1} ${l.trim().slice(0, 70)}`);
+      }
+    });
+  }
+  return hits.length ? hits.join(' | ') : true;
+});
+
+for (const o of ok) process.stdout.write(`PASS  ${o}\n`);
+for (const f of fail) process.stdout.write(`FAIL  ${f}\n`);
+process.stdout.write(`\n${ok.length} passed, ${fail.length} failed\n`);
+process.exit(fail.length ? 1 : 0);

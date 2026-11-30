@@ -1,0 +1,17 @@
+{
+  "generated": "2026-11-30",
+  "files": {
+    "docs/00-executive-summary.md": "c85007335497790071d083f01d23d60988a782c866b0bce00ec114973d21faae",
+    "docs/01-requirements-and-boundaries.md": "3f763b24b1bb9747f1609f9c37a6711785c833ee668ef840b4560e3a9e4ed200",
+    "docs/02-architecture.md": "c69b2854e1a46fec88cadeedea43b7f3baa9b526c421c7de509ef14902800615",
+    "docs/03-code-graph-integration.md": "83b9e3572a05c619118abc909f077818e7a3c4bb7935da118376106a080967a2",
+    "docs/04-multi-agent-org.md": "f20a2fa968775a1634a92112a3afb8255e9a252b42631200c4b9867532dff69e",
+    "docs/05-skill-system.md": "7b1473f02db1058f06d7a584c4e4da9eb9eb06d159e9feb19afc48caacd8afd1",
+    "docs/06-performance-budget.md": "a85bb1cf166d40cf4b9cce7c2d0b11798b3a1f6ebd6793a5a0a59fc601883864",
+    "docs/07-verification-and-eval.md": "791a26c95172fb4a4950d3648ab345bc085fd3cf7d40b877cb63e4ad78645754",
+    "docs/08-roadmap.md": "7733aaa65a5efc823af25f42e6f66c630187e4642230102ae02f8625b5153d13",
+    "docs/09-risks-and-open-questions.md": "47ee374520d8da7ef3d0ea089d99ab9e382f6855189b4fe5eca268062ec1fca0",
+    "docs/12-long-horizon-tasks.md": "c5d75e7ad3ba825475a5d805459dcc532d752f747c499cb58ae987d9c0d232a7",
+    "README.md": "1ad240d523740fd17084cfe9edfeb928aa2b32dd1b4effc5a9bd981863391113"
+  }
+}
