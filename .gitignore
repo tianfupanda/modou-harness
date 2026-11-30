@@ -2,3 +2,5 @@ node_modules/
 .tools/
 *.log
 .DS_Store
+.codegraph/
+.modou/
