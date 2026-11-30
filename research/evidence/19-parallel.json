@@ -1,0 +1,153 @@
+{
+  "schema": "modou/org-parallel-eval/v1",
+  "created_at": "2026-11-29T16:48:41.290Z",
+  "model": "DeepSeek-V4.1-Flash-1017",
+  "design": "四臂：A 单 agent / B 组织串行 / C 组织并行(3) / D Lead 规划+并行；每臂独立快照",
+  "pairs": 2,
+  "arms": {
+    "A_single": {
+      "n": 2,
+      "pass": 2,
+      "tokens": 16821,
+      "wall_s": 35
+    },
+    "B_serial": {
+      "n": 2,
+      "pass": 2,
+      "tokens": 22998,
+      "wall_s": 133
+    },
+    "C_parallel": {
+      "n": 2,
+      "pass": 2,
+      "tokens": 26260,
+      "wall_s": 214
+    },
+    "D_lead_parallel": {
+      "n": 2,
+      "pass": 2,
+      "tokens": 30753,
+      "wall_s": 152
+    }
+  },
+  "ratios_vs_single": {
+    "B_cost": 1.367,
+    "B_wall": 3.8,
+    "C_cost": 1.561,
+    "C_wall": 6.114,
+    "D_cost": 1.828,
+    "D_wall": 4.343
+  },
+  "merge_cost": [
+    {
+      "ok": true,
+      "ms": 330
+    },
+    {
+      "ok": true,
+      "ms": 322
+    }
+  ],
+  "gates": {
+    "C_cost_le_1_6x": true,
+    "C_wall_le_0_8x": false,
+    "C_no_quality_regression": true,
+    "merge_all_ok": true
+  },
+  "results": [
+    {
+      "task": "four-module",
+      "A_single": {
+        "pass": true,
+        "gate": true,
+        "tokens": 7374,
+        "wall_s": 16
+      },
+      "B_serial": {
+        "pass": true,
+        "gate": true,
+        "tokens": 12794,
+        "plan_tokens": 0,
+        "wall_s": 68,
+        "parallelism": 1,
+        "merge": null,
+        "planReason": null
+      },
+      "C_parallel": {
+        "pass": true,
+        "gate": true,
+        "tokens": 12339,
+        "plan_tokens": 0,
+        "wall_s": 165,
+        "parallelism": 3,
+        "merge": {
+          "ok": true,
+          "failed": [],
+          "ms": 330
+        },
+        "planReason": null
+      },
+      "D_lead_parallel": {
+        "pass": true,
+        "gate": true,
+        "tokens": 16385,
+        "plan_tokens": 282,
+        "wall_s": 45,
+        "parallelism": 3,
+        "merge": {
+          "ok": true,
+          "failed": [],
+          "ms": 337
+        },
+        "planReason": "规划出 4 个任务"
+      }
+    },
+    {
+      "task": "four-module",
+      "A_single": {
+        "pass": true,
+        "gate": true,
+        "tokens": 9447,
+        "wall_s": 19
+      },
+      "B_serial": {
+        "pass": true,
+        "gate": true,
+        "tokens": 10204,
+        "plan_tokens": 0,
+        "wall_s": 65,
+        "parallelism": 1,
+        "merge": null,
+        "planReason": null
+      },
+      "C_parallel": {
+        "pass": true,
+        "gate": true,
+        "tokens": 13921,
+        "plan_tokens": 0,
+        "wall_s": 49,
+        "parallelism": 3,
+        "merge": {
+          "ok": true,
+          "failed": [],
+          "ms": 322
+        },
+        "planReason": null
+      },
+      "D_lead_parallel": {
+        "pass": true,
+        "gate": true,
+        "tokens": 14368,
+        "plan_tokens": 282,
+        "wall_s": 107,
+        "parallelism": 3,
+        "merge": {
+          "ok": true,
+          "failed": [],
+          "ms": 319
+        },
+        "planReason": "规划出 4 个任务"
+      }
+    }
+  ]
+}

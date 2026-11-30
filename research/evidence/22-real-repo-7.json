@@ -1,0 +1,224 @@
+{
+  "schema": "modou/m1-real-eval/v1",
+  "created_at": "2026-11-30T04:02:43.724Z",
+  "repo": "/home/xiongyan/Projects/open-source/ACEHarness",
+  "model": "DeepSeek-V4.1-Flash-1017",
+  "grader": "仓库自己的 vitest 套件（隐藏测试快照，agent 改测试不算过）",
+  "tasks": 7,
+  "passed": 7,
+  "meets": true,
+  "verdict": "MET",
+  "detail": "7/7 需 ≥6",
+  "results": [
+    {
+      "id": "engcfg-skills-subdir",
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 17,
+      "turns": 29,
+      "input_tokens": 53373,
+      "tool_calls": 29,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 2,
+        "repeats": 0,
+        "antiPatterns": {
+          "grep_after_graph": 2
+        },
+        "coverageGaps": {
+          "query": {
+            "count": 2,
+            "maxUnresolved": 140,
+            "maxDynamicHops": 136
+          }
+        }
+      },
+      "wall_s": 188,
+      "gate_tail": ""
+    },
+    {
+      "id": "engcfg-shared-dir",
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": false,
+      "tests_passed": 17,
+      "turns": 40,
+      "input_tokens": 169011,
+      "tool_calls": 57,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 12,
+        "repeats": 0,
+        "antiPatterns": {},
+        "coverageGaps": {
+          "explore": {
+            "count": 1,
+            "maxUnresolved": 320,
+            "maxDynamicHops": 227
+          },
+          "query": {
+            "count": 1,
+            "maxUnresolved": 196,
+            "maxDynamicHops": 159
+          }
+        }
+      },
+      "wall_s": 364,
+      "gate_tail": ""
+    },
+    {
+      "id": "slash-sdk-strip",
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 3,
+      "turns": 20,
+      "input_tokens": 43689,
+      "tool_calls": 24,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 4,
+        "repeats": 0,
+        "antiPatterns": {
+          "grep_after_graph": 2
+        },
+        "coverageGaps": {
+          "explore": {
+            "count": 1,
+            "maxUnresolved": 668,
+            "maxDynamicHops": 457
+          }
+        }
+      },
+      "wall_s": 160,
+      "gate_tail": ""
+    },
+    {
+      "id": "wfc-entry-bool",
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 6,
+      "turns": 19,
+      "input_tokens": 38556,
+      "tool_calls": 28,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 2,
+        "repeats": 0,
+        "antiPatterns": {},
+        "coverageGaps": {
+          "query": {
+            "count": 3,
+            "maxUnresolved": 2405,
+            "maxDynamicHops": 2081
+          },
+          "explore": {
+            "count": 1,
+            "maxUnresolved": 308,
+            "maxDynamicHops": 270
+          }
+        }
+      },
+      "wall_s": 122,
+      "gate_tail": ""
+    },
+    {
+      "id": "patchitem-validate",
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 2,
+      "turns": 20,
+      "input_tokens": 32909,
+      "tool_calls": 30,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 4,
+        "repeats": 0,
+        "antiPatterns": {
+          "grep_after_graph": 1
+        },
+        "coverageGaps": {
+          "explore": {
+            "count": 1,
+            "maxUnresolved": 18,
+            "maxDynamicHops": 14
+          },
+          "query": {
+            "count": 2,
+            "maxUnresolved": 1832,
+            "maxDynamicHops": 1392
+          },
+          "impact": {
+            "count": 1,
+            "maxUnresolved": 18,
+            "maxDynamicHops": 14
+          }
+        }
+      },
+      "wall_s": 83,
+      "gate_tail": ""
+    },
+    {
+      "id": "selfupd-at-shorthand",
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 4,
+      "turns": 19,
+      "input_tokens": 34423,
+      "tool_calls": 23,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 4,
+        "repeats": 0,
+        "antiPatterns": {
+          "grep_after_graph": 1
+        },
+        "coverageGaps": {
+          "explore": {
+            "count": 1,
+            "maxUnresolved": 487,
+            "maxDynamicHops": 372
+          },
+          "query": {
+            "count": 1,
+            "maxUnresolved": 485,
+            "maxDynamicHops": 372
+          }
+        }
+      },
+      "wall_s": 156,
+      "gate_tail": ""
+    },
+    {
+      "id": "selfupd-slice-offset",
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 4,
+      "turns": 28,
+      "input_tokens": 88305,
+      "tool_calls": 39,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 5,
+        "repeats": 0,
+        "antiPatterns": {
+          "grep_after_graph": 2
+        },
+        "coverageGaps": {
+          "query": {
+            "count": 2,
+            "maxUnresolved": 2462,
+            "maxDynamicHops": 1788
+          }
+        }
+      },
+      "wall_s": 284,
+      "gate_tail": ""
+    }
+  ]
+}

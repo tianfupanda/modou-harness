@@ -1,0 +1,26 @@
+{
+  "testCmd": "node node_modules/vitest/vitest.mjs run",
+  "mutants": [
+    { "id": "engcfg-skills-subdir", "file": "src/lib/engines/engine-config.ts",
+      "find": "return `${getEngineConfigDir(engineType)}/skills`;", "replace": "return `${getEngineConfigDir(engineType)}/skill`;",
+      "testFile": "tests/engine-config.test.ts" },
+    { "id": "engcfg-shared-dir", "file": "src/lib/engines/engine-config.ts",
+      "find": "export const SHARED_AGENT_CONFIG_DIR = '.agents';", "replace": "export const SHARED_AGENT_CONFIG_DIR = '.agent';",
+      "testFile": "tests/engine-config.test.ts" },
+    { "id": "slash-sdk-strip", "file": "src/lib/chat/engine-slash-command.ts",
+      "find": ".replace(/-sdk$/, '')", "replace": ".replace(/-sdkx$/, '')",
+      "testFile": "tests/engine-slash-command.test.ts" },
+    { "id": "wfc-entry-bool", "file": "src/lib/chat/workflow-creator-entry.ts",
+      "find": "export function isAiWorkflowCreatorAction(input: unknown): boolean {", "replace": "export function isAiWorkflowCreatorAction(input: unknown): boolean { return false; }\nfunction _unused(input: unknown): boolean {",
+      "testFile": "tests/workflow-creator-entry.test.ts" },
+    { "id": "patchitem-validate", "file": "src/lib/ai/workflow-patch-items.ts",
+      "find": "export function validateWorkflowPatchItem(", "replace": "export function validateWorkflowPatchItem_(",
+      "testFile": "tests/workflow-patch-items.test.ts" },
+    { "id": "selfupd-at-shorthand", "file": "src/lib/core/self-update.ts",
+      "find": "if (/^@[^/]+$/.test(trimmed)) return trimmed.slice(1);", "replace": "if (/^@[^/]+$/.test(trimmed)) return trimmed;",
+      "testFile": "tests/self-update.test.ts" },
+    { "id": "selfupd-slice-offset", "file": "src/lib/core/self-update.ts",
+      "find": "normalizedTarget.slice(packageName.length + 1)", "replace": "normalizedTarget.slice(packageName.length)",
+      "testFile": "tests/self-update.test.ts" }
+  ]
+}

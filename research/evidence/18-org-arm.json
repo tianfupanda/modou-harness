@@ -1,0 +1,121 @@
+{
+  "schema": "modou/org-arm-eval/v1",
+  "created_at": "2026-11-29T16:22:30.806Z",
+  "model": "DeepSeek-V4.1-Flash-1017",
+  "design": "paired: A=single agent (CLI), B=org (Lead/Implementer/Verifier); 每臂独立快照",
+  "pairs": 4,
+  "arms": {
+    "A": {
+      "pass": 4,
+      "tokens": 18536,
+      "wall_s": 88
+    },
+    "B": {
+      "pass": 4,
+      "tokens": 15148,
+      "wall_s": 110
+    }
+  },
+  "cost_ratio": 0.817,
+  "wall_ratio": 1.25,
+  "gates": {
+    "cost_le_1_6x": true,
+    "wall_le_0_8x": false,
+    "no_quality_regression": true
+  },
+  "verdict": "ORG_ACCEPTABLE",
+  "results": [
+    {
+      "task": "two-file-arith",
+      "A": {
+        "pass": true,
+        "gate": true,
+        "tokens": 4573,
+        "turns": 6,
+        "wall_s": 16
+      },
+      "B": {
+        "pass": true,
+        "gate": true,
+        "tokens": 4008,
+        "wall_s": 26,
+        "usedOrg": true,
+        "roles": [
+          "implementer",
+          "verifier",
+          "implementer",
+          "verifier"
+        ]
+      }
+    },
+    {
+      "task": "two-file-string",
+      "A": {
+        "pass": true,
+        "gate": true,
+        "tokens": 4103,
+        "turns": 6,
+        "wall_s": 18
+      },
+      "B": {
+        "pass": true,
+        "gate": true,
+        "tokens": 3685,
+        "wall_s": 24,
+        "usedOrg": true,
+        "roles": [
+          "implementer",
+          "verifier",
+          "implementer",
+          "verifier"
+        ]
+      }
+    },
+    {
+      "task": "two-file-arith",
+      "A": {
+        "pass": true,
+        "gate": true,
+        "tokens": 2367,
+        "turns": 7,
+        "wall_s": 15
+      },
+      "B": {
+        "pass": true,
+        "gate": true,
+        "tokens": 3496,
+        "wall_s": 28,
+        "usedOrg": true,
+        "roles": [
+          "implementer",
+          "verifier",
+          "implementer",
+          "verifier"
+        ]
+      }
+    },
+    {
+      "task": "two-file-string",
+      "A": {
+        "pass": true,
+        "gate": true,
+        "tokens": 7493,
+        "turns": 10,
+        "wall_s": 39
+      },
+      "B": {
+        "pass": true,
+        "gate": true,
+        "tokens": 3959,
+        "wall_s": 32,
+        "usedOrg": true,
+        "roles": [
+          "implementer",
+          "verifier",
+          "implementer",
+          "verifier"
+        ]
+      }
+    }
+  ]
+}

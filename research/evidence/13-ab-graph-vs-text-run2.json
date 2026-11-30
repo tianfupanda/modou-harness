@@ -1,0 +1,186 @@
+{
+  "schema": "modou/ab-eval/v1",
+  "created_at": "2026-11-28T18:50:50.943Z",
+  "model": "DeepSeek-V4.1-Flash-1017",
+  "n_pairs": 9,
+  "design": "paired, same fixture/prompt/model; A = no graph (file_read/file_search), B = graph (modou_*)",
+  "totals": {
+    "A": 125557,
+    "B": 80213,
+    "delta_pct": -36.1
+  },
+  "paired_log_ratio": {
+    "geometric_mean": 0.635,
+    "ci95": [
+      0.476,
+      0.854
+    ],
+    "interpretation": "B/A；<1 表示图臂更省 token"
+  },
+  "gate": "门禁 ≥−25% 且 CI 上界 <1.0（03 §13）",
+  "meets_gate": true,
+  "results": [
+    {
+      "prompt": "接口返回的金额不对（分转美元算错了），修好并跑测试确认。",
+      "A": {
+        "input_tokens": 11227,
+        "turns": 12,
+        "tool_calls": 17,
+        "ok": true,
+        "trace": null
+      },
+      "B": {
+        "input_tokens": 14130,
+        "turns": 11,
+        "tool_calls": 15,
+        "ok": true,
+        "trace": null
+      },
+      "gate_green": true
+    },
+    {
+      "prompt": "金额计算少了一位，从 API 往下追到根因修掉，跑测试确认。",
+      "A": {
+        "input_tokens": 10926,
+        "turns": 11,
+        "tool_calls": 18,
+        "ok": true,
+        "trace": null
+      },
+      "B": {
+        "input_tokens": 11964,
+        "turns": 9,
+        "tool_calls": 15,
+        "ok": true,
+        "trace": null
+      },
+      "gate_green": true
+    },
+    {
+      "prompt": "测试 quote 挂了，先定位再修，用测试确认全绿。",
+      "A": {
+        "input_tokens": 11395,
+        "turns": 9,
+        "tool_calls": 11,
+        "ok": true,
+        "trace": null
+      },
+      "B": {
+        "input_tokens": 6012,
+        "turns": 9,
+        "tool_calls": 14,
+        "ok": true,
+        "trace": null
+      },
+      "gate_green": true
+    },
+    {
+      "prompt": "cents 转 dollars 的地方有问题，修好并验证。",
+      "A": {
+        "input_tokens": 20642,
+        "turns": 9,
+        "tool_calls": 16,
+        "ok": true,
+        "trace": null
+      },
+      "B": {
+        "input_tokens": 7036,
+        "turns": 9,
+        "tool_calls": 14,
+        "ok": true,
+        "trace": null
+      },
+      "gate_green": true
+    },
+    {
+      "prompt": "报价里的金额显示错误，定位根因修复，跑测试验证。",
+      "A": {
+        "input_tokens": 15309,
+        "turns": 15,
+        "tool_calls": 19,
+        "ok": true,
+        "trace": null
+      },
+      "B": {
+        "input_tokens": 10305,
+        "turns": 9,
+        "tool_calls": 14,
+        "ok": true,
+        "trace": null
+      },
+      "gate_green": true
+    },
+    {
+      "prompt": "handleQuote 的输出和预期不符，修好跑测试。",
+      "A": {
+        "input_tokens": 8936,
+        "turns": 8,
+        "tool_calls": 13,
+        "ok": true,
+        "trace": null
+      },
+      "B": {
+        "input_tokens": 6462,
+        "turns": 10,
+        "tool_calls": 15,
+        "ok": true,
+        "trace": null
+      },
+      "gate_green": true
+    },
+    {
+      "prompt": "金额格式化有 bug，找到并修复，测试要绿。",
+      "A": {
+        "input_tokens": 18393,
+        "turns": 9,
+        "tool_calls": 15,
+        "ok": true,
+        "trace": null
+      },
+      "B": {
+        "input_tokens": 6540,
+        "turns": 10,
+        "tool_calls": 15,
+        "ok": true,
+        "trace": null
+      },
+      "gate_green": true
+    },
+    {
+      "prompt": "美元金额少了一位，追踪计算链并修复，跑测试。",
+      "A": {
+        "input_tokens": 10943,
+        "turns": 10,
+        "tool_calls": 15,
+        "ok": true,
+        "trace": null
+      },
+      "B": {
+        "input_tokens": 10394,
+        "turns": 8,
+        "tool_calls": 11,
+        "ok": true,
+        "trace": null
+      },
+      "gate_green": true
+    },
+    {
+      "prompt": "报价接口返回的数值不对，修掉并验证。",
+      "A": {
+        "input_tokens": 17786,
+        "turns": 10,
+        "tool_calls": 15,
+        "ok": true,
+        "trace": null
+      },
+      "B": {
+        "input_tokens": 7370,
+        "turns": 11,
+        "tool_calls": 17,
+        "ok": true,
+        "trace": null
+      },
+      "gate_green": true
+    }
+  ]
+}

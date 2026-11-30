@@ -1,0 +1,107 @@
+{
+  "schema": "modou/task-count-sweep/v1",
+  "created_at": "2026-11-30T02:08:18.642Z",
+  "model": "DeepSeek-V4.1-Flash-1017",
+  "design": "异构任务（8 个形状不同模块），任务数 N 扫参，A=单agent / B=组织并行",
+  "max_parallel": 3,
+  "rounds": 3,
+  "summary": [
+    {
+      "n": 8,
+      "overlap": 0,
+      "A": {
+        "pass": "3/3",
+        "tokens": 53280,
+        "wall_s": 115
+      },
+      "B": {
+        "pass": "3/3",
+        "tokens": 41921,
+        "wall_s": 160
+      },
+      "cost_ratio": 0.79,
+      "wall_ratio": 1.39,
+      "breakeven": false
+    }
+  ],
+  "rows": [
+    {
+      "n": 8,
+      "round": 1,
+      "overlap_pairs": 0,
+      "A_single": {
+        "pass": true,
+        "gate": true,
+        "tests": "8p/0f",
+        "tokens": 15284,
+        "turns": 8,
+        "wall_s": 27
+      },
+      "B_org": {
+        "pass": true,
+        "gate": true,
+        "tests": "8p/0f",
+        "tokens": 13221,
+        "wall_s": 63,
+        "parallelism": 3,
+        "merge": {
+          "ok": true,
+          "failed": [],
+          "ms": 233
+        }
+      }
+    },
+    {
+      "n": 8,
+      "round": 2,
+      "overlap_pairs": 0,
+      "A_single": {
+        "pass": true,
+        "gate": true,
+        "tests": "8p/0f",
+        "tokens": 21270,
+        "turns": 11,
+        "wall_s": 48
+      },
+      "B_org": {
+        "pass": true,
+        "gate": true,
+        "tests": "8p/0f",
+        "tokens": 14094,
+        "wall_s": 54,
+        "parallelism": 3,
+        "merge": {
+          "ok": true,
+          "failed": [],
+          "ms": 218
+        }
+      }
+    },
+    {
+      "n": 8,
+      "round": 3,
+      "overlap_pairs": 0,
+      "A_single": {
+        "pass": true,
+        "gate": true,
+        "tests": "8p/0f",
+        "tokens": 16726,
+        "turns": 8,
+        "wall_s": 40
+      },
+      "B_org": {
+        "pass": true,
+        "gate": true,
+        "tests": "8p/0f",
+        "tokens": 14606,
+        "wall_s": 43,
+        "parallelism": 3,
+        "merge": {
+          "ok": true,
+          "failed": [],
+          "ms": 233
+        }
+      }
+    }
+  ]
+}

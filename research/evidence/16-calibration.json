@@ -1,0 +1,136 @@
+{
+  "schema": "modou/threshold-calibration/v1",
+  "created_at": "2026-11-29T15:34:17.870Z",
+  "repo": "/tmp/mcal",
+  "model": "DeepSeek-V4.1-Flash-1017",
+  "arms": "single-agent only（组织臂未实现，见 docs/15 §4）",
+  "conclusion_scope": "只产出\"单 agent 在什么规模开始退化\"，不能据此宣称组织更优",
+  "tasks": 6,
+  "passed": 6,
+  "meets": true,
+  "verdict": "MET",
+  "by_scale": [
+    {
+      "id": "cfg-skills-subdir",
+      "lines": 24,
+      "pass": true,
+      "turns": 9,
+      "tokens": 13218
+    },
+    {
+      "id": "cfg-shared-dir",
+      "lines": 24,
+      "pass": true,
+      "turns": 38,
+      "tokens": 89516
+    },
+    {
+      "id": "slash-sdk-strip",
+      "lines": 35,
+      "pass": true,
+      "turns": 12,
+      "tokens": 13735
+    },
+    {
+      "id": "wfc-entry-bool",
+      "lines": 50,
+      "pass": true,
+      "turns": 12,
+      "tokens": 15839
+    },
+    {
+      "id": "selfupd-at-shorthand",
+      "lines": 159,
+      "pass": true,
+      "turns": 15,
+      "tokens": 29439
+    },
+    {
+      "id": "selfupd-slice-offset",
+      "lines": 159,
+      "pass": true,
+      "turns": 8,
+      "tokens": 26564
+    }
+  ],
+  "results": [
+    {
+      "id": "cfg-skills-subdir",
+      "scale_lines": 24,
+      "scope_files": 1,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "verify_ok": null,
+      "turns": 9,
+      "input_tokens": 13218,
+      "tool_calls": 11,
+      "wall_s": 22
+    },
+    {
+      "id": "cfg-shared-dir",
+      "scale_lines": 24,
+      "scope_files": 1,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "verify_ok": null,
+      "turns": 38,
+      "input_tokens": 89516,
+      "tool_calls": 48,
+      "wall_s": 208
+    },
+    {
+      "id": "slash-sdk-strip",
+      "scale_lines": 35,
+      "scope_files": 1,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "verify_ok": null,
+      "turns": 12,
+      "input_tokens": 13735,
+      "tool_calls": 14,
+      "wall_s": 40
+    },
+    {
+      "id": "wfc-entry-bool",
+      "scale_lines": 50,
+      "scope_files": 1,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "verify_ok": null,
+      "turns": 12,
+      "input_tokens": 15839,
+      "tool_calls": 13,
+      "wall_s": 85
+    },
+    {
+      "id": "selfupd-at-shorthand",
+      "scale_lines": 159,
+      "scope_files": 1,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "verify_ok": null,
+      "turns": 15,
+      "input_tokens": 29439,
+      "tool_calls": 20,
+      "wall_s": 109
+    },
+    {
+      "id": "selfupd-slice-offset",
+      "scale_lines": 159,
+      "scope_files": 1,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "verify_ok": null,
+      "turns": 8,
+      "input_tokens": 26564,
+      "tool_calls": 10,
+      "wall_s": 30
+    }
+  ]
+}
