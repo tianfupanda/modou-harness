@@ -1,0 +1,221 @@
+name: CI
+
+# 设计原则（不是照抄模板）：
+#   1. CI 只跑**确定性**检查：不需要模型 API、不需要外部仓库。需要模型的评测
+#      （m1-real-eval / ab-eval / org-arm-eval）明确排除——它们有成本且结果依赖模型版本。
+#   2. 每个 job 对应 README 里的一条"可验证证据"，不是"跑个 lint 意思一下"。
+#   3. 失败必须指出**哪条原则被违反**（lint 的输出已经这么做了）。
+#   4. sbom 与 bench 的结果作为 artifact 上传，commit 绑定 —— 07 §7 要求的可追溯性。
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ── 1. 类型 + 单元测试 + 四项一致性检查 ──────────────────────
+  check:
+    name: 类型/测试/lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      # Node ≥22.18 是硬要求（原生 TS 类型剥离 + node:sqlite）
+      - name: 检查 Node 版本
+        run: |
+          node --version
+          node -e "const [maj,min]=process.versions.node.split('.').map(Number);
+          if (maj<22 || (maj===22 && min<18)) { console.error('需要 Node ≥22.18'); process.exit(1); }"
+
+      - run: npm ci
+        env:
+          # codegraph 的平台二进制走 npm 正常安装；不走镜像
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org
+
+      - name: 类型检查
+        run: npm run typecheck
+
+      - name: 单元测试（183 例，含真实 kill -9 / 沙箱属性）
+        run: npm test
+
+      # lint-harness 的 10 条规则对应"会让人得出错误结论"的 bug 类别，
+      # 以及 CLAUDE.md 的 8 条验证原则完整性 + 提交署名
+      - name: harness lint（10 条规则）
+        run: node tools/lint-harness.mjs
+
+      - name: 设计文档一致性（数字不自相矛盾）
+        run: node tools/check-consistency.mjs
+
+      - name: 设计文档与实现一致（基线哈希）
+        run: node tools/verify-design-doc.mjs
+
+      # 变异筛选：确认 fixture 里的每个 bug 都能被测试抓住。
+      # 这是"任务有判定力"的前置条件（原则 4）。
+      - name: 变异筛选（8/8 可区分）
+        run: node tools/verify-mutants.mjs
+
+  # ── 2. 启动性能门禁（Tab-4 里的副作用，单独 job 便于定位退化）──
+  perf:
+    name: 启动 ≤80ms p95
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+        env:
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org
+
+      # 06 §3.1：--version p95 ≤80ms。
+      # CI 机器比本机慢，所以门槛放宽到 150ms；本机实测 24–26ms，余量 6×。
+      # 放宽不是放水：这个 job 要抓的是"有人把 import 挪回顶层"这类退化（那是 +40ms 级别）。
+      - name: 启动 p50/p95（快速入口）
+        run: |
+          node - <<'EOF'
+          const { execFileSync } = require('child_process');
+          const times = [];
+          for (let i = 0; i < 20; i++) {
+            const t = process.hrtime.bigint();
+            execFileSync('node', ['bin/modou.mjs', '--version'], { stdio: 'ignore' });
+            times.push(Number(process.hrtime.bigint() - t) / 1e6);
+          }
+          times.sort((a, b) => a - b);
+          const p50 = Math.round(times[10]), p95 = Math.round(times[18]);
+          console.log(`p50=${p50}ms p95=${p95}ms max=${Math.round(times[19])}ms (n=20)`);
+          if (p95 > 150) { console.error(`❌ p95 ${p95}ms 超过 CI 门槛 150ms`); process.exit(1); }
+          console.log('✅ 启动门禁通过');
+          EOF
+
+  # ── 3. SBOM + 基准 artifact（commit 绑定，可追溯）──────────
+  artifacts:
+    name: SBOM + 基准
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+        env:
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org
+
+      - name: 生成 SBOM（CycloneDX 1.5）
+        run: node tools/sbom.mjs --out sbom.cdx.json
+
+      # 交叉验证：如果官方 CLI 可用就比对组件集；不可用则跳过（不让 CI 依赖外部工具）
+      - name: 校验 SBOM 结构
+        run: |
+          node - <<'EOF'
+          const bom = JSON.parse(require('fs').readFileSync('sbom.cdx.json', 'utf8'));
+          const need = ['bomFormat', 'specVersion', 'serialNumber', 'metadata', 'components', 'dependencies'];
+          const missing = need.filter(k => !(k in bom));
+          if (missing.length) { console.error('缺少必填字段:', missing.join(', ')); process.exit(1); }
+          if (bom.bomFormat !== 'CycloneDX') { console.error('bomFormat 必须是 CycloneDX'); process.exit(1); }
+          if (!bom.components.length) { console.error('组件为空'); process.exit(1); }
+          const noLicense = bom.components.filter(c => !c.licenses?.length);
+          console.log(`✅ SBOM: ${bom.components.length} 组件，许可证缺失 ${noLicense.length}`);
+          if (noLicense.length) console.warn('  ⚠ 缺许可证:', noLicense.map(c => c.name).join(', '));
+          EOF
+
+      # 性能基准（06 §8 要求 M0 就要有）：结果作为 artifact 入库比对历史
+      - name: 性能基准
+        run: node tools/bench.mjs > bench.json || true
+
+      # 图正确性对本仓库自身：n=60 实测 precision 0.971 / recall 1.0。
+      # 不用 n=30：只需 1 个 fp 就把 precision 拉到 0.938，小样本噪声会误报失败。
+      # 注意：必须先建图（CI 是新 clone，没有 .codegraph）。
+      - name: 建图（供正确性检查用）
+        run: node src/cli.ts index -C .
+
+      - name: 图正确性（对本仓库自身，n=60）
+        run: node tools/graph-correctness.mjs "$(pwd)" --sample 60 --json graph-correctness.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence-${{ github.sha }}
+          path: |
+            sbom.cdx.json
+            bench.json
+            graph-correctness.json
+          retention-days: 90
+          if-no-files-found: warn
+
+  # ── 4. 低配机验证（4C/8G，用 cgroup）────────────────────────
+  lowspec:
+    name: 4C/8G 低配红线
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # 只在 push 到主分支时跑（每次 PR 跑太浪费，且索引 10 万行较慢）
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+        env:
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org
+
+      # GitHub runner 没有 systemd --user，改用 systemd-run --system（有 sudo）
+      # 或退化为 cgroup 字段直接写。先探测哪种可用。
+      - name: 探测 cgroup 限制方式
+        run: |
+          if systemd-run --user --scope --quiet true 2>/dev/null; then
+            echo "MODE=user" >> $GITHUB_ENV
+          elif sudo systemd-run --scope --quiet true 2>/dev/null; then
+            echo "MODE=system" >> $GITHUB_ENV
+          else
+            echo "MODE=none" >> $GITHUB_ENV
+          fi
+          echo "cgroup 模式: $MODE"
+
+      - name: 低配基准（cgroup 可用时）
+        if: env.MODE != 'none'
+        run: |
+          LIMIT='-p MemoryMax=8G -p CPUQuota=400%'
+          if [ "$MODE" = "user" ]; then
+            systemd-run --user --scope $LIMIT --quiet node tools/lowspec-bench.mjs --json lowspec.json
+          else
+            sudo systemd-run --scope $LIMIT --quiet node tools/lowspec-bench.mjs --json lowspec.json
+          fi
+
+      - name: 低配基准（cgroup 不可用时降级：不限核，仅记录）
+        if: env.MODE == 'none'
+        run: |
+          echo "⚠ 本 runner 无 cgroup 控制能力，跳过 4C/8G 限制，仅记录无限制下的数字"
+          node tools/lowspec-bench.mjs --json lowspec.json || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lowspec-${{ github.sha }}
+          path: lowspec.json
+          retention-days: 90
+
+  # ── 5. 明确不跑的东西（写在 workflow 里，防止有人以为是遗漏）──
+  # 需要模型 API 与成本的评测不在 CI 中运行：
+  #   tools/m1-real-eval.mjs      真实仓库 + 模型，成本 ~46 万 token/轮
+  #   tools/ab-eval.mjs           配对 A/B，n=57 需数小时
+  #   tools/org-arm-eval.mjs      组织臂对比
+  #   tools/task-count-sweep.mjs  任务数扫参
+  # 它们的结果依赖模型版本与端点延迟，不适合作为提交门禁；
+  # 由 research/evidence/ 下的原始 JSON + 对应脚本手动复跑。

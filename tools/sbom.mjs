@@ -16,7 +16,7 @@
 // 用法：node tools/sbom.mjs [--out sbom.json]
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, isAbsolute } from 'node:path';
 
 const root = process.cwd();
 const out = process.argv.includes('--out') ? process.argv[process.argv.indexOf('--out') + 1] : 'sbom.cdx.json';
@@ -88,7 +88,8 @@ const sbom = {
 };
 
 const json = JSON.stringify(sbom, null, 2) + '\n';
-writeFileSync(join(root, out), json);
+// out 允许绝对路径（CI/脚本里常写 /tmp/xxx），不能无脑 join 到 root
+writeFileSync(isAbsolute(out) ? out : join(root, out), json);
 
 // 自检：必填字段 + 许可证覆盖率
 const missingLicense = components.filter(c => !c.licenses.length).map(c => `${c.name}@${c.version}`);

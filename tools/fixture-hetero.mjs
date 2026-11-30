@@ -125,7 +125,10 @@ test('converts local to utc', () => {
     // LRU：bug 淘汰了最近使用的那个
     buggy: `export class LRU {
   private m = new Map<string, number>();
-  constructor(private cap: number) {}
+  private cap: number;
+  // 不能用「constructor(private cap: number)」写法：Node 的 strip-only 模式不支持参数属性，
+  // 文件会加载失败——测试红是语法错误而不是断言失败，属于假红。
+  constructor(cap: number) { this.cap = cap; }
   get(k: string): number | undefined {
     const v = this.m.get(k);
     if (v !== undefined) { this.m.delete(k); this.m.set(k, v); }
@@ -141,7 +144,10 @@ test('converts local to utc', () => {
 `,
     fixed: `export class LRU {
   private m = new Map<string, number>();
-  constructor(private cap: number) {}
+  private cap: number;
+  // 不能用「constructor(private cap: number)」写法：Node 的 strip-only 模式不支持参数属性，
+  // 文件会加载失败——测试红是语法错误而不是断言失败，属于假红。
+  constructor(cap: number) { this.cap = cap; }
   get(k: string): number | undefined {
     const v = this.m.get(k);
     if (v !== undefined) { this.m.delete(k); this.m.set(k, v); }
@@ -168,9 +174,11 @@ test('evicts least recently used', () => {
   },
 
   sort: {
-    // 排序：bug 在比较器（相等时返回 1，破坏稳定性）
+    // 排序：bug 在比较方向反了。
+    // 注意：不要用"相等时返回 1"来制造不稳定——V8 的 Array.sort 本身就保证稳定，
+    // 那个变异注入后测试仍然全绿（实测），属于无判定力的变异。
     buggy: `export function sortByKey<T>(xs: T[], key: (x: T) => number): T[] {
-  return [...xs].sort((a, b) => (key(a) >= key(b) ? 1 : -1));
+  return [...xs].sort((a, b) => key(b) - key(a));
 }
 `,
     fixed: `export function sortByKey<T>(xs: T[], key: (x: T) => number): T[] {
