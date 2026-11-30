@@ -40,6 +40,24 @@ export interface VerifyReport {
   wallMs: number;
 }
 
+/**
+ * bubblewrap 可用性探测（进程内只探一次）。
+ *
+ * 为什么需要降级而不是硬失败：CI runner 与很多开发机没装 bwrap，
+ * 硬失败会让长任务在这些机器上完全无法工作（实测：无 bwrap 时 3 个 longrun 用例失败）。
+ * 降级丢失的是网络隔离（04 §8 R2 授权门依赖它），所以必须**醒目告警**，
+ * 不能静默——那会把"安全边界被削弱"伪装成"一切正常"。
+ */
+let bwrapAvailable: boolean | null = null;
+export function hasBwrap(): boolean {
+  if (bwrapAvailable !== null) return bwrapAvailable;
+  try {
+    const r = spawnSync('bwrap', ['--version'], { stdio: 'ignore', timeout: 5000 });
+    bwrapAvailable = r.status === 0;
+  } catch { bwrapAvailable = false; }
+  return bwrapAvailable;
+}
+
 const TEST_FILE_RE = /(^|\/)(test|tests|__tests__|spec)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 const SCRIPT_DIR_RE = /(^|\/)(scripts|fixtures)\//;
 
@@ -253,8 +271,14 @@ function execClean(cwd: string, cmd: string, opts: { sandbox?: boolean; timeoutM
     // 沙箱下用私有 tmpfs（见 tools.ts 的说明）；非沙箱用系统默认
     TMPDIR: opts.sandbox === false ? (process.env.TMPDIR ?? '/tmp') : '/run',
   };
-  // 沙箱：与 tools.ts 的 shell 保持同一套参数（含 --tmpfs /tmp，否则 mkdtemp 的测试会 EROFS）
-  const useBwrap = opts.sandbox !== false && process.env.MODOU_NO_SANDBOX !== '1';
+  // 沙箱：与 tools.ts 的 shell 保持同一套参数（含 --tmpfs /run，否则 mkdtemp 的测试会 EROFS）
+  const wantSandbox = opts.sandbox !== false && process.env.MODOU_NO_SANDBOX !== '1';
+  const useBwrap = wantSandbox && hasBwrap();
+  if (wantSandbox && !useBwrap) {
+    // 降级必须可见：这条告警会进 gate 的 stdoutTail，最终出现在验证报告里。
+    process.stderr.write('[verify] ⚠ bubblewrap 不可用，验收命令在**无网络隔离**下执行；'
+      + '安装 bubblewrap 可恢复 R2 授权门\n');
+  }
   const argv = useBwrap
     ? ['--unshare-net', '--unshare-pid', '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc',
        // 与 tools.ts 同一套参数：不动 /tmp（保持依赖可见），用 /run + TMPDIR 提供可写临时目录

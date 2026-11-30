@@ -62,6 +62,19 @@ stages:
               if (maj<22 || (maj===22 && min<18)) { console.error('需要 Node ≥22.18'); process.exit(1); }
               console.log('Node 版本满足要求');"
 
+          # 装 bubblewrap：否则 4 个沙箱用例会跳过（跳过是对的，但 CI 应该真正验证沙箱行为）。
+          # 同时验证 provider 的 R2 授权门依赖它。
+          - name: 安装 bubblewrap（沙箱测试需要）
+            run: |
+              if command -v bwrap >/dev/null 2>&1; then
+                bwrap --version
+              else
+                (sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap) || {
+                  echo "::warning::无法安装 bubblewrap，4 个沙箱用例将被跳过"
+                }
+              fi
+              command -v bwrap >/dev/null 2>&1 && bwrap --version || true
+
           - name: 安装依赖
             uses: cache
             path: ~/.npm
@@ -163,7 +176,7 @@ stages:
 
           - name: 上传证据
             uses: upload-artifact
-            name: evidence-${{ env.ATOMGIT_SHA }}
+            name: evidence-${{ atomgit.sha }}
             path: |
               sbom.cdx.json
               bench.json
@@ -176,7 +189,7 @@ stages:
       bench:
         name: 4C/8G 索引与查询
         runs-on: default
-        if: ${{ env.ATOMGIT_EVENT_NAME == 'push' || env.ATOMGIT_EVENT_NAME == 'workflow_dispatch' }}
+        if: ${{ atomgit.event_name == 'push' || atomgit.event_name == 'workflow_dispatch' }}
         steps:
           - uses: checkout
           - uses: setup-node
@@ -189,5 +202,5 @@ stages:
             run: node tools/lowspec-bench.mjs --json lowspec.json
 
           - uses: upload-artifact
-            name: lowspec-${{ env.ATOMGIT_SHA }}
+            name: lowspec-${{ atomgit.sha }}
             path: lowspec.json

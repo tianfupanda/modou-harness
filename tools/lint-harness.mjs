@@ -138,7 +138,22 @@ check('最近提交的 Co-Authored-By 署名正确', () => {
   return bad.length ? `署名错误：${[...new Set(bad)].join(', ')}（必须为 熊彦 <bytepanda@163.com>）` : true;
 });
 
-// 10) 评测脚本里出现除法求通过率时，必须防 0 分母
+// 10) 沙箱必须可降级（否则 CI/无 bwrap 机器上长任务完全无法工作）
+check('verify 的沙箱有降级路径', () => {
+  const src = read('src/verify.ts');
+  if (!/hasBwrap/.test(src)) return 'src/verify.ts 缺 bwrap 探测：无 bwrap 的机器上长任务会硬失败';
+  if (!/无网络隔离|降级/.test(src)) return '降级时必须醒目告警（不能静默削弱安全边界）';
+  return true;
+});
+
+// 11) 沙箱测试必须可跳过（CI runner 未必装 bwrap）
+check('沙箱测试在无 bwrap 时跳过而非失败', () => {
+  const src = read('test/unit.test.ts');
+  if (!/needsBwrap|HAS_BWRAP/.test(src)) return 'test/unit.test.ts 缺 bwrap 探测：无 bwrap 时 4 个用例会红';
+  return true;
+});
+
+// 12) 评测脚本里出现除法求通过率时，必须防 0 分母
 check('通过率计算防除零', () => {
   const hits = [];
   for (const f of files('tools', /\.mjs$/)) {

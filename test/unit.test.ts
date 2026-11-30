@@ -2,12 +2,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { width, wrap, Tui } from '../src/tui.ts';
 import { dispatch, toolsFor, ToolError, assertInside, truncate } from '../src/tools.ts';
 import { TaskGraph } from '../src/org.ts';
 import { resolveModel, readModelConfig, ConfigError } from '../src/model.ts';
+
+/**
+ * 沙箱可用性探测。
+ * CI runner 未必预装 bubblewrap（实测：没有 bwrap 时 4 个用例会失败）。
+ * 这类测试应当**明确跳过并说明原因**，而不是红——否则 CI 一上线就挂，
+ * 而真正的问题（缺依赖）会被"测试失败"掩盖。
+ */
+const HAS_BWRAP = (() => {
+  try {
+    // 本文件是 ESM，没有 require（用 require 会抛 ReferenceError 被 catch 吞掉，
+    // 导致探测恒为 false——4 个沙箱用例会被永久跳过，而看起来"正常"）。
+    execFileSync('bwrap', ['--version'], { stdio: 'ignore' });
+    return true;
+  } catch { return false; }
+})();
+/** 跳过说明里必须写清为什么，不能静默 skip。 */
+const needsBwrap = (t: { skip?: (m: string) => void }) => {
+  if (!HAS_BWRAP) t.skip?.('环境无 bubblewrap，沙箱行为未验证（安装 bubblewrap 后本用例会执行）');
+  return HAS_BWRAP;
+};
 
 function fixture(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'modou-test-'));
@@ -112,7 +133,8 @@ test('shell: set -o pipefail 让 `false | tail` 退出码非 0', async () => {
   assert.notEqual(code, 0, '管道尾部成功不能把失败掩盖成 0，否则验证门禁失效');
 });
 
-test('shell: 白名单挡未知命令但放行只读探查命令', async () => {
+test('shell: 白名单挡未知命令但放行只读探查命令', async (t) => {
+  if (!needsBwrap(t)) return;
   const root = fixture({ 'a.txt': 'hi' });
   await assert.rejects(
     () => dispatch('shell', { command: './evil.sh' }, ctx(root)),
@@ -122,14 +144,16 @@ test('shell: 白名单挡未知命令但放行只读探查命令', async () => {
   assert.match(out, /exit=0/);
 });
 
-test('shell: 沙箱内 PATH 保留（bash -lc 会丢 nvm 的 node）', async () => {
+test('shell: 沙箱内 PATH 保留（bash -lc 会丢 nvm 的 node）', async (t) => {
+  if (!needsBwrap(t)) return;
   const root = fixture({});
   const out = await dispatch('shell', { command: 'node --version' }, ctx(root));
   assert.match(out, /exit=0/, `沙箱内找不到 node：${out.slice(0, 200)}`);
   assert.match(out, /v\d+\./);
 });
 
-test('shell: 沙箱内 mkdtemp 可用（--ro-bind / / 会让 /tmp 只读）', async () => {
+test('shell: 沙箱内 mkdtemp 可用（--ro-bind / / 会让 /tmp 只读）', async (t) => {
+  if (!needsBwrap(t)) return;
   // 回归：真实仓库 ACEHarness 的 vitest 用例大量用 mkdtemp，只读 /tmp 会让它们全部 EROFS，
   // agent 会误判为"测试环境坏了"并白烧数十轮。
   const root = fixture({});
@@ -140,7 +164,8 @@ test('shell: 沙箱内 mkdtemp 可用（--ro-bind / / 会让 /tmp 只读）', as
   assert.match(out, /OK true/);
 });
 
-test('shell 沙箱: 断网 + 可写 /tmp + 保留 PATH 三项同时成立', async () => {
+test('shell 沙箱: 断网 + 可写 /tmp + 保留 PATH 三项同时成立', async (t) => {
+  if (!needsBwrap(t)) return;
   // 一次把沙箱的四个关键属性钉死。任何一项被改坏都会让真实仓库的测试悬空或越权。
   const root = fixture({ 'probe.mjs': [
     "import { mkdtempSync, writeFileSync } from 'node:fs';",
