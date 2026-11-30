@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+// --version / --help 快速路径。
+//
+// 为什么要单独一个 .mjs：TypeScript 类型剥离本身要 25–35ms
+// （实测空 .ts 49ms vs 空 .mjs 22ms），所以只要入口是 .ts，
+// `--version` 的 p95 就不可能稳定压到 80ms 以内。
+//
+// 这个文件**不 import 任何 .ts**：只打印字符串然后退出。
+// 其余子命令动态转发到真正的 CLI（.ts），那时才付类型剥离的成本。
+const VERSION = '0.1.0';
+
+const HELP = `墨斗 Modou ${VERSION} —— 以代码图谱定线的 CLI 编程 harness
+
+用法：
+  modou                     交互模式（双栏 TUI）
+  modou -p "<task>"         单任务非交互，流式输出到 stdout
+  modou -p "<task>" --json  非交互，最终输出结构化结果（CI）
+  modou doctor              环境/模型/图谱/沙箱自检
+  modou index               建立/更新代码图谱
+  modou org <plan.json>     组织层：建任务 DAG、查就绪/租约（无模型）
+  modou verify              独立验证：干净副本复跑验收命令
+
+选项：
+  -C, --cwd <dir>           工作目录（默认当前目录）
+  -p, --print <task>        非交互执行一次任务
+      --json                机器可读输出
+      --plain               关闭 TUI，纯流式
+      --plan-only           只读模式，不允许改文件
+      --allow-shell         允许白名单外的命令
+      --verify              任务结束后跑独立验证（G4）
+      --skill <a,b|*>       激活指定 skill 的正文
+      --tier <t>            haiku|sonnet|opus|reasoning
+      --max-turns <n>       最大轮次（默认 40）
+      --trace               --json 时附工具调用明细
+  -h, --help                显示帮助
+  -v, --version             显示版本
+
+环境变量（全部真实接线）：
+  MODOU_BASE_URL / MODOU_AUTH_TOKEN / MODOU_MODEL
+  MODOU_DEFAULT_HAIKU_MODEL / MODOU_DEFAULT_SONNET_MODEL
+  MODOU_DEFAULT_OPUS_MODEL / MODOU_REASONING_MODEL
+`;
+
+const argv = process.argv.slice(2);
+if (argv.includes('-v') || argv.includes('--version')) {
+  process.stdout.write(`modou ${VERSION}\n`);
+  process.exit(0);
+}
+if (argv.includes('-h') || argv.includes('--help') || argv.length === 0 && !process.stdin.isTTY) {
+  // 空参数且非 TTY 时也走帮助：避免 CI 里误触发交互模式
+  if (argv.includes('-h') || argv.includes('--help')) {
+    process.stdout.write(HELP);
+    process.exit(0);
+  }
+}
+
+// 其余情况：加载真正的 CLI（这里才开始付 TS 剥离成本）
+import('../src/cli.ts').catch((e) => {
+  process.stderr.write(`\x1b[31m启动失败：${e?.message ?? e}\x1b[0m\n`);
+  process.exit(3);
+});

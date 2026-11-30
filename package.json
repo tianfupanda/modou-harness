@@ -4,7 +4,7 @@
   "description": "墨斗 Modou —— 以代码图谱定线的 CLI 编程 harness",
   "type": "module",
   "bin": {
-    "modou": "src/cli.ts"
+    "modou": "bin/modou.mjs"
   },
   "engines": {
     "node": ">=22.18"
@@ -12,7 +12,7 @@
   "scripts": {
     "start": "node src/cli.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.ts",
+    "test": "node --test --test-timeout=60000 test/*.test.ts",
     "test:eval": "node tools/m1-eval.mjs --tasks 10",
     "test:ab": "node tools/ab-eval.mjs 400",
     "check": "npm run typecheck && npm test && node tools/lint-harness.mjs && node tools/check-consistency.mjs && node tools/verify-design-doc.mjs",
@@ -25,7 +25,9 @@
     "test:mutants": "node tools/verify-mutants.mjs",
     "test:sweep": "node tools/task-count-sweep.mjs --sizes 1,2,4,8",
     "test:skill": "node tools/skill-trigger-eval.mjs",
-    "test:real": "node tools/m1-real-eval.mjs --tasks 7"
+    "test:real": "node tools/m1-real-eval.mjs --tasks 7",
+    "check:graph": "node tools/graph-correctness.mjs",
+    "check:perf": "node tools/bench.mjs"
   },
   "dependencies": {
     "@colbymchenry/codegraph": "1.6.5"
@@ -34,5 +36,12 @@
     "typescript": "^5.7.0",
     "@types/node": "^24.0.0"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "files": [
+    "bin/",
+    "src/",
+    "skills/",
+    "README.md",
+    "LICENSE"
+  ]
 }

@@ -1,0 +1,1224 @@
+{
+  "schema": "modou/graph-correctness/v1",
+  "created_at": "2026-11-30T09:57:36.535Z",
+  "repo": "/home/xiongyan/Projects/open-source/ACEHarness",
+  "method": "codegraph incoming edges vs TypeScript language service findReferences（文件级比对，排除自引用）",
+  "sample_requested": 200,
+  "sample_used": 200,
+  "skipped": 29,
+  "tp": 251,
+  "fp": 0,
+  "fn": 6,
+  "precision": 1,
+  "recall": 0.977,
+  "targets": {
+    "precision": 0.95,
+    "recall": 0.85
+  },
+  "meets": true,
+  "per_symbol": [
+    {
+      "name": "openCangjieNativeLibrary",
+      "file": "packages/napi-cj/src/index.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "createUnavailableDiagnostic",
+      "file": "packages/napi-cj/src/load-addon.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "resolveNativeTarget",
+      "file": "packages/napi-cj/src/resolve-addon.ts",
+      "graph": 3,
+      "truth": 3,
+      "matched": 3
+    },
+    {
+      "name": "getDynamicLibraryExtension",
+      "file": "packages/napi-cj/src/resolve-library.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "getArg",
+      "file": "scripts/wechat-official.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "ensureRuntimeHome",
+      "file": "src/cli.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "createAceAiMessage",
+      "file": "src/client/ai/messages.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "getBasePath",
+      "file": "src/client/base-url.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "upsertWorkflowConfig",
+      "file": "src/client/db/collections.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "runtimeEventKey",
+      "file": "src/client/db/runtime-agent-collections.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "buildWorkbenchSearch",
+      "file": "src/client/navigation/workbench-links.ts",
+      "graph": 3,
+      "truth": 3,
+      "matched": 3
+    },
+    {
+      "name": "ChannelSettingsPageContent",
+      "file": "src/client/pages/AccountChannelsPage.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "AccountContent",
+      "file": "src/client/pages/AccountPage.tsx",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "SystemSettingsPageContent",
+      "file": "src/client/pages/AccountSystemSettingsPage.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "AgentsPage",
+      "file": "src/client/pages/AgentsPage.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "endpointKey",
+      "file": "src/client/pages/ApiDocsPage.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "normalizeEngineId",
+      "file": "src/client/pages/EnginesPage.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "formatTime",
+      "file": "src/client/pages/KnowledgeLibraryPage.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "LoginPage",
+      "file": "src/client/pages/LoginPage.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "ResetPasswordPage",
+      "file": "src/client/pages/LoginResetPage.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "MarketplacePage",
+      "file": "src/client/pages/MarketplacePage.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "normalizeCostMultiplier",
+      "file": "src/client/pages/ModelsPage.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "NotebookPageContent",
+      "file": "src/client/pages/NotebookPage.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "officeGridLayoutForTotal",
+      "file": "src/client/pages/OfficePage.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "normalizePortablePath",
+      "file": "src/client/pages/RegisterPage.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "parsePositiveInt",
+      "file": "src/client/pages/RunHistoryPage.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "describeSchedule",
+      "file": "src/client/pages/SchedulesPage.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "getDefaultSelectedSkills",
+      "file": "src/client/pages/SetupPage.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "SkillsPage",
+      "file": "src/client/pages/SkillsPage.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "UsersContent",
+      "file": "src/client/pages/UsersPage.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "getWorkflowKind",
+      "file": "src/client/pages/WorkflowsPage.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "getFileName",
+      "file": "src/client/pages/WorkspaceMarkdownPreviewPage.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "WorkflowBoardDiagram",
+      "file": "src/client/pages/workbench/WorkflowBoardDiagram.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "gridPositions",
+      "file": "src/client/pages/workbench/WorkflowBoardGrid.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "WorkspaceBoardImage",
+      "file": "src/client/pages/workbench/WorkflowBoardMarkdown.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "makeId",
+      "file": "src/client/pages/workbench/WorkflowBoardPanel.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "getStableLiveToolGroupIdentity",
+      "file": "src/client/pages/workbench/live-tool-group-identity.ts",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "MutationButton",
+      "file": "src/client/query/MutationButton.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "useAgentsQuery",
+      "file": "src/client/query/agents.ts",
+      "graph": 5,
+      "truth": 5,
+      "matched": 5
+    },
+    {
+      "name": "clearAuthSession",
+      "file": "src/client/query/api-client.ts",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "syncStoredUser",
+      "file": "src/client/query/auth.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "buildConfigsPath",
+      "file": "src/client/query/configs.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "useRunDocumentsQuery",
+      "file": "src/client/query/documents.ts",
+      "graph": 3,
+      "truth": 3,
+      "matched": 3
+    },
+    {
+      "name": "selectEngineDefaultModel",
+      "file": "src/client/query/engines.ts",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "useLightweightTasklistEvidenceQuery",
+      "file": "src/client/query/lightweight-tasklist.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "useMarketplaceSourcesQuery",
+      "file": "src/client/query/marketplace.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "appendArray",
+      "file": "src/client/query/memory-v2.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "createAceQueryClient",
+      "file": "src/client/query/query-client.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "useRagKnowledgeBasesQuery",
+      "file": "src/client/query/rag.ts",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "buildRunHistoryPath",
+      "file": "src/client/query/run-history.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "buildRuntimeSessionPath",
+      "file": "src/client/query/runtime-agent.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "fetchRuntimeSessionInitialSnapshot",
+      "file": "src/client/query/runtime-client-state.ts",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "useSchedulesQuery",
+      "file": "src/client/query/schedules.ts",
+      "graph": 3,
+      "truth": 3,
+      "matched": 3
+    },
+    {
+      "name": "useSkillsQuery",
+      "file": "src/client/query/skills.ts",
+      "graph": 3,
+      "truth": 3,
+      "matched": 3
+    },
+    {
+      "name": "useUsersQuery",
+      "file": "src/client/query/users.ts",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "useStartWorkflowMutation",
+      "file": "src/client/query/workflow-mutations.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "buildWorkflowStatusCompactPath",
+      "file": "src/client/query/workflow-runtime.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "buildWorkflowTemplatesPath",
+      "file": "src/client/query/workflow-templates.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "workspaceTreeParams",
+      "file": "src/client/query/workspace.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "VirtualList",
+      "file": "src/client/virtual/VirtualList.tsx",
+      "graph": 5,
+      "truth": 5,
+      "matched": 5
+    },
+    {
+      "name": "inferAgentDisplayName",
+      "file": "src/components/AIAgentCreatorModal.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "fileNameOf",
+      "file": "src/components/AbsoluteFilePreview.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "AgentConfigPanel",
+      "file": "src/components/AgentConfigPanel.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "uniqueList",
+      "file": "src/components/AgentEditModal.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "AgentFlowVisualizer",
+      "file": "src/components/AgentFlowVisualizer.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "normalizeStepKeyVariants",
+      "file": "src/components/AgentFormationDiagram.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "AgentPanel",
+      "file": "src/components/AgentPanel.tsx",
+      "graph": 0,
+      "truth": 1,
+      "matched": 0
+    },
+    {
+      "name": "AgentSelectorModal",
+      "file": "src/components/AgentSelectorModal.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "AiModelSelectorField",
+      "file": "src/components/AiModelSelectorField.tsx",
+      "graph": 6,
+      "truth": 6,
+      "matched": 6
+    },
+    {
+      "name": "AnsiLogBlock",
+      "file": "src/components/AnsiLogBlock.tsx",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "AuthGuard",
+      "file": "src/components/AuthGuard.tsx",
+      "graph": 9,
+      "truth": 9,
+      "matched": 9
+    },
+    {
+      "name": "AvatarPicker",
+      "file": "src/components/AvatarPicker.tsx",
+      "graph": 5,
+      "truth": 5,
+      "matched": 5
+    },
+    {
+      "name": "BrandLoadingScreen",
+      "file": "src/components/BrandLoadingScreen.tsx",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "hasOwnKey",
+      "file": "src/components/ChatModal.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "ChatModalWrapper",
+      "file": "src/components/ChatModalWrapper.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "ConfirmDialog",
+      "file": "src/components/ConfigEditor.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "CopyConfigModal",
+      "file": "src/components/CopyConfigModal.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "DeleteConfirmModal",
+      "file": "src/components/DeleteConfirmModal.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "formatDocumentPhaseLabel",
+      "file": "src/components/DocumentsPanel.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "scriptFormDefaults",
+      "file": "src/components/EditNodeModal.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "getEndpointMeta",
+      "file": "src/components/EndpointIcon.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "EngineIcon",
+      "file": "src/components/EngineIcon.tsx",
+      "graph": 4,
+      "truth": 4,
+      "matched": 4
+    },
+    {
+      "name": "EngineModelSelect",
+      "file": "src/components/EngineModelSelect.tsx",
+      "graph": 7,
+      "truth": 7,
+      "matched": 7
+    },
+    {
+      "name": "EngineSelect",
+      "file": "src/components/EngineSelect.tsx",
+      "graph": 7,
+      "truth": 7,
+      "matched": 7
+    },
+    {
+      "name": "validateEnvVars",
+      "file": "src/components/EnvVarsDialog.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "hasLightweightWorkflowTopology",
+      "file": "src/components/LightweightWorkflowDesignPanel.tsx",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "normalizeWindowsSeparators",
+      "file": "src/components/Markdown.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "ModelSelect",
+      "file": "src/components/ModelSelect.tsx",
+      "graph": 7,
+      "truth": 7,
+      "matched": 7
+    },
+    {
+      "name": "normalizeRuntimeSessionId",
+      "file": "src/components/NewConfigModal.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "getVisiblePages",
+      "file": "src/components/PaginationBar.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "ProcessPanel",
+      "file": "src/components/ProcessPanel.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "dispatchWorkflowRunVisibility",
+      "file": "src/components/ResizablePanels.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "SchedulesPanel",
+      "file": "src/components/SchedulesPanel.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "toCssSize",
+      "file": "src/components/SpriteAvatar.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "isWorkflowState",
+      "file": "src/components/StateFlowVisualizer.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "buildReviewProtocolAdoptionPreview",
+      "file": "src/components/StateMachineDesignPanel.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "getExecutionColor",
+      "file": "src/components/StateMachineDiagram.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "StateMachineExecutionView",
+      "file": "src/components/StateMachineExecutionView.tsx",
+      "graph": 3,
+      "truth": 3,
+      "matched": 3
+    },
+    {
+      "name": "StateMachineRuntimePanel",
+      "file": "src/components/StateMachineRuntimePanel.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "StateMachineWizard",
+      "file": "src/components/StateMachineWizard.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "StateTransitionTimeline",
+      "file": "src/components/StateTransitionTimeline.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "SupervisorFlowVisualizer",
+      "file": "src/components/SupervisorFlowVisualizer.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "UserMenu",
+      "file": "src/components/UserMenu.tsx",
+      "graph": 4,
+      "truth": 4,
+      "matched": 4
+    },
+    {
+      "name": "WorkflowModeSelector",
+      "file": "src/components/WorkflowModeSelector.tsx",
+      "graph": 1,
+      "truth": 2,
+      "matched": 1
+    },
+    {
+      "name": "collectStepEntries",
+      "file": "src/components/WorkflowPreflightManagerDialog.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "AgentHeroCard",
+      "file": "src/components/agent/AgentHeroCard.tsx",
+      "graph": 3,
+      "truth": 3,
+      "matched": 3
+    },
+    {
+      "name": "AgentsManager",
+      "file": "src/components/agents/AgentsManager.tsx",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "Artifact",
+      "file": "src/components/ai-elements/artifact.tsx",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "formatRelativeTime",
+      "file": "src/components/ai-elements/commit.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "EnvironmentVariables",
+      "file": "src/components/ai-elements/environment-variables.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "useFileTree",
+      "file": "src/components/ai-elements/file-tree.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "Message",
+      "file": "src/components/ai-elements/message.tsx",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "SchemaFieldRow",
+      "file": "src/components/ai-elements/schema-display.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "RobotLogo",
+      "file": "src/components/brand/RobotLogo.tsx",
+      "graph": 9,
+      "truth": 9,
+      "matched": 9
+    },
+    {
+      "name": "toToolState",
+      "file": "src/components/chat/ActionCard.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "AiAssistantSheet",
+      "file": "src/components/chat/AiAssistantSheet.tsx",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "parseVisibleSessionTag",
+      "file": "src/components/chat/ChatMessage.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "formatAgentStreamFailure",
+      "file": "src/components/chat/ChatPageContent.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "ChatSessionMenu",
+      "file": "src/components/chat/ChatSessionMenu.tsx",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "ChatWorkspaceToolbar",
+      "file": "src/components/chat/ChatWorkspaceToolbar.tsx",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "joinCommandLine",
+      "file": "src/components/chat/CliRunDialog.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "OutlineMessagePreview",
+      "file": "src/components/chat/ConversationOutline.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "ConversationRightRail",
+      "file": "src/components/chat/ConversationRightRail.tsx",
+      "graph": 0,
+      "truth": 1,
+      "matched": 0
+    },
+    {
+      "name": "describeKind",
+      "file": "src/components/chat/FilePreviewDialog.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "formatWorkflowAgentError",
+      "file": "src/components/chat/HomeCommandSidebar.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "MessageHistoryCollapse",
+      "file": "src/components/chat/MessageHistoryCollapse.tsx",
+      "graph": 3,
+      "truth": 3,
+      "matched": 3
+    },
+    {
+      "name": "normalizeActionKey",
+      "file": "src/components/chat/QuickActions.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "ResultRenderer",
+      "file": "src/components/chat/ResultRenderer.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "toToolUiState",
+      "file": "src/components/chat/RuntimeToolEventList.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "VirtualMessageList",
+      "file": "src/components/chat/VirtualMessageList.tsx",
+      "graph": 3,
+      "truth": 3,
+      "matched": 3
+    },
+    {
+      "name": "buildSessionConversationId",
+      "file": "src/components/chat/WeChatSessionBindDialog.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "normalizeRuntimeStatus",
+      "file": "src/components/chat/WorkflowRuntimeRightRail.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "badgeClass",
+      "file": "src/components/chat/cards/UniversalCard.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "getInitials",
+      "file": "src/components/collaboration/AgoraShell.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "PendingStreamingResultPanel",
+      "file": "src/components/collaboration/CollaborationRoomSurface.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "buildAgoraConversationStyleGuide",
+      "file": "src/components/collaboration/agora/AgoraChatPanel.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "normalizePickerPath",
+      "file": "src/components/common/DirectoryTreePicker.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "normalizeSlashes",
+      "file": "src/components/common/WorkspaceDirectoryPicker.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "DashboardUnifiedHeader",
+      "file": "src/components/dashboard/DashboardPageShell.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "areHeaderConfigsEqual",
+      "file": "src/components/dashboard/DashboardShellHeader.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "useDashboardDockWorkspace",
+      "file": "src/components/dashboard/dashboard-dock-workspace-context.ts",
+      "graph": 9,
+      "truth": 10,
+      "matched": 9
+    },
+    {
+      "name": "DocumentSourceTabs",
+      "file": "src/components/documents/DocumentSourceTabs.tsx",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "applyLocale",
+      "file": "src/components/language-toggle.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "InstallProgress",
+      "file": "src/components/marketplace/InstallProgress.tsx",
+      "graph": 2,
+      "truth": 2,
+      "matched": 2
+    },
+    {
+      "name": "MarketplaceSourcesDialog",
+      "file": "src/components/marketplace/MarketplaceSourcesDialog.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "Pagination",
+      "file": "src/components/marketplace/Pagination.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "SkillCard",
+      "file": "src/components/marketplace/SkillCard.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "SkillDetail",
+      "file": "src/components/marketplace/SkillDetail.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "SkillSearch",
+      "file": "src/components/marketplace/SkillSearch.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "authFetch",
+      "file": "src/components/models/ModelDiagnosticsWorkbench.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "createEmptySingleForm",
+      "file": "src/components/models/ModelProbeMonitor.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "NotebookAskAISheet",
+      "file": "src/components/notebook/NotebookAskAISheet.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "NotebookCodeBlock",
+      "file": "src/components/notebook/NotebookBlocks.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "NotebookDirectoryPicker",
+      "file": "src/components/notebook/NotebookDirectoryPicker.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "NotebookEditor",
+      "file": "src/components/notebook/NotebookEditor.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "NotebookSaveDialog",
+      "file": "src/components/notebook/NotebookSaveDialog.tsx",
+      "graph": 4,
+      "truth": 6,
+      "matched": 4
+    },
+    {
+      "name": "setNotebookSourceContent",
+      "file": "src/components/notebook/RichNotebookEditor.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "selectorForStep",
+      "file": "src/components/onboarding/ModernOnboardingTour.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "OnboardingPortal",
+      "file": "src/components/onboarding/OnboardingPortal.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "PluginCapabilityProvider",
+      "file": "src/components/plugin-host/PluginCapabilityProvider.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "PluginHost",
+      "file": "src/components/plugin-host/PluginHost.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "providerLabel",
+      "file": "src/components/settings/ChannelIntegrationsContent.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "getManagedSourceLabel",
+      "file": "src/components/settings/SystemSettingsContent.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "normalizeSkillSource",
+      "file": "src/components/skills/SkillsManager.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "measurePaths",
+      "file": "src/components/state-transition-flow.ts",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "ThemeProvider",
+      "file": "src/components/theme-provider.tsx",
+      "graph": 1,
+      "truth": 1,
+      "matched": 1
+    },
+    {
+      "name": "ThemeToggle",
+      "file": "src/components/theme-toggle.tsx",
+      "graph": 11,
+      "truth": 11,
+      "matched": 11
+    },
+    {
+      "name": "trimTrailingNewlines",
+      "file": "src/components/ui/RichTextEditor.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "splitActionGroups",
+      "file": "src/components/ui/action-menu.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "AnimatedTabs",
+      "file": "src/components/ui/animated-tabs.tsx",
+      "graph": 0,
+      "truth": 0,
+      "matched": 0
+    },
+    {
+      "name": "Badge",
+      "file": "src/components/ui/badge.tsx",
+      "graph": 61,
+      "truth": 61,
+      "matched": 61
+    }
+  ],
+  "method_correction": [
+    "初版按「文件:行」比对（±2 行容差）→ n=100 时 precision 0.807 / recall 0.677，不达标",
+    "查因：失败样本清一色是 .tsx React 组件。codegraph 的 calls 边 line 是调用点，tsc findReferences 报的是引用位置，能差几千行",
+    "改为「文件级」比对（图是否漏掉调用方文件）→ n=200: precision 1.0 / recall 0.977",
+    "另一处修正：只在 tsc 实际加载的文件里抽样。初版从全图抽样，50 个里 34 个在 tsconfig include 外，真值取不到→skip，而 tp 不变，导致 precision 显示 1.0 的假象"
+  ]
+}
