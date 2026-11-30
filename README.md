@@ -1,7 +1,21 @@
 # 墨斗 Modou —— 以代码图谱定线、以角色组织施工的 CLI 编程 harness
 
-> **状态：设计稿（design-only）**。本仓库只有方案、调研证据与图表，不含可运行实现。
-> 目标是回答一个问题：**新一代 CLI 编程 agent 应该长什么样，才能既"看懂结构"又"多人可靠协作"，并且能被第三方证明比现状好？**
+> **状态：M0 + M1 已实现并实测**（2026-11-29）。`src/` 是可运行的 CLI：真实流式、工具回环、双栏 TUI、图谱接入、证据包。
+> 设计稿仍是 00–12 章；实测结果与对设计的修正见 **[13 M1 实现与实测](docs/13-m1-implementation.md)**
+> **[14 M2 实现与实测](docs/14-m2-implementation.md)**、**[15 M3 组织内核](docs/15-m3-org-core.md)**。
+> M3 已含确定性内核（DAG/租约/门禁/熔断）+ **组织臂**（Lead/Implementer/Verifier，双臂实测 0.82× 成本）；
+> 多 Implementer 并行已实现（默认串行——实测并行墙钟 6.1×，见 19）；Architect/Reviewer/Integrator 未实现。
+>
+> 快速开始：
+> ```bash
+> export MODOU_BASE_URL=https://api.scnet.cn/api/llm/anthropic
+> export MODOU_AUTH_TOKEN=<your token>
+> export MODOU_MODEL=DeepSeek-V4.1-Flash-1017
+> npm install && node src/cli.ts doctor      # 自检 7 个模型变量是否真实接线
+> node src/cli.ts index                      # 建代码图谱
+> node src/cli.ts                             # 双栏 TUI 交互
+> node src/cli.ts -p "修掉这个测试失败" --plain
+> ```
 
 ## 一句话结论
 
@@ -13,41 +27,54 @@
 2. **多 agent 不是免费午餐**：公开数据约 15× token 换研究类提升，编程类并行收益有限；token 量解释约 80% 的得分方差。所以必须设启用阈值、写域隔离、成本熔断。
 3. **图谱工具已成熟但接入很浅**：codegraph 有 79,006★、1270+ 测试、A/B 原始矩阵；但上游自己也承认 residual context +80%、Read-deny 方案失败、trace 采用率仅 3/37。本方案的核心工作就是把这些坑逐条吸收。
 
-## 方案骨架（三层，每层可验证）
+## 方案骨架（四层，每层可验证）
 
 | 层 | 做什么 | 关键设计 | 验证方式 |
 |---|---|---|---|
-| 代码图谱（弹线） | 用符号/调用链/blast radius 替代文件检索 | 5 个检索工具、6 条不变式、残余上下文账本 | 图 precision/recall、A/B 工具调用与 token、coverage 缺口 |
+| 代码图谱（弹线） | 用符号/调用链/blast radius 替代文件检索 | 8 个图谱检索工具、6 条不变式、残余上下文账本 | 图 precision/recall、A/B 工具调用与 token、coverage 缺口 |
 | 组织（施工） | 六角色 + 写域租约 + 7 道门禁 | 任务卡/交接 schema/独立 Verifier/成本熔断 | org 任务集、一次通过率、写冲突、成本与墙钟 |
+| 长任务（续跑） | 8–32h 任务跨进程续跑 | 磁盘状态 + 幂等重放 + 里程碑验收 + 止损 + 授权门；600 行 | `kill -9` ×10 逐字节一致、压缩召回、同类失败止损；**阶段 2 未跑** |
 | Skill（方法） | vendor 顶级方法论，不重写角色 prompt | 三层常驻预算、按角色装载、逐项 A/B | 触发准确率、遵循率、增益 ≥10pp 才保留 |
 
 ## 关键目标（目标值，不是承诺）
 
 | 维度 | 目标 | 依据 |
 |---|---|---|
-| 文件读取次数 | −60% | 上游 7 仓库 A/B：−76%，打折 |
-| grep/glob 次数 | −50% | 上游 −69% |
-| 每任务 token / 成本 | −35% / −30% | 上游 −62% / −44% |
+| 每任务读入 token | **−30%**（配对，n≥57/臂，门禁 ≥−25% 且 CI 上界 <1） | 盲跑试点：74,176 vs 106,079 字符 = **−30.1%**（evidence/10 §10） |
+| 单次工具输出 | explore ≤4K / query ≤2K / node ≤1.5K 字符 | cap 实测：4K 时 12 题读入 48,000 字符、9/12 判对（evidence/11 §4） |
 | 残余上下文 | ≤1.3× 基线 | 上游 +80% 必须治理 |
-| 启动 | ≤80ms（--version） | 本机 Node 空进程 ~20ms |
-| 索引 10 万行 | ≤15s / 峰值 ≤400MB | 06 章预算 |
-| 图查询 p95 | ≤120ms（实测 0.13–0.63ms） | 03 章实测 |
-| 任务解决率 | ≥60%（core 60 任务） | 07 章 |
+| 启动 | ≤80ms（--version） | 本机 Node 空进程 19.8ms 是地板；参照 codegraph CLI 地板 90.4ms（含 shim+原生二进制），modou CLI 待 M1 实测 |
+| 索引 10 万行 | ≤15s（外推 ~9s）/ 峰值 **≤1.5GB** / 库 ≤10× 源码 | 本机 60,845 行：5.3–5.7s、峰值 1,016MB、8.2–8.6×（evidence/11 §1） |
+| 图查询延迟 | 进程内 p95 ≤10ms / 工具往返 ≤50ms / CLI E2E ≤400ms | 实测 0.006–0.043ms / 210ms(query)、387ms(explore)（evidence/11 §2–3） |
+| 任务解决率 | 硬子集（目标 30–60%）+ n≥200；core 集 ≥60% 仅作方向 | 试点 11/12 天花板，60% 门槛无区分度（evidence/11 §6） |
 | 组织成本 | ≤1.6× 单 agent，墙钟 ≤0.8× | 超了自动降级 |
-| 代码量 | ~7,700 行 + ~3,000 行测试 | 08 章模块预算 |
+| 代码量 | 预算 7,700 行 + ~3,000 行测试（M1 后按实测重估）；长任务模块另计 600 行 | 08:66–80 表内求和 7,700；12 §6 |
 
 ## 阅读顺序
 
 1. [00 执行摘要](docs/00-executive-summary.md) —— 一页看懂
 2. [01 需求与边界](docs/01-requirements-and-boundaries.md) —— 约束、可测指标、"验证四问"的完整回答
-3. [02 总体架构](docs/02-architecture.md) —— 单进程模型、12 模块、turn loop、工具 ACI、持久化
+3. [02 总体架构](docs/02-architecture.md) —— 单进程模型、12 个基线模块 + M6 `longrun`、turn loop、工具 ACI、持久化
 4. [03 代码图谱深度集成](docs/03-code-graph-integration.md) —— codegraph 深读、检索协议 v1、残余上下文治理、实测数据
 5. [04 多智能体组织](docs/04-multi-agent-org.md) —— 阈值、角色卡、租约、handoff、7 门禁、度量
 6. [05 Skill 体系](docs/05-skill-system.md) —— 按 star/license 选型、三层预算、A/B 保留制
 7. [06 性能与资源预算](docs/06-performance-budget.md) —— 指标、内存、cache、CI 门禁
 8. [07 验证与评测](docs/07-verification-and-eval.md) —— modou-bench、对比臂、图正确性、外部证明
-9. [08 实施路线](docs/08-roadmap.md) —— M0–M5、LOC 预算、不做清单
-10. [09 风险与未决问题](docs/09-risks-and-open-questions.md) —— 14 风险、6 个待拍板、止损条件
+9. [08 实施路线](docs/08-roadmap.md) —— M0–M6、LOC 预算、不做清单
+10. [09 风险与未决问题](docs/09-risks-and-open-questions.md) —— 23 风险、6 个待拍板、止损条件
+11. [10 设计评审（反证实验）](docs/10-design-review.md) —— P0/P1/P2 清单、本机反证、六问
+12. [11 修订记录（旧→新）](docs/11-design-revision-log.md) —— 每个数字改动的实测依据
+13. [12 长任务执行能力](docs/12-long-horizon-tasks.md) —— 8–32h 跨天续跑：失败模式、状态机、幂等重放、预注册验证
+14. [13 M1 实现与实测](docs/13-m1-implementation.md) —— 已实现模块、10/10 任务、图 vs 文本 A/B 原始数据、修掉的 9 个缺陷
+15. [14 M2 实现与实测](docs/14-m2-implementation.md) —— 真实仓库评测（1/2）、coverage 从恒 0 变真、内容寻址去重、沙箱 /tmp 只读 bug
+16. [15 M3 组织内核](docs/15-m3-org-core.md) —— 任务 DAG、写域租约、越界写守卫、7 门禁与熔断（确定性，无模型）
+17. [16 阈值校准](docs/16-threshold-calibration.md) —— 变异筛选（7/20 可区分）、单 agent 规模曲线、五个 harness bug
+18. [17 M6 阶段 0](docs/17-m6-phase0.md) —— journal/checkpoint/幂等重放/止损，真实 kill -9
+19. [18 组织臂](docs/18-org-arm.md) —— 双臂对比：成本 0.82×、质量不降、墙钟 1.25×（未达 0.8×）
+20. [19 并行与 Lead 规划](docs/19-parallel-and-lead.md) —— 四臂实测：并行墙钟 6.1×，**04 §12 墙钟目标被证伪**
+21. [20 异构任务与任务数扫参](docs/20-task-count-sweep.md) —— N=8 墙钟 1.03×/1.13×，N≤4 明显更贵；**阈值应改为"独立任务数 ≥8"**
+22. [21 Skill 系统](docs/21-skill-system.md) —— 用真实上游格式验证；**05 章三条预算假设与真实生态不符**
+23. [22 真实仓库评测](docs/22-real-repo-eval.md) —— 7 任务跨 5 模块全过；**又抓到 3 个 harness bug，1/2→7/7 主要是修工具**
 
 ## 图表（专业工具绘制，源文件可改）
 
@@ -60,8 +87,11 @@
 | Skill 解析 | [05-skill-resolution.dot](diagrams/05-skill-resolution.dot) | 项目/用户/内置/远程四级优先级 |
 | 证据分层 | [07-evidence-layers.dot](diagrams/07-evidence-layers.dot) | L1–L7 可验证证据链 |
 | 路线图 | [08-roadmap.puml](diagrams/08-roadmap.puml) | M0–M5 甘特图 |
+| 长任务状态机 | [12-run-state.dot](diagrams/12-run-state.dot) | run 状态：执行/检查点/暂停/止损/续跑校验 |
+| 上下文分层 | [12-context-layers.dot](diagrams/12-context-layers.dot) | 热/温/冷三层与压缩触发、保留四元组 |
+| 续跑时序 | [12-resume-sequence.puml](diagrams/12-resume-sequence.puml) | 进程被杀 → 新进程接管 → 校验 → 重放 |
 
-**图表校验**：`diagrams/qa/check-layout.mjs` 读取 Graphviz plain 布局，自动检查节点重叠、标签越界、出画布；当前 5 张 dot 图全部通过。组织架构图另做过一次视觉复核（8 个框内文字完整、无裁切）。
+**图表校验**：`diagrams/qa/check-layout.mjs` 读取 Graphviz plain 布局，自动检查节点重叠、标签越界、出画布；当前 7 张 dot 图全部通过（12 章两张同步加入 QA 清单）。组织架构图另做过一次视觉复核（8 个框内文字完整、无裁切）；12 章两张 dot 图与 1 张 puml 也已目视复核。
 
 渲染方式：
 
@@ -83,6 +113,9 @@ rsvg-convert -w 1600 diagrams/02-architecture.svg -o diagrams/02-architecture.pn
 | [03-codeintel-landscape.md](research/03-codeintel-landscape.md) | 图存储/解析/搜索选型 + 本机实测 + codegraph 盲区补位 | 690 行 |
 | [04-verification.md](research/04-verification.md) | 基准可用性、证据包 schema、外部证明方、红队 | 480 行 |
 | [codegraph 源码笔记](research/evidence/codegraph-source-notes.md) | schema/API/MCP 行为/explore 预算/A-B 原始数字/上游被否决的设计 | 66 行 |
+| [10 图 vs grep 预注册/结果](research/evidence/10-graph-vs-grep-results.md) | 三臂 A/B 原始数据 + 诚实基线复跑（A′/B′） | 65 行预注册 + 144 行结果 |
+| [11 实测预算](research/evidence/11-measured-budgets.md) | 冷索引/进程内查询/CLI E2E/输出上限/注入检测/功效/算术审计 | 8 节 |
+| [12 长任务功效](research/evidence/12-longrun-power.md) | 非配对/McNemar 样本量、成本公式、复跑命令 | 44 行 |
 
 原始 star/license 数据在 `research/stars-*.json`、`research/repo-meta-verify-scout.json`。
 
@@ -92,7 +125,7 @@ rsvg-convert -w 1600 diagrams/02-architecture.svg -o diagrams/02-architecture.pn
 2. **隐藏测试 + 真实 PR**：modou-bench 的测试不进入上下文，任务来自已合并 PR。
 3. **公开 CI artifact**：每次提交绑定测试/基准结果，commit 可追溯。
 4. **供应链证明**：npm provenance / SLSA / cosign 签名。
-5. **第三方复跑 + 跨 provider**：换机器、换模型（DeepSeek/vLLM/Ollama）各跑一遍。
+5. **第三方复跑 + 跨 provider**：具名独立执行者（无 gold 上下文）+ 另一 provider 各跑一遍（同机不同上下文即可，实测盲执行者 1–2 分钟完成 12 题）。
 6. **反例入库**：失败任务与退化指标公开。
 
 ## 已拍板决策（2026-11-28）
@@ -101,9 +134,9 @@ rsvg-convert -w 1600 diagrams/02-architecture.svg -o diagrams/02-architecture.pn
 |---|---|---|
 | Q1 | 首发平台 | **仅 Linux**（Ubuntu 24.04+/Debian 12+）；macOS 次里程碑；Windows 只调研 |
 | Q2 | 精确层 | **允许 `tsc`/LSP sidecar**；TS/JS 默认开启、超时自动降级 |
-| Q3 | 模型与预算 | 按成本/质量曲线取拐点：默认 DeepSeek 系 OpenAI 兼容端点，**$0.50/任务、$5/会话**（可配置） |
+| Q3 | 模型与预算 | 按成本/质量曲线取拐点：默认 DeepSeek 系 OpenAI 兼容端点；**不承诺单价**，改为 token 账本 + 价格表，M1 后回填（eval 预算上限 $600） |
 | Q4 | 语言 | **CLI 与文档中文**；代码/标识符/JSON 字段英文 |
-| Q5 | skill | **默认开启**内置 9 个；远程 registry 默认关 |
+| Q5 | skill | **默认开启**内置 11 个（去重后）；远程 registry 默认关；anthropics/skills 因 license=None 不 vendor |
 | Q6 | 组织模式 | **按阈值默认自动升级**；成本 >1.6× 自动降级 |
 
 仍待定：开源 license（Apache-2.0 vs MIT）与商业边界。
@@ -112,15 +145,17 @@ rsvg-convert -w 1600 diagrams/02-architecture.svg -o diagrams/02-architecture.pn
 
 ```text
 modou/
-├── README.md
-├── docs/          # 00–09 方案正文
-├── research/      # 4 份证据调研 + star/license 原始数据
+├── src/           # 可运行实现（M0/M1，1,506 行）：cli/model/graph/tools/session/tui/evidence
+├── test/          # 27 个真实用例（含 ANSI 屏幕模拟器，TUI 断言不靠肉眼）
+├── tools/         # m1-eval.mjs（10 任务门禁）、ab-eval.mjs（配对 A/B）、一致性检查
+├── docs/          # 00–09 方案正文 + 10 评审 + 11 修订记录 + 12 长任务 + 13 实现实测
+├── research/      # 4 份证据调研 + evidence/（含 13-* 的原始 JSON）
 ├── diagrams/      # .dot/.puml 源文件 + .svg + .png
 └── .tools/        # plantuml.jar、matplotlib venv（本地渲染用，不入库也可）
 ```
 
 ## 边界与声明
 
-- 本仓库不含实现代码；所有数字区分「实测」「上游公开数据」「目标值」三种口径，见 01 章。
+- 数字区分「实测」「上游公开数据」「目标值」三种口径。M1 实测见 13 章；组织与长任务两层的数字仍是目标值。
 - 上游项目 star 数与许可证核对时间：2026-11-28；实施前需重新核对（尤其 claude-code 未见 LICENSE、GitNexus 为 PolyForm Noncommercial、serena 为 GPL-3.0）。
-- 方案默认技术栈：TypeScript/Node ≥22.5（node:sqlite），模型侧仅 OpenAI 兼容协议。
+- 技术栈：TypeScript/Node ≥22.5（原生类型剥离，无构建步骤）+ node:sqlite；**模型侧为 Anthropic Messages 协议**（01 §8.3 的「仅 OpenAI 兼容」已按实测作废，见 13 §1）。

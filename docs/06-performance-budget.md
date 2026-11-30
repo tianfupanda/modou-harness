@@ -17,28 +17,32 @@
 - **仓库样本**：S = 1 万行 TS（约 300 文件）；M = 10 万行（约 2,000 文件）；L = 100 万行（约 15,000 文件，取真实 OSS 仓库）。
 - **测量工具**：`hyperfine`（冷/热启动）、`/usr/bin/time -v`（峰值 RSS）、`node --cpu-prof`、`heaptrack`、`perf stat`、`strace -c`、SQLite `EXPLAIN QUERY PLAN`、自建 `modou doctor --bench`。
 - **统计口径**：每项 ≥5 次，报中位数与 p95；冷启动前清 page cache（`echo 3 > /proc/sys/vm/drop_caches`，需 root，CI 用容器）。
+- **测量点必须写清**：同一个“图查询”在三个测量点相差两个数量级——进程内 SQLite 微秒级、工具往返（含 JSON 格式化）、CLI 端到端（含进程启动；参照 codegraph CLI 实测 ~90 ms 地板）。目标与报表必须注明测量点，禁止把三层混成一个 p95（evidence/11 §2–§3）。
+- **本机实测语料**：dataforge-studio 裁剪副本 462 文件 / 60,845 行 / 2,450,443 字节源码；所有“10 万行”结论都是按行数线性外推，必须标注“外推”（evidence/11 §1）。
 - **禁止**：用"感觉快了"、用单次跑分、用不同机器对比、用未 pin 版本的依赖对比。
 
 ## 3. 指标与目标
 
 ### 3.1 启动与交互时延
 
-| 指标 | 目标（基线机） | 低配红线（4C/8G） | 测量点 |
+| 指标 | 目标（基线机） | 低配红线（4C/8G） | 测量点（必填） |
 |---|---|---|---|
-| `modou --version` 冷启动 | ≤ 80 ms | ≤ 150 ms | hyperfine |
-| `modou run` 到首个模型请求发出 | ≤ 1.2 s | ≤ 2.5 s | 打点 |
-| 工具调用往返（本地） | ≤ 50 ms p95 | ≤ 120 ms | 打点 |
-| 图谱查询 explore（M 仓库） | ≤ 120 ms p95 | ≤ 300 ms | 打点 |
-| 图谱查询 impact 深度 3 | ≤ 80 ms p95 | ≤ 200 ms | 打点 |
-| 索引后首次可用（S 仓库） | ≤ 2 s | ≤ 5 s | 打点 |
-| TUI/流式首字 | ≤ 200 ms | ≤ 400 ms | 打点 |
+| `modou --version` 冷启动 | ≤ 80 ms p95 | M1 回填 | hyperfine；Node 空启动实测 19.8 ms 是地板（evidence/11 §3） |
+| `modou run` 到首个模型请求发出 | ≤ 1.2 s | M1 回填 | 打点 |
+| 图查询 · 进程内（SQLite 只读，warm） | ≤ 10 ms p95 | M1 回填 | 进程内循环 200–300 次；实测 name 0.006 / 1-hop 0.043 / FTS 0.036 ms（evidence/11 §2） |
+| 图查询 · 工具往返（含 JSON 格式化，不含模型） | ≤ 50 ms p95 | M1 回填 | 工具调用前后打点；进程内为 µs 级，余量留给序列化与截断（evidence/11 §2–§3） |
+| 图查询 · CLI 端到端（含进程启动） | ≤ 400 ms p95 | M1 回填 | spawnSync warm n=10；实测 query 210 ms、explore 387 ms、status 297 ms；其中 ~90 ms 是 codegraph CLI 进程启动地板（evidence/11 §3） |
+| 索引后首次可用（S 仓库） | ≤ 2 s | M1 回填 | 打点 |
+| TUI/流式首字（非图查询，p50） | ≤ 200 ms（沿用设计预算，M1 校准） | M1 回填 | 打点 |
+
+> explore / trace / impact / query 一律按上面三档分点报告，不再为单条命令各设一个 p95；旧的多套混用 p95 口径作废（evidence/11 §2–§3）。表中“M1 回填”的低配红线原来没有实测依据，M1 在 4C/8G 机上实测后补。
 
 ### 3.2 索引吞吐与新鲜度
 
 | 指标 | 目标 | 依据 |
 |---|---|---|
 | 全量索引 S（1 万行/300 文件） | ≤ 2 s | tree-sitter WASM 单文件 ~2–5 ms |
-| 全量索引 M（10 万行/2,000 文件） | ≤ 15 s | 并行 2 worker，~150 文件/s |
+| 全量索引 M（10 万行/2,000 文件） | ≤ 15 s | 本机 60,845 行实测 5.32–5.71 s，10 万行为线性外推（evidence/11 §1）；并行 2 worker |
 | 全量索引 L（100 万行/15,000 文件） | ≤ 180 s | 对齐 codegraph 公开量级（70k 文件 <12 min，2C/6G） |
 | 单文件增量（watch） | ≤ 100 ms | codegraph watcher 300 ms debounce |
 | 全仓增量（git pull 后） | ≤ 5 s（M） | 内容哈希比对 |
@@ -48,14 +52,14 @@
 
 | 场景 | 目标 | 说明 |
 |---|---|---|
-| 空进程（`--version`） | ≤ 60 MB | Node 基线约 40–60 MB |
+| 空进程（`--version`） | ≤ 70 MB | 取 §4 模块预算 cli 30 + session/store 40 之和，两表自洽（evidence/11 §7） |
 | 会话空闲（S 仓库，无索引） | ≤ 120 MB | 含 provider/TUI |
-| 索引 S 峰值 | ≤ 180 MB | |
-| 索引 M 峰值 | ≤ 400 MB | |
-| 索引 L 峰值 | ≤ 1.2 GB | 超了降级：减少 grammar、关闭 FTS5 重建、分批 |
+| 索引 S 峰值 | ≤ 180 MB | 按 60,845 行 1,016 MB 等比例外推（外推，evidence/11 §1） |
+| 索引 M 峰值 | ≤ 1.5 GB | 本机 60,845 行实测 1,016 MB；10 万行外推约 1.7 GB，1.5 GB 需优化达成（外推，evidence/11 §1） |
+| 索引 L 峰值 | 不设单进程上限（同比例外推已超单机合理 RSS） | 强制分批索引 + 关闭 FTS5 重建 + 减少 grammar（evidence/11 §1） |
 | 长会话（50 轮，含图谱） | ≤ 500 MB 且**不随轮数线性增长** | 关键：内容寻址账本 + 折叠 + releaseMemory |
-| 单次 explore 返回 | ≤ 25K 字符（硬顶） | codegraph 实测默认硬顶 |
-| 依赖树解包体积 | ≤ 25 MB（不含可选二进制） | 超了换实现或裁剪 |
+| 工具输出硬顶 | explore ≤4,000 字符；query ≤2,000；node ≤1,500；trace ≤4,000；impact ≤6,000 | cap 4K 时 12 题读入 48,000 字符（无上限 295,629），判对 9/12（evidence/11 §4） |
+| 依赖体积 | 主包 ≤25 MB；平台二进制安装时按需下载，不进主包 | 平台包实测 300 MB / 1,653 文件（evidence/10 §1） |
 
 ### 3.4 CPU 与并发
 
@@ -71,16 +75,14 @@
 
 | 指标 | 目标（相对无图谱基线） | 依据 |
 |---|---|---|
-| 文件读取次数 | −60% 以上 | codegraph 7 仓库 A/B：159→38（−76%） |
-| grep/glob 次数 | −50% 以上 | 72→22（−69%） |
-| 每任务 token | −35% 以上 | 上游 62% 为上限参考，打折后取保守值 |
-| 每任务成本 | −30% 以上 | 上游 44%，考虑 provider 差异打折 |
-| 工具调用次数 | −50% 以上 | 上游 88%，保守取半 |
+| **每任务读入 token（主指标）** | **−30%（方向性）**；门禁 ≥−25% 且配对 95%CI 上界 <1.0（n≥57 题/臂） | 本机盲跑配对 A/B：106,079 → 74,176 字符 = −30.1%（n=12、单仓库）；几何均值 0.766、95%CI [0.437,1.410]、sdLog 1.087（evidence/10 §10.3）；样本量见 evidence/11 §6 |
+| 每任务成本 | 不单独承诺；仅作 token 的等比推论 | 成本未直接测，无逐任务账单（evidence/11 §6） |
 | 残余上下文 | ≤ 1.3× 基线 | 上游实测 +80% 是主要反效果，必须治理 |
+| 文件读取次数 / grep 次数 / 工具调用次数 | **取消**（不再作为指标） | 调用次数 20–23（grep）vs 26（图）无下降；机制是单次输出体量变小（evidence/10 §10.3） |
 
-> 保守打折的理由：上游 benchmark 由工具作者执行、单次 run、仓库偏中小；我们不能把营销数字当承诺。
+> 口径说明：不再用“上游数字 × 打折系数”推导目标（上游 A/B 由工具作者执行、单次 run、仓库偏中小）；主指标改列本机盲跑配对实测，上游数字只作机制参考。
 
-> 实测补充（2026-11-28）：若走自研 tree-sitter WASM 回退，解析内存峰值 771–1338 MB（稳态 163.6 MB），**必须 worker 隔离并周期性重启**；codegraph 原生 Rust kernel 不在此列。索引 L 的 1.2 GB 预算按"原生 kernel + 2 worker"给，若回退 WASM 需下调仓库规模或分批。
+> 实测补充（2026-11-28）：若走自研 tree-sitter WASM 回退，解析内存峰值 771–1338 MB（稳态 163.6 MB），**必须 worker 隔离并周期性重启**；codegraph 原生 Rust kernel 不在此列。索引 M 的 1.5 GB 预算按"原生 kernel + 2 worker"给；L 规模必须分批，若回退 WASM 还需下调仓库规模（evidence/11 §1）。
 
 ## 3.6 Prompt cache 效率（成本的第一杠杆）
 
@@ -104,7 +106,9 @@
 | verify | 20 MB | — | 0 | 子进程跑测试，输出截断 |
 | store/observe | 20 MB | ≤ 10 ms | 0 | 批量写、异步 flush |
 
-合计目标：M 仓库会话 < 500 MB，其中图谱占一半。
+合计目标：M 仓库会话 ≤ 500 MB（表中十项之和 30+40+20+60+250+30+20+10+20+20 = 500 MB，evidence/11 §7），其中图谱（graph 250 MB）占一半。
+
+M6 `longrun` 额外 **≤25 MB**（journal 从 checkpoint 之后增量读，不整文件载入；注入块每轮重建），不计入 500 MB 会话预算；`modou run status` 首屏 ≤1.2 s，跑测试/验收在子进程，不占主进程堆。
 
 ## 5. 低内存与低时延的具体手法
 
@@ -117,7 +121,7 @@
 7. **不缓存模型全文**：只留摘要 + tool_calls + 证据路径；原始响应落 jsonl，按需读。
 8. **依赖预算**：每个新依赖必须在 PR 里写"为什么内置实现不够"，且解包体积 ≤ 2 MB；CI 检查 `npm ls --all` 数量与体积。
 9. **启动裁剪**：`--version/--help` 不加载 provider/graph；子命令按需 import。
-10. **GC/堆**：默认不调 `--max-old-space-size`；长会话超 400 MB 时触发一次主动 `global.gc`（`--expose-gc` 可选）并记录。
+10. **GC/堆**：默认不调 `--max-old-space-size`；长会话 RSS 接近 500 MB 预算时触发一次主动 `global.gc`（`--expose-gc` 可选）并记录。
 
 ## 6. 超预算的处置顺序（提前写死，避免临时拍脑袋）
 
@@ -135,14 +139,17 @@
 |---|---|---|
 | 启动时延 | 回归 > 20% | 阻断合并 |
 | 索引吞吐 | 回归 > 20% | 阻断 |
-| 峰值 RSS（M 仓库） | > 400 MB | 阻断 |
-| explore p95 | > 150 ms | 阻断 |
+| 峰值 RSS（M 仓库） | > 1.5 GB | 阻断（本机 60,845 行实测 1,016 MB，evidence/11 §1） |
+| 索引库体积 | > 10× 源码字节 | 阻断（实测 8.2–8.6×，evidence/11 §1） |
+| 图查询 p95 · 进程内 | > 10 ms | 阻断 |
+| 图查询 p95 · 工具往返 | > 50 ms | 阻断 |
+| 图查询 p95 · CLI 端到端 | > 400 ms | 阻断（含进程启动地板，evidence/11 §3） |
 | 依赖体积 | 增加 > 2 MB | 需评审 |
 | 工具输出超限 | 任何工具返回 > 硬顶 | 阻断（说明截断失效） |
 | 长会话内存斜率 | 50 轮增长 > 50 MB | 阻断 |
 
 ## 8. 基准脚本（M0 就要有）
 
-`scripts/bench/run.sh` 输出 JSON：`{commit, machine, repo, cold_start_ms, first_token_ms, index_s, index_peak_rss_mb, explore_p50/p95_ms, impact_p95_ms, session_rss_50turns_mb, tool_calls, tokens, cost}`，进 `bench/results/<date>/` 并纳入 git，形成可对比的历史曲线。
+`scripts/bench/run.sh` 输出 JSON：`{commit, machine, repo, cold_start_ms, first_token_ms, index_s, index_peak_rss_mb, index_db_mb, explore_p50/p95_ms{inproc,tool,cli}, impact_p95_ms{inproc,tool,cli}, session_rss_50turns_mb, tool_calls, tokens, cost}`（延迟必须按三档分点记录，evidence/11 §2–§3），进 `bench/results/<date>/` 并纳入 git，形成可对比的历史曲线。
 
 > 没有基线数字的"高性能"是修辞；本章的验收标准是"`modou doctor --bench` 能跑出与本文目标表对照的数字"。

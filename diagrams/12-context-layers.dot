@@ -1,0 +1,15 @@
+digraph modou_context_layers {
+  graph [rankdir=LR, splines=ortho, nodesep=0.30, ranksep=0.40, pad=0.22, bgcolor="white", fontname="Source Han Mono SC", fontsize=11, label="上下文分层与压缩触发（按 token，不按轮次）", labelloc=t, fontsize=15];
+  node [shape=box, style="rounded,filled", fontname="Source Han Mono SC", fontsize=10, color="#5b6b7c", fillcolor="#eef3f8", penwidth=1.1];
+  edge [color="#7b8794", arrowsize=0.7, fontname="Source Han Mono SC", fontsize=9];
+  hot [label="热层\n当前 diff\n失败测试", fillcolor="#e8f1e4", width=1.75, height=0.85, fixedsize=true];
+  warm [label="温层\nnotes/STATE.md\n≤2KB", fillcolor="#f6f1e3", width=1.95, height=0.85, fixedsize=true];
+  cold [label="冷层\n图检索 · 代码", fillcolor="#eef3f8", width=1.75, height=0.85, fixedsize=true];
+  trigger [label="压缩触发\n输入 token\n≥0.8×max", shape=diamond, fillcolor="#f8e5e5", width=2.05, height=1.05, fixedsize=true];
+  keep [label="保留 0.16\n四元组：目标\n下一步 · 验收\n未决问题", shape=note, fillcolor="#f6f1e3", width=2.25, height=1.05, fixedsize=true];
+  ledger [label="token 账本\n每轮快照", shape=note, fillcolor="#eef3f8", width=1.75, height=0.62, fixedsize=true];
+  hot -> trigger -> warm -> cold;
+  trigger -> keep [label=" 压缩"];
+  ledger -> trigger [label=" 计量", style=dashed];
+  {rank=same; trigger; ledger;}
+}

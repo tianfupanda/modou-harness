@@ -1,0 +1,35 @@
+@startuml
+skinparam defaultFontName "Source Han Mono SC"
+skinparam defaultFontSize 11
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam sequenceMessageAlign left
+skinparam ArrowColor #5b6b7c
+skinparam ParticipantBackgroundColor #dbe9f6
+skinparam ParticipantBorderColor #5b6b7c
+title 跨会话续跑：kill -9 之后由另一进程接管（状态只在磁盘）
+
+participant "进程 A  modou run" as A
+participant "磁盘  .run/<id>/  state · events · git" as D
+participant "验收器  build·test·lint" as V
+participant "进程 B  modou run resume" as B
+
+A -> D: 每步 append event (step_id, hash, 副作用)
+A -> V: 里程碑验收
+V --> A: 退出码 0 / 非 0
+A -> D: 通过则 commit + 更新 state
+A -> D: 写 STATE.md（目标/下一步/验收/未决）
+A ->x A: kill -9（模拟崩溃）
+note over D: events 最后一行可能截断
+B -> D: 读 state.json + events.jsonl
+B -> D: 校验 git 快照 hash 一致
+alt 不一致
+  B -> B: 报错并停止（不猜）
+else 一致
+  B -> D: 重放：跳过已完成 step
+  B -> V: 从首个未完成里程碑验收
+  V --> B: 通过 / 失败
+  B -> D: append event + commit
+end
+B -> B: push/PR 需授权门（默认拒绝）
+@enduml

@@ -1,0 +1,27 @@
+digraph modou_longrun_state {
+  graph [rankdir=TB, splines=spline, nodesep=0.38, ranksep=0.42, pad=0.25, bgcolor="white", fontname="Source Han Mono SC", fontsize=11, label="长任务状态机：里程碑契约 → 可执行验收 → 检查点回退 / 止损", labelloc=t, fontsize=15];
+  node [shape=box, style="rounded,filled", fontname="Source Han Mono SC", fontsize=10, color="#5b6b7c", fillcolor="#eef3f8", penwidth=1.1];
+  edge [color="#7b8794", arrowsize=0.7, fontname="Source Han Mono SC", fontsize=9];
+  start [label="modou run --spec task.md", shape=oval, fillcolor="#dbe9f6", width=2.55, height=0.55, fixedsize=true];
+  plan [label="规划里程碑：3–5 个，每个 ≤40min", width=3.45, height=0.55, fixedsize=true];
+  contract [label="里程碑契约：验收命令 + token/时长预算", shape=note, fillcolor="#f6f1e3", width=3.75, height=0.55, fixedsize=true];
+  exec [label="执行里程碑：每步 append event", fillcolor="#e8f1e4", width=3.15, height=0.55, fixedsize=true];
+  verify [label="验收器\nbuild · test · lint", shape=diamond, fillcolor="#f6f1e3", width=2.85, height=1.15, fixedsize=true];
+  commit [label="本地 commit + shadow 快照", fillcolor="#e8f1e4", width=2.85, height=0.55, fixedsize=true];
+  done [label="完成：可合并 diff", shape=oval, fillcolor="#dbe9f6", width=2.25, height=0.55, fixedsize=true];
+  fail [label="失败分类", shape=diamond, fillcolor="#f8e5e5", width=2.15, height=1.05, fixedsize=true];
+  stop [label="止损：写 STATE.md 等人", shape=note, fillcolor="#f8e5e5", width=2.85, height=0.55, fixedsize=true];
+  resume [label="modou run resume --run-id", shape=oval, fillcolor="#efe6f6", width=2.95, height=0.55, fixedsize=true];
+  auth [label="授权门：push / PR / issue", shape=note, fillcolor="#f6f1e3", width=2.85, height=0.55, fixedsize=true];
+  start -> plan -> contract -> exec -> verify;
+  verify -> commit [label=" 通过"];
+  commit -> done [label=" 全部里程碑通过"];
+  commit -> exec [label=" 下一里程碑", constraint=false];
+  verify -> fail [label=" 非 0 退出"];
+  fail -> exec [label=" 回退最近检查点", constraint=false];
+  fail -> stop [label=" ≥3 次同类失败 / 预算耗尽"];
+  resume -> exec [label=" 校验 hash 后幂等重放", style=dashed, constraint=false];
+  commit -> auth [label=" 推送前", style=dashed, constraint=false];
+  {rank=same; done; auth;}
+  {rank=same; fail; resume;}
+}

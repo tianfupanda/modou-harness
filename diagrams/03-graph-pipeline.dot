@@ -14,8 +14,8 @@ digraph graph_pipeline {
 
   subgraph cluster_query {
     label="查询（agent 每次调用都在预算内）"; style="rounded,dashed"; color="#9aa7b4";
-    tool [label="agent tool call\nmodou_explore / trace / impact", width=3.02, height=0.69, fixedsize=true, fillcolor="#e8f1e4"];
-    funnel [label="funnel\n分组 → 打分 → 相关性门 → 截断\n8–24K 字符硬顶 25K", width=2.91, height=0.88, fixedsize=true, fillcolor="#fdf1d6"];
+    tool [label="agent tool call\nmodou_query / node / callers\nmodou_explore / trace / impact", width=3.45, height=1.05, fixedsize=true, fillcolor="#e8f1e4"];
+    funnel [label="funnel\n分组 → 打分 → 相关性门 → 截断\n逐工具硬顶 2K/1.5K/4K 字符", width=2.91, height=0.88, fixedsize=true, fillcolor="#fdf1d6"];
     env [label="GraphToolResult 信封\nsource + graph + coverage\n+ freshness + dedup + budget", width=2.93, height=0.88, fixedsize=true, fillcolor="#fdf1d6"];
     ledger [label="残余上下文账本\ncontent_hash 去重\n<<src:sha…>> 占位 + 折叠", width=2.49, height=0.88, fixedsize=true, fillcolor="#f3e6f5"];
   }

@@ -14,9 +14,9 @@
 
 | 用户要求 | 工程约束 | 可测指标 | 测量方法 |
 |---|---|---|---|
-| 高性能 | 单进程；无 MCP 子进程；启动路径懒加载；原生扩展可选 | 冷启动 p95 < 300ms（不含索引）；`modou_explore` p95 < 200ms | hyperfine；进程内计时；OTel span |
-| 低内存 | 唯一 SQLite 连接 + prepared statements；索引 worker 可回收；不缓存全仓库源码 | 空闲 RSS < 120MB；10 万行仓库常驻 < 400MB；索引峰值 < 1.5GB | `/usr/bin/time -v`；`process.memoryUsage()`；heaptrack |
-| 代码图谱天生支持 | 图谱是**唯一默认检索面**；Read 等价输出；盲区可度量 | 每任务文件读取次数；`explore` 采用率；引用解析率 | 内置 A/B harness（见 07） |
+| 高性能 | 单进程；无 MCP 子进程；启动路径懒加载；原生扩展可选 | 启动 `--version` p95 ≤80ms（不含索引）；延迟三档：进程内图查询 p95 ≤10ms、工具往返 p95 ≤50ms、CLI 端到端 p95 ≤400ms（evidence/11 §2–§3） | hyperfine；进程内计时；OTel span |
+| 低内存 | 唯一 SQLite 连接 + prepared statements；索引 worker 可回收；不缓存全仓库源码 | 空闲 RSS < 120MB；10 万行仓库索引峰值 RSS ≤1.5GB（本机 60,845 行实测 1,016MB，evidence/11 §1）；索引库体积 ≤10× 源码字节（实测 41.0–42.9MB / 5.0MB = 8.2–8.6×，同 §1） | `/usr/bin/time -v`；`process.memoryUsage()`；heaptrack |
+| 代码图谱天生支持 | 图谱是**唯一默认检索面**；Read 等价输出；盲区可度量 | 每任务读入 token（主指标，配对 A/B；调用次数不降，见 evidence/10 §10.3）；`explore` 采用率；引用解析率 | 内置 A/B harness（见 07） |
 | 多角色闭环 | 角色 DSL + 任务 DAG + 写域租约 + 独立验证 | 写冲突率；返工轮次；验证一次通过率 | 会话日志 + 任务表 |
 | skill 默认接入 | SKILL.md 加载器；pin commit + sha256；按角色绑定 | skill 命中率；skill 注入的 token 成本 | trace + 预算账本 |
 | 顶级交付 | 每任务可验证验收条件 + 证据包 | 隐藏测试通过率；第三方复跑一致率 | 07 的评测协议 |
@@ -29,7 +29,7 @@
 
 ### 3.1 评测工程（没有它，一切性能声称都是自说自话）
 - **gold task 集**：从真实 repo 的 issue→PR 挖任务，保留隐藏测试；训练/评测时间切分防污染。
-- **N 次运行取中位数**，给 bootstrap 置信区间；单次运行的结果一律不采信。
+- **重复数按指标定**：连续指标（读入 token）n≥57 题/臂、比例指标 n≥200（evidence/11 §6）；取中位数 + 配对 bootstrap 置信区间；单次运行的结果一律不采信。
 - **失败分类学**：不是"失败了"，而是"检索失败/编辑失败/测试选择失败/环境失败/模型能力不足"，每类有独立指标。
 - **回归语料**：每次改 prompt/工具就复跑同一批任务，防止"修一个坏两个"。
 
@@ -39,7 +39,7 @@
 
 ### 3.3 安全（编程 agent 是天然的高危程序）
 - **仓库内容视为不可信输入**：README、注释、issue 文本都可能藏 prompt injection。
-- 工具白名单 + 参数校验；写操作限定在 worktree 内；执行命令走沙箱（Linux namespaces/bubblewrap，macOS sandbox-exec）。
+- 工具白名单 + 参数校验；写操作限定在 worktree 内；执行命令走沙箱（Linux namespaces/bubblewrap，macOS sandbox-exec；与 02:227 同一口径——沙箱只包"跑用户命令/测试"的短生命周期子进程，harness 自身仍单进程、不 fork，两者不冲突）。
 - 密钥不进入模型上下文；环境变量按命令白名单注入。
 - 供应链：依赖 pin + lockfile + npm provenance 校验；skill 仓 pin commit + 内容 hash。
 
@@ -86,7 +86,7 @@
 ## 5. 具体方法与工具（验证问 3）
 
 - **源码考古**：`git log -S`/`blame` 在 pinned SHA 上；`schema.sql` 反推数据模型；tarball 文件清单核对发布物。
-- **单变量 A/B**：固定模型版本、prompt、seed、仓库快照；N≥4 取中位数；bootstrap CI。
+- **单变量 A/B**：固定模型版本、prompt、seed、仓库快照；配对设计，n≥57 题/臂（连续指标）/ n≥200（比例指标）（evidence/11 §6）；取中位数 + bootstrap CI。
 - **测量**：`hyperfine`、`/usr/bin/time -v`、`node --cpu-prof/--heap-prof`、heaptrack、perf、`strace`、OTel、SQLite `EXPLAIN QUERY PLAN`。
 - **正确性**：隐藏测试、差分测试（图谱 vs `tsc`/LSP 真值）、属性测试、mutation testing（对关键解析器）。
 - **安全**：prompt injection 红队集、`npm audit`/osv-scanner、cosign/SLSA 校验。
@@ -138,9 +138,9 @@
 | 里程碑 | 内容 | 可测门槛（目标值，M1 用基线校准） |
 |---|---|---|
 | M0（本次） | 方案 + 图 + 证据 | 文档齐全；每个结论有素材出处；图可渲染 |
-| M1 | CLI 骨架 + 会话 + 工具层 | 冷启动 p95 < 300ms；空闲 RSS < 120MB；`--json` 输出稳定 |
-| M2 | 图谱检索协议 | 10 万行仓库索引 < 15s；explore p95 < 200ms；文件读取次数相对 grep/read 基线 ↓ ≥60% |
-| M3 | 多角色闭环 | 3 角色并行不冲突（写域租约 0 违规）；任务一次验证通过率 ≥ 60%（自建 gold 集） |
+| M1 | CLI 骨架 + 会话 + 工具层 | `--version` 冷启动 p95 ≤80ms（Node 空进程 19.8ms 是地板，不承诺 20ms 级，evidence/11 §3）；空闲 RSS < 120MB；`--json` 输出稳定 |
+| M2 | 图谱检索协议 | 10 万行仓库索引 ≤15s（60,845 行实测 5.32–5.71s，线性外推 ~9s，evidence/11 §1）；CLI 端到端 explore p95 ≤400ms（实测 387ms）/ 进程内查询 p95 ≤10ms（evidence/11 §2–§3）；读入 token 相对诚实 grep 基线 ≥25% 下降（方向 −30%，n≥57 题/臂，配对 95%CI 上界 <1.0；evidence/10 §10.3） |
+| M3 | 多角色闭环 | 3 角色并行不冲突（写域租约 0 违规）；任务一次验证通过率 ≥60%（仅作方向：须用硬子集，目标通过率 30–60%、n≥200；evidence/11 §6） |
 | M4 | Skill 接入 | 默认角色 skill 全部可加载；注入 token 占系统提示 < 15% |
 | M5 | 评测与发布 | 公开 CI 复跑一致；证据包完整；第三方可复现 |
 
@@ -160,7 +160,7 @@
 - A9：**组织模式默认按 04 章阈值自动升级**，不做"永远单 agent"（Q6）。
 
 **已拍板（2026-11-28，详见 09 §2）**
-- Q1 首发 Linux；Q2 允许 tsc/LSP sidecar；Q3 按"成本/质量曲线"取默认：DeepSeek 系 OpenAI 兼容端点，$0.50/任务、$5/会话（可配置，M1 基线后校准）；Q4 中文；Q5 skill 默认开；Q6 组织默认自动升级。
+- Q1 首发 Linux；Q2 允许 tsc/LSP sidecar；Q3 按"成本/质量曲线"取默认：DeepSeek 系 OpenAI 兼容端点；**不设单价承诺**，改按 token 账本 × provider 价格表计费、M1 后按实测回填（旧口径把"每任务固定单价 × 60 任务"当承诺，与 $8–15/次的实测预算互相矛盾且均无实测，evidence/11 §7）；Q4 中文；Q5 skill 默认开；Q6 组织默认自动升级。
 - 产品命名：**墨斗 Modou**，二进制 `modou`。
 
 **仍待定（实现前需拍板）**

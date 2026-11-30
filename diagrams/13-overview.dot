@@ -1,0 +1,53 @@
+digraph modou_overview {
+  graph [rankdir=LR, splines=spline, nodesep=0.42, ranksep=0.55, pad=0.3, bgcolor="white", fontname="Source Han Mono SC", fontsize=11, label="墨斗总览：四层能力、一条 turn loop、两个闭环（验证 / 长任务）", labelloc=t, fontsize=15];
+  node [shape=box, style="rounded,filled", fontname="Source Han Mono SC", fontsize=10, color="#5b6b7c", fillcolor="#eef3f8", penwidth=1.1];
+  edge [color="#7b8794", arrowsize=0.7, fontname="Source Han Mono SC", fontsize=9];
+
+  subgraph cluster_in {
+    label="输入（§2 需求与边界）"; style="rounded,dashed"; color="#9aa7b4";
+    task [label="任务/约束\naccept 契约 · 写域", shape=note, fillcolor="#f6f1e3", width=2.55, height=0.62, fixedsize=true];
+  }
+
+  subgraph cluster_cap {
+    label="四层能力"; style="rounded,dashed"; color="#9aa7b4";
+    kg [label="代码图谱（§4）\n8 工具 · 6 不变式\nquery/node/explore/trace", width=2.85, height=0.95, fixedsize=true, fillcolor="#dbe9f6"];
+    ctx [label="上下文与预算（§3/§7）\nL0–L4 · 压缩 · token 账本", width=2.85, height=0.95, fixedsize=true, fillcolor="#dbe9f6"];
+    org [label="组织（§5）\n6 角色 · 租约 · 7 门禁", width=2.85, height=0.95, fixedsize=true, fillcolor="#e8f1e4"];
+    skill [label="Skill（§6）\n11 个内置 · 按角色绑定", width=2.85, height=0.95, fixedsize=true, fillcolor="#e8f1e4"];
+  }
+
+  subgraph cluster_loop {
+    label="执行（§3 turn loop）"; style="rounded,dashed"; color="#9aa7b4";
+    loop [label="模型 ↔ 工具 循环\n每轮：注入上下文 → 调工具 → 验收", shape=box, style="rounded,filled", fillcolor="#fdf1d6", width=3.15, height=0.85, fixedsize=true];
+  }
+
+  subgraph cluster_long {
+    label="长任务（§11 / M6）"; style="rounded,dashed"; color="#9aa7b4";
+    longrun [label="run：契约 → events → 检查点\n→ 里程碑验收 → 止损/续跑", shape=note, fillcolor="#efe6f6", width=2.95, height=0.85, fixedsize=true];
+  }
+
+  subgraph cluster_ev {
+    label="验证与发布（§8/§9）"; style="rounded,dashed"; color="#9aa7b4";
+    bench [label="modou-bench 5 集\n12/60/20/12/10", width=2.35, height=0.62, fixedsize=true];
+    evid [label="证据层 L1–L7\n+ 第三方复跑", width=2.35, height=0.62, fixedsize=true];
+    gate [label="发布 DoD\n门禁全绿 + 复跑记录", shape=note, fillcolor="#f6f1e3", width=2.55, height=0.62, fixedsize=true];
+  }
+
+  subgraph cluster_meta {
+    label="追踪（§9/§10）"; style="rounded,dashed"; color="#9aa7b4";
+    roadmap [label="M0–M6 · 15/18/22 周", width=2.35, height=0.5, fixedsize=true];
+    risks [label="R1–R23 风险登记", width=2.35, height=0.5, fixedsize=true];
+  }
+
+  task -> loop [label=" 目标/约束"];
+  kg -> loop [label=" 结构事实"];
+  ctx -> loop [label=" 预算"];
+  org -> loop [label=" 角色/门禁"];
+  skill -> loop [label=" 方法"];
+  loop -> longrun [label=" 长任务包装", style=dashed];
+  longrun -> loop [label=" 每步", style=dashed, constraint=false];
+  loop -> bench [label=" 每次运行"];
+  bench -> evid -> gate;
+  gate -> roadmap [style=dashed, constraint=false];
+  risks -> roadmap [style=dashed, constraint=false];
+}

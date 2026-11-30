@@ -11,7 +11,7 @@
 4. **可执行的必须做成 code tool，不做成 skill。** semgrep（LGPL-2.1）、trufflehog（AGPL-3.0）、playwright-mcp、serena 等只能子进程/用户自装/可选插件；AGPL/LGPL 不能静态链接进发布物。
 5. **spec 流程四选一，不叠加。** superpowers / spec-kit / OpenSpec / BMAD 都会打断彼此；本方案选 **spec-kit 模板（MIT）** 做`spec→plan→tasks`，选 **superpowers** 做执行纪律。
 
-6. **Q5 已拍板（2026-11-28）：内置 skill 默认开启**（9 个纯 Markdown、零依赖方法论，pin commit + sha256）；远程 registry 仍默认关闭，开启需签名与显式配置。
+6. **Q5 已拍板（2026-11-28）：内置 skill 默认开启**（去重后 11 个纯 Markdown、零依赖方法论，第三方 vendor 的 pin commit + sha256）；远程 registry 仍默认关闭，开启需签名与显式配置。
 
 ## 2. 什么是 skill（本方案定义）
 
@@ -19,7 +19,7 @@
 skill = 触发条件 + 方法论正文（Markdown）+ 可选脚本 + 可选资源 + 允许工具白名单 + 预算
 ~~~
 
-- **渐进披露**：系统提示只放 `name + description + when_to_use`（约 20–50 token/skill）；命中后加载正文（0.5–4K token）；脚本按需执行。
+- **渐进披露**：系统提示只放 `name + description + when_to_use`（约 20–50 token/skill）；命中后加载正文（单 skill ≤ 2K token，超出截断）；脚本按需执行。
 - **skill 不是代码**：不允许 skill 直接改仓库（通过工具改），不允许 skill 自带模型调用（统一走 provider 层计费）。
 - **可审计**：每次 skill 触发记录 `skill_id/version/hash/turn`，便于 A/B 与回归。
 
@@ -52,14 +52,16 @@ Agent Skills 的官方口径是"description 预算约为上下文的 1%"。常�
 | 层 | 内容 | 预算 |
 |---|---|---|
 | 常驻骨架 | 8–10 个核心 skill 的 name + description + when_to_use | ≤ 600 token |
-| 按角色装载 | 角色包命中的 skill 正文 | 单 skill ≤ 2K，总 ≤ 8K token |
+| 按角色装载 | 角色包命中的 skill 正文 | 单 skill ≤ 2K token、总 ≤ 8K token 且 ≤ 系统提示 15%，取更严者 |
 | 按需远程 | registry 拉取（默认关，需签名与显式开启） | 不计入常驻 |
 
 默认包目标：**< 1 MB 纯文本、零子进程、零网络**。超出常驻预算的 skill 不进骨架，只能被角色包或显式指令激活。
 
 ## 3. 内置 skill 清单（vendor 进仓，pin commit）
 
-### 3.1 必选（M0 就内置）
+内置池共 **12 个**：默认开启 **11 个**（= §3.2 六角色绑定去重后的并集），另有 1 个 `frontend-design` 仅在检测到前端信号时激活。anthropics/skills 两个条目（license=None）**不 vendor**，按结构自研等价（Q5）。
+
+### 3.1 核心池（M0 进仓；9 行 + §3.2 的 3 个角色专用 = 12 个，默认开启 11 个）
 
 | skill | 来源 | star | license | 为什么必选 | 体积 |
 |---|---|---:|---|---|---|
@@ -70,12 +72,12 @@ Agent Skills 的官方口径是"description 预算约为上下文的 1%"。常�
 | spec-driven-development | github/spec-kit（模板改写） | 152,524 | MIT | spec→plan→tasks→implement 四段式 | ~40KB 模板 |
 | minimal-diff | 自写（≤80 行） | — | MIT | "只改必须改"的可操作规则 + 反例 | ~3KB |
 | evidence-report | 自写（≤120 行） | — | MIT | 把"我改好了"变成命令+输出+退出码 | ~4KB |
-| frontend-design | anthropics/skills | 201,726 | 逐目录核对（README 称 Apache-2.0） | 前端质量下限 | ~10KB |
-| webapp-testing | anthropics/skills | 201,726 | 同上 | 浏览器/E2E 验证方法 | ~12KB |
+| frontend-design（自研等价，按前端信号激活） | 参考 anthropics/skills | 201,726 | 上游 license=None → **不 vendor** | 前端质量下限 | ~10KB |
+| webapp-testing（自研等价） | 参考 anthropics/skills | 201,726 | 同上 | 浏览器/E2E 验证方法 | ~12KB |
 
-> 合规动作：`anthropics/skills` 根目录无 LICENSE（GitHub 检测 None），只 vendor 逐目录确认 Apache-2.0 的 skill，并在 `THIRD_PARTY_NOTICES.md` 记录来源与 commit。未确认的一律不进仓。
+> 合规动作：`anthropics/skills` 根目录无 LICENSE（GitHub 检测 None）→ **该仓库任何条目都不 vendor**，只参考结构自研等价 skill（Q5）。其它第三方 vendor 必须 pin commit + sha256，并在 `THIRD_PARTY_NOTICES.md` 记录来源；许可未确认的一律不进仓（research/01 §D1）。
 
-### 3.2 角色绑定（默认开箱即用）
+### 3.2 角色绑定（默认开箱即用；并集 = 默认开启的 11 个）
 
 | 角色 | 默认 skills | 触发时机 |
 |---|---|---|
@@ -88,7 +90,7 @@ Agent Skills 的官方口径是"description 预算约为上下文的 1%"。常�
 
 ### 3.3 可选（按仓库技术栈动态加载）
 
-- 前端：`frontend-design`、`webapp-testing`、Playwright MCP（可选，Apache-2.0）。
+- 前端增强：Playwright MCP（可选，Apache-2.0）；`frontend-design`/`webapp-testing` 已在 §3.1 内置池，按仓库信号激活。
 - 文档：`docx/pdf/pptx/xlsx`（anthropics/skills，逐目录核对）。
 - 数据：`postgres-mcp`（MIT，只读连接）、迁移检查 skill（自写）。
 - 安全：`semgrep`（LGPL，外部进程）、`trufflehog`（AGPL，外部进程）——只作为可选 sidecar，不内置规则库。
@@ -113,7 +115,7 @@ resolve(role, task, repo_signals) →
   1. 角色默认包（静态）
   2. 仓库信号匹配（package.json 有 react → 前端包；有 prisma → 数据包）
   3. 显式覆盖（modou.toml [skills] enable/disable）
-  4. 预算裁剪（总 skill 正文 ≤ 8K token，超出按优先级截断并记录）
+  4. 预算裁剪（总 skill 正文 ≤ 8K token 且 ≤ 系统提示 15%，取更严者；超出按优先级截断并记录）
 ~~~
 
 - **优先级**：项目 `.modou/skills/*.md` > 用户 `~/.modou/skills` > 内置 > 远程 registry。
@@ -135,8 +137,8 @@ resolve(role, task, repo_signals) →
 |---|---|---|
 | 触发准确率 | 20 个任务 × 是否该触发 | ≥ 90% |
 | 遵循率 | rubric 检查产出是否按步骤 | ≥ 80% |
-| token 成本 | 加载前后总 token 差 | 单 skill ≤ 2K，总 ≤ 8K |
-| 效果增益 | 有/无 skill 各 N=4 次，任务通过率 | 提升 ≥ 10 个百分点才保留 |
+| token 成本 | 加载前后总 token 差 | 单 skill ≤ 2K token、总 ≤ 8K token 且 ≤ 系统提示 15%，取更严者 |
+| 效果增益 | 有/无 skill 配对 A/B：连续指标 n≥57、比例指标（任务通过率）n≥200 只作方向筛；要宣称「提升 10pp」需 n≥356（evidence/11 §6） | 提升 ≥ 10 个百分点才保留，且未达 n≥356 只能写「方向性」 |
 | 回归 | 固定任务集跑 3 次 | 通过率方差 ≤ 10% |
 
 > 没有通过 A/B 的 skill 不进默认包；"看起来专业"不算证据。
