@@ -13,6 +13,8 @@ import { OrgError, scopeOverlap, type TaskCard } from './org.ts';
 export interface PlanOptions {
   cfg: ModelConfig;
   goal: string;
+  /** 仓库根。用于推断验收命令，也告诉模型命令在该目录下执行。 */
+  root?: string;
   /** 仓库里可用的验收命令候选（从 package.json 等推断） */
   suggestedCommands?: string[];
   /** 允许的写域根（用于校验模型不会乱写） */
@@ -33,6 +35,7 @@ const SYSTEM = `你是墨斗的任务规划器（Lead 角色）。
 
 把用户的目标拆成若干**可独立验收**的任务。硬性要求：
 1. 每个任务必须有至少一条可执行验收命令（能跑、有退出码）。写不出验收的任务不要输出。
+   **命令在仓库根目录执行，不要在命令里写 cd /xxx**——写了会因为路径不存在而失败。
 2. 每个任务必须有写域（允许修改的路径 glob），任务之间的写域**不能重叠**——
    重叠意味着两个实现者会改同一个文件。
 3. 任务要小：一个任务对应一次可评审的改动。
@@ -90,7 +93,12 @@ export function validatePlan(raw: unknown, maxTasks: number): Array<Omit<TaskCar
     }
     out.push({
       id, goal,
-      acceptance: acceptance.map((a: any) => ({ cmd: String(a.cmd), expect_exit: Number(a.expect_exit ?? 0) })),
+      // 剥掉模型加的 `cd /abs/path &&`：验收命令一律在仓库根执行，
+      // 带绝对路径的 cd 在别的机器/目录下必然失败（实测模型会这么写）。
+      acceptance: acceptance.map((a: any) => ({
+        cmd: String(a.cmd).replace(/^\s*cd\s+\S+\s*&&\s*/, ''),
+        expect_exit: Number(a.expect_exit ?? 0),
+      })),
       writeScope: scope,
       dependsOn: Array.isArray(t?.depends_on) ? t.depends_on.map(String) : [],
     });
@@ -113,11 +121,11 @@ export function validatePlan(raw: unknown, maxTasks: number): Array<Omit<TaskCar
  * 重试只会花更多钱得到同样模糊的结果。调用方应降级为单任务。
  */
 export async function planTasks(opts: PlanOptions): Promise<PlanResult> {
-  const cmds = opts.suggestedCommands?.length ? opts.suggestedCommands : inferAcceptanceCommands('.');
+  const cmds = opts.suggestedCommands?.length ? opts.suggestedCommands : inferAcceptanceCommands(opts.root ?? '.');
   const user = [
     `目标：${opts.goal}`,
     '',
-    `可用的验收命令（优先用这些）：${cmds.join(' | ')}`,
+    `可用的验收命令（优先用这些；**这些命令已经在仓库根执行，不要加 cd**）：${cmds.join(' | ')}`,
     opts.allowedRoots?.length ? `允许修改的路径：${opts.allowedRoots.join(', ')}` : '',
     '',
     `最多拆成 ${opts.maxTasks ?? 4} 个任务。只输出 JSON。`,

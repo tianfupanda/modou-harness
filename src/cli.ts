@@ -25,6 +25,9 @@ const HELP = `墨斗 Modou ${VERSION} —— 以代码图谱定线的 CLI 编程
   modou org <plan.json>     组织层：建任务 DAG、查就绪/租约（无模型）
   modou verify              独立验证：干净副本复跑验收命令，检测篡改/空测试/flaky
   modou stats               查看落库的覆盖缺口与工具统计（03 §8.3）
+  modou plan "<goal>"       Lead 规划：把目标拆成可验收任务卡（输出 JSON）
+  modou run <plan.json>     按任务卡组织执行（Lead/Implementer/Verifier）
+  modou run resume <id>     从 .run/<id> 续跑长任务（幂等重放）
 
 选项：
   -C, --cwd <dir>           工作目录（默认当前目录）
@@ -49,7 +52,7 @@ const HELP = `墨斗 Modou ${VERSION} —— 以代码图谱定线的 CLI 编程
 
 function parseArgs(argv: string[]) {
   const o = {
-    cmd: 'interactive' as 'interactive' | 'doctor' | 'index' | 'org' | 'verify' | 'stats' | 'help' | 'version',
+    cmd: 'interactive' as 'interactive' | 'doctor' | 'index' | 'org' | 'verify' | 'stats' | 'run' | 'plan' | 'help' | 'version',
     print: undefined as string | undefined,
     cwd: process.cwd(), json: false, plain: false, planOnly: false, allowShell: false,
     trace: false, verify: false, skills: [] as string[] | '*',
@@ -65,6 +68,8 @@ function parseArgs(argv: string[]) {
       case 'org': o.cmd = 'org'; break;
       case 'verify': o.cmd = 'verify'; break;
       case 'stats': o.cmd = 'stats'; break;
+      case 'run': o.cmd = 'run'; break;
+      case 'plan': o.cmd = 'plan'; break;
       case '-C': case '--cwd': o.cwd = resolve(argv[++i] ?? '.'); break;
       case '-p': case '--print': o.cmd = 'interactive'; o.print = argv[++i]; break;
       case '--json': o.json = true; o.plain = true; break;
@@ -100,6 +105,8 @@ async function main(): Promise<ExitCode> {
   if (o.cmd === 'org') return await orgCmd(o.cwd, process.argv.slice(3));
   if (o.cmd === 'verify') return await verifyCmd(o.cwd, process.argv.slice(3));
   if (o.cmd === 'stats') return await statsCmd(o.cwd);
+  if (o.cmd === 'plan') return await planCmd(o.cwd, process.argv.slice(3));
+  if (o.cmd === 'run') return await runCmd(o.cwd, process.argv.slice(3));
 
   const { ConfigError, readModelConfig, resolveModel } = await import('./model.ts');
   const { Session } = await import('./session.ts');
@@ -465,6 +472,112 @@ async function statsCmd(cwd: string): Promise<ExitCode> {
   }
   s.close();
   return 0;
+}
+
+/**
+ * `modou plan "<goal>"` —— Lead 规划（04 §4）。
+ * 只出任务卡，不执行。输出 JSON 便于 `modou run` 直接吃。
+ */
+async function planCmd(cwd: string, argv: string[]): Promise<ExitCode> {
+  const goal = argv.filter(a => !a.startsWith('-')).join(' ').trim();
+  if (!goal) {
+    process.stderr.write('用法：modou plan "<目标>"\n');
+    return 2;
+  }
+  const { readModelConfig } = await import('./model.ts');
+  const { planTasks } = await import('./planner.ts');
+  let cfg;
+  try { cfg = readModelConfig(); } catch (e) { process.stderr.write(`${(e as Error).message}\n`); return 3; }
+
+  const r = await planTasks({ cfg, goal, root: cwd, maxTasks: 4 });
+  if (!r.ok) {
+    // 规划失败不重试：一次不成说明目标太模糊，重试只会花更多钱得到同样模糊的结果
+    process.stderr.write(`规划失败：${r.reason}\n`);
+    return 1;
+  }
+  process.stdout.write(JSON.stringify({ tasks: r.tasks }, null, 2) + '\n');
+  process.stderr.write(`规划出 ${r.tasks.length} 个任务（${r.usage.input} in / ${r.usage.output} out）\n`);
+  return 0;
+}
+
+/**
+ * `modou run <plan.json>` 或 `modou run resume <run-id>`。
+ * 前者按任务卡组织执行，后者续跑长任务。
+ */
+async function runCmd(cwd: string, argv: string[]): Promise<ExitCode> {
+  // 过滤掉带值的选项，否则 `-C /tmp/p2` 的 /tmp/p2 会被当成 plan 路径
+  // （实测：报 EISDIR: illegal operation on a directory）。
+  const VALUE_OPTS = new Set(['-C', '--cwd', '--tier', '--max-turns', '--skill', '--cmd', '--parallel']);
+  const positional: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    if (VALUE_OPTS.has(argv[i])) { i++; continue; }
+    if (argv[i].startsWith('-')) continue;
+    positional.push(argv[i]);
+  }
+  const sub = positional[0];
+
+  // ── run resume <id> ──
+  if (sub === 'resume') {
+    const runId = positional[1];
+    if (!runId) { process.stderr.write('用法：modou run resume <run-id>\n'); return 2; }
+    const { LongRun } = await import('./longrun.ts');
+    try {
+      const { run, replayed } = LongRun.resume(cwd, runId);
+      process.stdout.write(`已续跑 run ${runId}：重放 ${replayed} 个已完成步骤（不重复执行）\n`);
+      run.finish();
+      return 0;
+    } catch (e) {
+      // 拒绝场景一律不猜：lock 被占 / ref 不一致 / seq 不连续 都直接失败
+      process.stderr.write(`续跑被拒绝：${(e as Error).message}\n`);
+      return 1;
+    }
+  }
+
+  // ── run <plan.json> ──
+  const planPath = sub;
+  if (!planPath) {
+    process.stderr.write('用法：modou run <plan.json>  或  modou run resume <run-id>\n');
+    return 2;
+  }
+  const { readFileSync } = await import('node:fs');
+  let plan: any;
+  try { plan = JSON.parse(readFileSync(planPath, 'utf8')); }
+  catch (e) { process.stderr.write(`读取 plan 失败：${(e as Error).message}\n`); return 3; }
+
+  const { readModelConfig } = await import('./model.ts');
+  const { runOrg } = await import('./orchestrate.ts');
+  const { GraphService } = await import('./graph.ts');
+  let cfg;
+  try { cfg = readModelConfig(); } catch (e) { process.stderr.write(`${(e as Error).message}\n`); return 3; }
+
+  let graph;
+  if (GraphService.isInitialized(cwd)) {
+    try { graph = await GraphService.open(cwd); } catch { /* 无图降级 */ }
+  }
+
+  // 并行上限：默认 1（串行）。19 §2 实测并行墙钟 6.1×，无证据支持默认开。
+  const mpIdx = argv.indexOf('--parallel');
+  const maxParallel = mpIdx >= 0 ? Number(argv[mpIdx + 1]) : 1;
+
+  try {
+    const r = await runOrg({
+      cfg, root: cwd, graph, goal: 'plan', tasks: plan.tasks, maxParallel,
+      events: { onText: t => process.stderr.write(t) },
+    });
+    process.stdout.write(JSON.stringify({
+      ok: r.ok, usedOrg: r.usedOrg, reason: r.reason, degraded: r.degraded,
+      tasks: r.tasks.map(t => ({ id: t.id, status: t.status })),
+      runs: r.runs.map(x => ({ role: x.role, ok: x.ok, turns: x.turns, tokens: x.usage.input, verify: x.verify?.ok ?? null })),
+      total_tokens: r.totalUsage.input, wall_ms: r.wallMs,
+      observed_parallelism: r.observedParallelism, merge: r.merge,
+    }, null, 2) + '\n');
+    graph?.close();
+    return r.ok ? 0 : 1;
+  } catch (e) {
+    graph?.close();
+    process.stderr.write(`组织执行失败：${(e as Error).message}\n`);
+    return 1;
+  }
 }
 
 main().then(code => process.exit(code)).catch(e => {

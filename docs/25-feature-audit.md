@@ -76,6 +76,45 @@
 现有 `test/store.test.ts` 的「接线: 越线才落库」是一个雏形，
 但只覆盖 store 一侧，没覆盖 Session→CLI 全链路。
 
+## 5.1 第二轮核对：三个功能"有库无入口"
+
+按同样方法核对组织并行 / Lead 规划 / 长任务重放，发现的不是"痕迹缺失"，
+而是更根本的问题：**这三个功能都没有 CLI 入口。**
+
+```
+grep -n "runOrg|planTasks|LongRun" src/cli.ts   → 全部无命中
+```
+
+它们只在测试和评测脚本里被调用。**对用户来说这三个功能不存在**，
+而文档写着"已实现"——"已实现"指的是"代码存在且单测通过"，不是"能用"。
+
+02 §13 与 12 §11 要求的是 `modou run` / `modou plan` / `modou run resume`。
+
+### 补的入口（端到端验证，不只是加函数）
+
+| 命令 | 端到端结果 |
+|---|---|
+| `modou plan "<goal>"` | 真模型产出合法任务卡；验收命令里的 `cd /abs/path` 被剥离 |
+| `modou run <plan.json>` | 两任务各走 implementer+verifier，`verify: true`；代码独立复核修对、测试 2/2 |
+| `modou run resume <id>` | 重放 1 个已完成步骤，不重复执行 |
+
+### 过程中修的 3 个真 bug
+
+1. **验收命令带绝对路径 `cd`**：模型会把 `cd /tmp/p1 && npm test` 写进 acceptance，
+   换个目录/机器必然失败。已改为在提示词里说明"命令在仓库根执行"，
+   并在后处理里剥掉 `cd <abs> &&` 前缀。
+2. **`-C <dir>` 的值被当成位置参数**：`modou run -C /tmp/p2 plan.json` 报
+   `EISDIR: illegal operation on a directory`。已改为跳过带值选项。
+3. **`process.argv.slice(2)` 起点错误**：切片后第一个元素是子命令名（`run`），
+   被当成 plan 路径 → `ENOENT: open 'run'`。统一改为 `slice(3)`。
+
+### 新增 test/cli-commands.test.ts（7 例）
+
+只测"用户能不能用"：`--help` 是否列出命令、缺参数是否退出码 2、
+位置参数解析是否跳过 `-C` 的值、源码里是否真的接入了 cmd 分发。
+
+**已验证能抓住"加函数不接线"**：删掉 `case 'run'` 后 4 个用例立刻红。
+
 ## 6. 局限
 
 1. **只核对了 11 项**。docs 里还有更多声称（组织并行、Lead 规划、skill 预算、长任务幂等），
