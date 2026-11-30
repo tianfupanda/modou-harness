@@ -9,6 +9,7 @@
 // 用法：node tools/lint-harness.mjs   失败即退出码 1
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { sh } from './lib.mjs';
 
 const fail = [];
 const ok = [];
@@ -124,7 +125,20 @@ check('CLAUDE.md 的 8 条验证原则完整', () => {
   return true;
 });
 
-// 9) 评测脚本里出现除法求通过率时，必须防 0 分母
+// 9) 提交署名必须是用户指定的身份（写错需改写历史 + 强推，代价高）
+check('最近提交的 Co-Authored-By 署名正确', () => {
+  const r = sh('git log -20 --format=%B', '.', 30000);
+  if (r.code !== 0) return true;   // 非 git 仓库不适用
+  const bad = [];
+  for (const block of r.out.split(/\n(?=commit )/)) {
+    if (/Co-Authored-By:\s*Claude Code/i.test(block)) bad.push('Claude Code');
+    const m = /Co-Authored-By:\s*(.+)/i.exec(block);
+    if (m && !/熊彦 <bytepanda@163\.com>/.test(m[1])) bad.push(m[1].trim());
+  }
+  return bad.length ? `署名错误：${[...new Set(bad)].join(', ')}（必须为 熊彦 <bytepanda@163.com>）` : true;
+});
+
+// 10) 评测脚本里出现除法求通过率时，必须防 0 分母
 check('通过率计算防除零', () => {
   const hits = [];
   for (const f of files('tools', /\.mjs$/)) {

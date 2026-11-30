@@ -126,6 +126,19 @@
 
 ---
 
+## 提交规范（强制）
+
+**署名必须用**：
+
+```
+Co-Authored-By: 熊彦 <bytepanda@163.com>
+```
+
+**禁止**使用 `Co-Authored-By: Claude Code <noreply@anthropic.com>` 或其他 AI 署名。
+用户已在 2026-11-30 明确要求；写错需要改写历史并强制推送，代价高。
+
+已固化为检查（`npm run check` 会拦）：`tools/lint-harness.mjs` 扫最近 20 条提交的 trailer。
+
 ## 落地：本仓库的检查入口
 
 跑这一条，就等于跑了原则 8 要求的验证：
