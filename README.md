@@ -99,6 +99,7 @@ modou index / org / verify / stats / doctor
 28. [28 真实仓库重复评测](docs/28-real-repo-repeat.md) —— 7 任务 × 3 轮 = **21/21**，Wilson 下界 0.845；抓到 1 个静默缺陷（自述 JSON 解析失败不留痕，成本被低估）
 29. [29 CI 落地](docs/29-ci-landing.md) —— GitHub Actions 四个 job **真实跑通**（run #46560969208 全绿）；双远端推送；抓到 3 个真问题（其中 1 个是门禁形同虚设）
 30. [30 判别力](docs/30-discrimination.md) —— **绿是不是证据**：`discrimination` 三分（discriminating/blind/unknown）；blind 时定位"改了但从没被执行"的行（只报位置，不编断言内容）
+31. [31 盲区实验](docs/31-blind-eval.md) —— **双向** n=10：盲区识别 5/5、误报 5/5；定位 3/5（未执行分支 3/3，无断言常量 0/2，是能力边界不是 bug）；零 token 成本
 
 ## 图表（专业工具绘制，源文件可改）
 

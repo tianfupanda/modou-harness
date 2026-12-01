@@ -1,0 +1,194 @@
+{
+  "schema": "modou/blind-eval/v1",
+  "created_at": "2026-12-01T05:14:17.008Z",
+  "repo": "/home/xiongyan/Projects/open-source/modou",
+  "runner": "node --test（同进程，V8 覆盖率可用）",
+  "total": 10,
+  "skipped": 0,
+  "blind_detection": {
+    "passed": 5,
+    "total": 5,
+    "rate": 1,
+    "wilson95": [
+      0.566,
+      1
+    ]
+  },
+  "false_positive": {
+    "passed": 5,
+    "total": 5,
+    "rate": 1,
+    "wilson95": [
+      0.566,
+      1
+    ]
+  },
+  "location_accuracy": {
+    "overall": {
+      "passed": 3,
+      "total": 5,
+      "rate": 0.6,
+      "wilson95": [
+        0.231,
+        0.882
+      ]
+    },
+    "unexecuted": {
+      "passed": 3,
+      "total": 3,
+      "rate": 1,
+      "wilson95": [
+        0.439,
+        1
+      ]
+    },
+    "unasserted": {
+      "passed": 0,
+      "total": 2,
+      "rate": 0,
+      "wilson95": [
+        0,
+        0.658
+      ]
+    }
+  },
+  "declaration_mismatch": [],
+  "results": [
+    {
+      "id": "journal-seq-contiguity",
+      "declared_kind": "discriminating",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": true,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "approval-r3-force",
+      "declared_kind": "discriminating",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": true,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "skills-skeleton-budget",
+      "declared_kind": "discriminating",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": true,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "planner-max-tasks",
+      "declared_kind": "discriminating",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": true,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "planner-root-default",
+      "declared_kind": "non_discriminating",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": true,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": true,
+      "uncovered_files": [
+        "src/planner.ts"
+      ],
+      "location_kind": "unexecuted",
+      "reason": "未修复状态下该门禁已通过（14 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "tui-width-fallback",
+      "declared_kind": "non_discriminating",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": true,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": true,
+      "uncovered_files": [
+        "src/tui.ts"
+      ],
+      "location_kind": "unexecuted",
+      "reason": "未修复状态下该门禁已通过（7 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "model-max-tokens-default",
+      "declared_kind": "non_discriminating",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": true,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": false,
+      "uncovered_files": null,
+      "location_kind": "unasserted",
+      "reason": "未修复状态下该门禁已通过（25 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "session-max-turns-default",
+      "declared_kind": "non_discriminating",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": true,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": true,
+      "uncovered_files": [
+        "src/session.ts"
+      ],
+      "location_kind": "unexecuted",
+      "reason": "未修复状态下该门禁已通过（6 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "cli-version-string",
+      "declared_kind": "non_discriminating",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": true,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": false,
+      "uncovered_files": null,
+      "location_kind": "unasserted",
+      "reason": "未修复状态下该门禁已通过（7 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "verify-flaky-auto-branch",
+      "declared_kind": "discriminating",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": true,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    }
+  ]
+}

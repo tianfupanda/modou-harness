@@ -236,11 +236,15 @@ function uncoveredRanges(covDir: string, filePath: string): Array<{ start: numbe
       if (!r.url.endsWith(filePath.replace(/^\/+/, ''))) continue;
       matched = true;
       for (const fn of r.functions ?? []) {
-        if (fn.functionName === '' && fn.ranges?.length === 1) {
-          // 顶层空名函数覆盖整个文件，它的 count 只是"文件被加载过"，不代表没执行
-          continue;
-        }
+        // 空名函数**不能整条跳过**：它既包含"整个文件"那条（count 只表示文件被加载过，
+        // 不算未执行），也包含**模块顶层的未执行片段**（如顶层 const 的分支）。
+        // 实测：cli.ts 里空名函数有「行1-639 count=1」和「行265-278 count=0」两类，
+        // 一刀切会吞掉后者——顶层常量永远定位不到（model/cli 两例定位失败就栽在这）。
+        const spansWholeFile = fn.ranges?.length === 1 && fn.ranges[0].startOffset === 0;
+        if (fn.functionName === '' && spansWholeFile) continue;
         for (const rg of fn.ranges ?? []) {
+          // 从 0 开始的单条 range 同样只说明"文件被加载过"，不构成未执行证据
+          if (fn.functionName === '' && rg.startOffset === 0) continue;
           const k = `${rg.startOffset}:${rg.endOffset}`;
           byOffset.set(k, Math.max(byOffset.get(k) ?? 0, rg.count));
         }
