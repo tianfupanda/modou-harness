@@ -185,6 +185,34 @@ check('m1-real-eval 的任务集与已验证变异清单一致', () => {
   return true;
 });
 
+// 17) 「当前状态」类文档里的用例数必须与实测一致。
+//
+// 为什么只查少数几个文件：18/19/21/29 章是**历史记录**，写的是当时的数字
+// （"当时 173 例"是事实，改成 234 反而造假）。会过期的只有声称"当前"的那几处：
+//   26 章状态表、README、CLAUDE.md 的检查入口说明
+// 这个数字漂移过四次（183→202→223→231），每次都是人工发现，所以固化成规则。
+const CURRENT_STATE_DOCS = ['docs/26-implementation-status.md', 'README.md', 'CLAUDE.md'];
+check('当前状态文档里的用例数与实测一致', () => {
+  // 必须用**实跑**的数字：静态数 test( 调用会多算（条件分支里、被 skip 的），
+  // 实测静态 234 vs 实跑 231。一个自己就会说谎的检查等于没有检查。
+  // 代价是这条规则要跑一遍测试（约 8s），可接受。
+  const r = sh('node --test --test-timeout=60000 test/*.test.ts 2>&1');
+  const actual = Number(/^ℹ tests (\d+)$/m.exec(r.out)?.[1] ?? -1);
+  if (actual < 0) return '跑测试失败，无法核对用例数';
+  const hits = [];
+  for (const doc of CURRENT_STATE_DOCS) {
+    let text;
+    try { text = read(doc); } catch { continue; }
+    for (const m of text.matchAll(/(\d{3})\s*(?:例|个用例)/g)) {
+      const claimed = Number(m[1]);
+      if (claimed >= 100 && Math.abs(claimed - actual) > 1) {
+        hits.push(`${doc}: 写 ${claimed}，实测 ${actual}`);
+      }
+    }
+  }
+  return hits.length ? [...new Set(hits)].join(' | ') : true;
+});
+
 // 14) 评测脚本里出现除法求通过率时，必须防 0 分母
 check('通过率计算防除零', () => {
   const hits = [];

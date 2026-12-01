@@ -1,6 +1,6 @@
 # 26 实现状态口径（先读这一页，再看 13–25 章）
 
-> 状态：**术语定义 + 全局状态表**（2026-11-30）。
+> 状态：**术语定义 + 全局状态表**（更新至 2026-12-01，含 27–30 章）。
 > 存在理由：13–25 章里的"已实现"曾被误读。它原来的含义是"代码存在 + 单测通过"，
 > 但核对发现 `plan`/`run`/`resume` 三个功能**根本没有 CLI 入口**——
 > 对用户来说它们不存在（[25 §5.1](25-feature-audit.md)）。
@@ -76,13 +76,13 @@
 | 4C/8G 低配 | ✅ 三项全过 | 24 §2（cgroup 实测） |
 | 图正确性 | ✅ 1.000/0.977 | 23 §3（tsc 作真值） |
 | SBOM | ✅ | 24 §1（交叉验证官方工具） |
-| CI（GitHub Actions） | ✅ **真实跑通** | run [#46560969208] 4 job 全 success（29 §10） |
+| CI（GitHub Actions） | ✅ **真实跑通** | 3 次 run 全 success，最新 [#3] (`4129301`)；默认分支已切 `master`（29 §10） |
 | CI（AtomGit） | 🔶 配置已就位 | AtomGit 流水线需内测开通，未跑起来过 |
-| 双远端推送 | ✅ | AtomGit + GitHub 均已推至 `1b8d30e`；`npm run push:all`（29 章） |
-
-[#46560969208]: https://github.com/tianfupanda/modou-harness/actions/runs/46560969208
+| 双远端推送 | ✅ | AtomGit + GitHub 均已同步至 `4129301`；`npm run push:all`（29 章） |
 | npm publish + provenance | ❌ | 需要账号与 2FA |
 | 第三方复跑 | ❌ | 需要独立执行者 |
+
+[#3]: https://github.com/tianfupanda/modou-harness/actions/runs/46578573670
 
 ## 3. 端到端复跑命令（验证第三种状态）
 
@@ -95,7 +95,7 @@ modou run <plan.json>
 modou run resume <run-id>
 
 # 停机验证（无需模型）
-npm test                                   # 202 例，含真实 kill -9
+npm test                                   # 231 例，含真实 kill -9 / 判别力 8 例
 node tools/verify-mutants.mjs              # 变异筛选 8/8
 node tools/graph-correctness.mjs . --sample 60
 node tools/lowspec-bench.mjs               # 4C/8G cgroup
@@ -107,6 +107,9 @@ node tools/lowspec-bench.mjs               # 4C/8G cgroup
 以本文 §2 的状态表为准。
 
 已回填的章节：13/14/15/17/21 章开头都加了一行指回本文的说明。
+
+26 章之后的章节（27 授权门 / 28 重复评测 / 29 CI 落地 / 30 判别力）是**本文档之后**写的，
+它们开头就带三档标注，不适用这条说明。
 
 ## 5. 维护规则（写进 CLAUDE.md）
 
