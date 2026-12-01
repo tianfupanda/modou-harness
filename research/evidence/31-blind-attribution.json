@@ -3,70 +3,70 @@
   "source_eval": "research/evidence/31-blind-eval-n40.json",
   "coverage_source": "/tmp/cov-map",
   "total": 40,
-  "blind_total": 26,
-  "discriminating_total": 14,
+  "blind_total": 30,
+  "discriminating_total": 10,
   "blind_subtypes": {
-    "unexecuted": 13,
-    "unasserted": 13,
+    "unexecuted": 15,
+    "unasserted": 15,
     "unexecuted_share": 0.5
   },
   "by_module_coverage": [
     {
       "bucket": "高 >60%",
-      "n": 12,
-      "blind": 5,
-      "blind_rate": 0.417,
+      "n": 11,
+      "blind": 7,
+      "blind_rate": 0.636,
       "wilson95": [
-        0.193,
-        0.68
+        0.354,
+        0.848
       ]
     },
     {
       "bucket": "中 30-60%",
-      "n": 10,
-      "blind": 4,
-      "blind_rate": 0.4,
+      "n": 12,
+      "blind": 10,
+      "blind_rate": 0.833,
       "wilson95": [
-        0.168,
-        0.687
+        0.552,
+        0.953
       ]
     },
     {
       "bucket": "低 <30%",
-      "n": 12,
-      "blind": 11,
-      "blind_rate": 0.917,
+      "n": 13,
+      "blind": 9,
+      "blind_rate": 0.692,
       "wilson95": [
-        0.646,
-        0.985
+        0.424,
+        0.873
       ]
     }
   ],
   "binary_split": {
     "threshold": 0.3,
     "above": {
-      "n": 22,
-      "blind": 9,
-      "rate": 0.409,
+      "n": 23,
+      "blind": 17,
+      "rate": 0.739,
       "wilson95": [
-        0.233,
-        0.613
+        0.535,
+        0.875
       ]
     },
     "below": {
-      "n": 12,
-      "blind": 11,
-      "rate": 0.917,
+      "n": 13,
+      "blind": 9,
+      "rate": 0.692,
       "wilson95": [
-        0.646,
-        0.985
+        0.424,
+        0.873
       ]
     }
   },
   "counterexample": {
-    "high_coverage_blind": 5,
-    "of_which_unasserted": 3,
-    "note": "覆盖率 >60% 的模块里仍有 5 个盲区，其中 3 个是\"执行过但无断言\"——提覆盖率对这类无效"
+    "high_coverage_blind": 7,
+    "of_which_unasserted": 4,
+    "note": "覆盖率 >60% 的模块里仍有 7 个盲区，其中 4 个是\"执行过但无断言\"——提覆盖率对这类无效"
   },
-  "conclusion": "模块级覆盖率只在低区间有预测力（≤30% 时盲区 92% vs >30% 时 41%）；高位不可靠，因为盲区有相当一部分来自\"执行过但无断言\"，提覆盖率对它无效"
+  "conclusion": "覆盖率上/下两桶的盲区率只差 -5 个百分点，本次数据不足以说明模块覆盖率能预测单点判别力"
 }

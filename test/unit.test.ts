@@ -1,7 +1,7 @@
 // 真实测试：每个用例都对应一条被实测发现的行为，不是"为了覆盖率"写的。
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,8 +30,16 @@ const needsBwrap = (t: { skip?: (m: string) => void }) => {
   return HAS_BWRAP;
 };
 
+// 所有 fixture 目录登记在这里，跑完统一删。
+// 不登记会泄漏：实测 /tmp 里堆了 5925 个 modou-test-* 目录（每次全量测试几十个），
+// 累积到 GB 级后会拖慢一切，而且可能让并发跑测试的进程偶发失败
+// ——那种失败极难定位，因为报错在别处。
+const FIXTURES: string[] = [];
+after(() => { for (const d of FIXTURES) { try { rmSync(d, { recursive: true, force: true }); } catch { /* 删不掉不影响结论 */ } } });
+
 function fixture(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'modou-test-'));
+  FIXTURES.push(root);
   for (const [p, c] of Object.entries(files)) {
     const abs = join(root, p);
     mkdirSync(join(abs, '..'), { recursive: true });

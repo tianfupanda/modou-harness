@@ -1,0 +1,214 @@
+{
+  "schema": "modou/assertion-analysis/v1",
+  "created_at": "2026-12-01T09:04:13.508Z",
+  "source_eval": "research/evidence/31-blind-eval-n40.json",
+  "total": 15,
+  "by_verdict": {
+    "no-reference": 4,
+    "reference-no-assert": 3,
+    "in-assert": 4,
+    "unknown-symbol": 4
+  },
+  "actionable": 7,
+  "limitation": "counts 只做名字匹配，不追数据流。`reference-no-assert` 里可能混有\"被间接断言\"的情况（实测 skills.ts 的 active 分支就是），所以这个判定不确定。",
+  "results": [
+    {
+      "id": "gen-cmp-verify-L287-4",
+      "file": "src/verify.ts",
+      "line": 287,
+      "symbol": "changedLines",
+      "symbol_kind": "function",
+      "test_files": 2,
+      "occurrences": {
+        "outside_assert": 0,
+        "inside_assert": 0
+      },
+      "verdict": "no-reference",
+      "why": "测试里从未出现符号 `changedLines`——几乎肯定缺断言"
+    },
+    {
+      "id": "gen-bool-graph-L84-6",
+      "file": "src/graph.ts",
+      "line": 84,
+      "symbol": null,
+      "symbol_kind": null,
+      "test_files": 17,
+      "occurrences": null,
+      "verdict": "unknown-symbol",
+      "why": "变异点不属于任何具名声明（顶层表达式等），无法做名字匹配"
+    },
+    {
+      "id": "gen-cmp-graph-L173-10",
+      "file": "src/graph.ts",
+      "line": 173,
+      "symbol": null,
+      "symbol_kind": null,
+      "test_files": 17,
+      "occurrences": null,
+      "verdict": "unknown-symbol",
+      "why": "变异点不属于任何具名声明（顶层表达式等），无法做名字匹配"
+    },
+    {
+      "id": "gen-num-tui-L183-13",
+      "file": "src/tui.ts",
+      "line": 183,
+      "symbol": "max",
+      "symbol_kind": "variable",
+      "test_files": 2,
+      "occurrences": {
+        "outside_assert": 0,
+        "inside_assert": 0
+      },
+      "verdict": "no-reference",
+      "why": "测试里从未出现符号 `max`——几乎肯定缺断言"
+    },
+    {
+      "id": "gen-num-journal-L154-17",
+      "file": "src/journal.ts",
+      "line": 154,
+      "symbol": "keep",
+      "symbol_kind": "variable",
+      "test_files": 2,
+      "occurrences": {
+        "outside_assert": 0,
+        "inside_assert": 0
+      },
+      "verdict": "no-reference",
+      "why": "测试里从未出现符号 `keep`——几乎肯定缺断言"
+    },
+    {
+      "id": "gen-cmp-tools-L148-18",
+      "file": "src/tools.ts",
+      "line": 148,
+      "symbol": "truncate",
+      "symbol_kind": "function",
+      "test_files": 4,
+      "occurrences": {
+        "outside_assert": 2,
+        "inside_assert": 0
+      },
+      "verdict": "reference-no-assert",
+      "why": "`truncate` 在测试里出现 2 次但都不在断言内；可能是真缺断言，也可能是被间接断言、静态分析追不到"
+    },
+    {
+      "id": "gen-num-orchestrate-L99-19",
+      "file": "src/orchestrate.ts",
+      "line": 99,
+      "symbol": "cacheCreate",
+      "symbol_kind": "property",
+      "test_files": 1,
+      "occurrences": {
+        "outside_assert": 9,
+        "inside_assert": 0
+      },
+      "verdict": "reference-no-assert",
+      "why": "`cacheCreate` 在测试里出现 9 次但都不在断言内；可能是真缺断言，也可能是被间接断言、静态分析追不到"
+    },
+    {
+      "id": "gen-cmp-planner-L79-20",
+      "file": "src/planner.ts",
+      "line": 79,
+      "symbol": "validatePlan",
+      "symbol_kind": "function",
+      "test_files": 1,
+      "occurrences": {
+        "outside_assert": 3,
+        "inside_assert": 9
+      },
+      "verdict": "in-assert",
+      "why": "`validatePlan` 在断言里出现 9 次——已有断言，但未必约束了被改的那一面"
+    },
+    {
+      "id": "gen-num-evidence-L48-25",
+      "file": "src/evidence.ts",
+      "line": 48,
+      "symbol": "run_id",
+      "symbol_kind": "property",
+      "test_files": 1,
+      "occurrences": {
+        "outside_assert": 0,
+        "inside_assert": 0
+      },
+      "verdict": "no-reference",
+      "why": "测试里从未出现符号 `run_id`——几乎肯定缺断言"
+    },
+    {
+      "id": "gen-num-orchestrate-L253-26",
+      "file": "src/orchestrate.ts",
+      "line": 253,
+      "symbol": "lines",
+      "symbol_kind": "property",
+      "test_files": 1,
+      "occurrences": {
+        "outside_assert": 0,
+        "inside_assert": 2
+      },
+      "verdict": "in-assert",
+      "why": "`lines` 在断言里出现 2 次——已有断言，但未必约束了被改的那一面"
+    },
+    {
+      "id": "gen-arith-orchestrate-L328-27",
+      "file": "src/orchestrate.ts",
+      "line": 328,
+      "symbol": "ms",
+      "symbol_kind": "property",
+      "test_files": 1,
+      "occurrences": {
+        "outside_assert": 0,
+        "inside_assert": 1
+      },
+      "verdict": "in-assert",
+      "why": "`ms` 在断言里出现 1 次——已有断言，但未必约束了被改的那一面"
+    },
+    {
+      "id": "gen-cmp-longrun-L208-30",
+      "file": "src/longrun.ts",
+      "line": 208,
+      "symbol": "sandbox",
+      "symbol_kind": "property",
+      "test_files": 2,
+      "occurrences": {
+        "outside_assert": 1,
+        "inside_assert": 0
+      },
+      "verdict": "reference-no-assert",
+      "why": "`sandbox` 在测试里出现 1 次但都不在断言内；可能是真缺断言，也可能是被间接断言、静态分析追不到"
+    },
+    {
+      "id": "gen-arith-journal-L139-32",
+      "file": "src/journal.ts",
+      "line": 139,
+      "symbol": null,
+      "symbol_kind": null,
+      "test_files": 2,
+      "occurrences": null,
+      "verdict": "unknown-symbol",
+      "why": "变异点不属于任何具名声明（顶层表达式等），无法做名字匹配"
+    },
+    {
+      "id": "gen-arith-graph-L147-36",
+      "file": "src/graph.ts",
+      "line": 147,
+      "symbol": null,
+      "symbol_kind": null,
+      "test_files": 17,
+      "occurrences": null,
+      "verdict": "unknown-symbol",
+      "why": "变异点不属于任何具名声明（顶层表达式等），无法做名字匹配"
+    },
+    {
+      "id": "gen-num-planner-L67-38",
+      "file": "src/planner.ts",
+      "line": 67,
+      "symbol": "extractJson",
+      "symbol_kind": "function",
+      "test_files": 1,
+      "occurrences": {
+        "outside_assert": 2,
+        "inside_assert": 3
+      },
+      "verdict": "in-assert",
+      "why": "`extractJson` 在断言里出现 3 次——已有断言，但未必约束了被改的那一面"
+    }
+  ]
+}

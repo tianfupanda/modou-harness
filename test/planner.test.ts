@@ -70,6 +70,17 @@ test('validatePlan: 任务过多拒绝', () => {
   assert.equal(codeOf(() => validatePlan(many, 4)), 'PLAN_TOO_MANY');
 });
 
+// 边界用例。没有这条，`> maxTasks` 被改成 `>= maxTasks` 抓不出来——
+// 上面那个测例用 5/4，两个算子都为真。（33 章 §3.1 的实测发现）
+test('validatePlan: 任务数正好等于上限时必须通过（边界）', () => {
+  const exact = { tasks: Array.from({ length: 4 }, (_, i) => ({
+    id: `t${i}`, goal: 'g', acceptance: [{ cmd: 'x' }], write_scope: [`src/${i}/**`],
+  })) };
+  // 4 个任务、上限 4 → 不该抛。若把 > 改成 >=，这里会抛 PLAN_TOO_MANY。
+  const tasks = validatePlan(exact, 4);
+  assert.equal(tasks.length, 4, '正好等于上限应当通过');
+});
+
 test('validatePlan: id 重复拒绝', () => {
   const dup = {
     tasks: [

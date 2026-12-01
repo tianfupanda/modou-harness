@@ -100,7 +100,8 @@ modou index / org / verify / stats / doctor
 29. [29 CI 落地](docs/29-ci-landing.md) —— GitHub Actions 四个 job **真实跑通**（run #46560969208 全绿）；双远端推送；抓到 3 个真问题（其中 1 个是门禁形同虚设）
 30. [30 判别力](docs/30-discrimination.md) —— **绿是不是证据**：`discrimination` 三分（discriminating/blind/unknown）；blind 时定位"改了但从没被执行"的行（只报位置，不编断言内容）
 31. [31 盲区实验](docs/31-blind-eval.md) —— **双向随机采样 n=40**：盲区识别 26/26（下界 0.871）、误报 14/14（下界 0.785）；定位分两类：未执行分支 13/13，执行过无断言 **0/13**（结构性限制）；零 token 成本
-32. [32 盲区归因](docs/32-blind-attribution.md) —— **模块覆盖率预测不了单点判别力**：盲区一半是「没执行」一半是「执行过但无断言」；覆盖率 100% 的模块里照样有盲区
+32. [32 盲区归因](docs/32-blind-attribution.md) —— 盲区精确 50/50 来自「没执行」与「无断言」（两次采样一致）；**覆盖率梯度结论在重采样后不成立**，保留了这次自我修正
+33. [33 断言分析](docs/33-assertion-analysis.md) —— 把 unasserted 再拆 4 类；**in-assert 类（断言在但没测边界）**最有价值，据此补上 planner 边界测试并验证能抓住变异
 
 ## 图表（专业工具绘制，源文件可改）
 

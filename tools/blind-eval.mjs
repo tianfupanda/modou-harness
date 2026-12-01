@@ -151,12 +151,17 @@ function prepare() {
   return iso;
 }
 
-const runCmd = (cwd, cmd) => {
+const runCmd = (cwd, cmd, timeoutMs = 600000) => {
   try {
     return { code: 0, out: execFileSync('bash', ['-c', `set -o pipefail\n${cmd}`],
-      { cwd, encoding: 'utf8', stdio: 'pipe', timeout: 600000, maxBuffer: 32 << 20 }) };
+      { cwd, encoding: 'utf8', stdio: 'pipe', timeout: timeoutMs, maxBuffer: 32 << 20 }) };
   } catch (e) {
-    return { code: e.status ?? 1, out: String(e.stdout ?? '') + String(e.stderr ?? '') };
+    // ETIMEDOUT 的 status 是 null，不能当普通失败（那会把"挂死"算成"红"）
+    return {
+      code: e.code === 'ETIMEDOUT' ? 124 : (e.status ?? 1),
+      timedOut: e.code === 'ETIMEDOUT',
+      out: String(e.stdout ?? '') + String(e.stderr ?? ''),
+    };
   }
 };
 
@@ -190,16 +195,38 @@ for (const m of MUTANTS) {
     // 生成器给了列号（col）就用它，没有就退回行内首个匹配。
     // 不依赖全文件 offset：那种算法要处理换行计数，容易写错而且没必要。
     const at = Number.isInteger(m.col) ? m.col : before.indexOf(m.find);
-    if (at < 0 || !before.includes(m.find)) {
-      results.push({ id: m.id, skip: `L${m.line} 上找不到 ${JSON.stringify(m.find)}：${before.trim().slice(0, 60)}` });
-      continue;
+    // 必须校验**该列位置**确实是 find，而不是"整行包含 find"。
+    // 用 includes 会放过错位的情况：实测 graph.ts L84 的 `||` 该行唯一，
+    // 但列号偏了就切在别处，拼出来的代码把 `||` 换成了形态不对的片段，
+    // 等于"变异没注入成功"，于是未修复状态也绿 → 误判成 blind。
+    const atSlice = before.slice(at, at + m.find.length);
+    if (at < 0 || atSlice !== m.find) {
+      // 列号不可信时退回行内首个匹配（并记录，便于发现生成器的列号问题）
+      const fallback = before.indexOf(m.find);
+      if (fallback < 0) {
+        results.push({ id: m.id, skip: `L${m.line} 上找不到 ${JSON.stringify(m.find)}：${before.trim().slice(0, 60)}` });
+        continue;
+      }
+      lines[lineIdx] = before.slice(0, fallback) + m.replace + before.slice(fallback + m.find.length);
+    } else {
+      lines[lineIdx] = before.slice(0, at) + m.replace + before.slice(at + m.find.length);
     }
-    lines[lineIdx] = before.slice(0, at) + m.replace + before.slice(at + m.find.length);
     writeFileSync(path, lines.join('\n'));
     execFileSync('bash', ['-c', 'git add -A && git -c user.email=a@b -c user.name=a commit -qm mutant'], { cwd: iso });
 
     // 3) 实测这个变异是否真的可区分（红=有判别力，绿=盲区）
-    const injected = runCmd(iso, testCmd(m.tests));
+    //
+    // **必须区分"红"和"挂住"**：有些变异（如把 `i + 1` 改成 `i - 1`）会让循环
+    // 不再终止，测试挂死而不是失败。挂死会拖死整个实验——实测一次挂了 11 分钟
+    // 只跑完 1 个样本。所以单次测试给硬超时，超时单独归类为 'timeout'，
+    // 既不算 discriminating 也不算 blind，从分母里剔除并如实报告。
+    const T0 = Date.now();
+    const injected = runCmd(iso, testCmd(m.tests), 180_000);
+    const timedOut = Date.now() - T0 >= 179_000;
+    if (timedOut) {
+      results.push({ id: m.id, file: m.file, line: m.line, skip: '注入后测试挂死（>180s），不是二元判定，剔除' });
+      continue;
+    }
     const actuallyDiscriminating = injected.code !== 0;
 
     // 4) 让 runGate 判：pristine = 变异态（HEAD）；当前 = "修好"的态。
@@ -232,6 +259,8 @@ for (const m of MUTANTS) {
       // （第一版漏了 file，导致"盲区率 vs 覆盖率"的相关性完全算不出来）
       file: m.file,
       line: m.line,
+      col: m.col ?? null,          // 断言分析要用列号定位符号
+      find: m.find ?? null,
       op: m.op ?? null,
       declared_kind: m.kind,
       actual_kind: actuallyDiscriminating ? 'discriminating' : 'non_discriminating',

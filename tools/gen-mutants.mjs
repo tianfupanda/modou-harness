@@ -75,7 +75,37 @@ function collectPoints(file, relPath) {
   const points = [];
   const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
 
+  // 类型上下文里的变异**不改变运行时行为**（类型在编译时擦除），
+  // 所以那不是"缺断言"，是"变异无效"——混进样本会污染结论。
+  // 实测：types.ts:15 `export type ExitCode = 0|1|2|3|4|5` 改了数字，
+  // 运行时毫无变化，却被算成 unasserted。
+  const isTypeContext = (node) => {
+    for (let p = node.parent; p; p = p.parent) {
+      if (ts.isTypeNode(p) || ts.isTypeAliasDeclaration(p) || ts.isInterfaceDeclaration(p)) return true;
+      // 到了语句/声明层就说明不在类型里
+      if (ts.isStatement(p) || ts.isSourceFile(p)) return false;
+    }
+    return false;
+  };
+
+  // 危险变异：动循环的迭代变量或 `arr.length` 会让循环不终止。
+  // 实测代价：`let j = i + 1` 改成 `i - 1` 后测试挂死，一次实验 11 分钟只跑完 1 个样本。
+  // 事后靠超时兜底也行，但那要多花 3 分钟/次；生成时排除更省。
+  const inLoopControl = (node) => {
+    for (let p = node.parent; p; p = p.parent) {
+      if (ts.isForStatement(p) || ts.isForOfStatement(p) || ts.isForInStatement(p) || ts.isWhileStatement(p)) {
+        // 在这个循环的"迭代条件/更新"或循环体里，且操作数是 .length / 下标变量
+        const txt = node.getText(sf);
+        if (/\.length$/.test(txt) || /^[a-zA-Z_$][\w$]*$/.test(txt)) return true;
+      }
+      if (ts.isFunctionLike(p)) return false;   // 出了所在的函数就不再算
+    }
+    return false;
+  };
+
   const walk = (node) => {
+    if (isTypeContext(node)) return;   // 类型上下文整棵子树都不取
+    if (inLoopControl(node)) return;   // 循环控制相关，可能造成死循环
     // 跳过注释与字符串内部（AST 本来就不会把它们的字当成 token，这里只防字面量误伤）
     for (const op of OPERATORS) {
       if (op.literals) {
