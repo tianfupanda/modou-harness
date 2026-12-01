@@ -43,7 +43,7 @@ stages:
     fail_fast: true
     jobs:
       test:
-        name: 类型 + 223 例测试 + 17 项 lint
+        name: 类型 + 234 例测试 + 17 项 lint
         runs-on: default
         steps:
           - name: 检出代码

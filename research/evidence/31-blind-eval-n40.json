@@ -1,6 +1,6 @@
 {
   "schema": "modou/blind-eval/v1",
-  "created_at": "2026-12-01T05:46:38.135Z",
+  "created_at": "2026-12-01T06:03:18.182Z",
   "repo": "/home/xiongyan/Projects/open-source/modou",
   "runner": "node --test（同进程，V8 覆盖率可用）",
   "total": 40,
@@ -57,6 +57,9 @@
   "results": [
     {
       "id": "gen-arith-graph-L95-0",
+      "file": "src/graph.ts",
+      "line": 95,
+      "op": "arith",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -70,6 +73,9 @@
     },
     {
       "id": "gen-num-tools-L68-1",
+      "file": "src/tools.ts",
+      "line": 68,
+      "op": "num",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -83,6 +89,9 @@
     },
     {
       "id": "gen-cmp-model-L162-2",
+      "file": "src/model.ts",
+      "line": 162,
+      "op": "cmp",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -98,6 +107,9 @@
     },
     {
       "id": "gen-cmp-graph-L245-3",
+      "file": "src/graph.ts",
+      "line": 245,
+      "op": "cmp",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -111,6 +123,9 @@
     },
     {
       "id": "gen-num-cli-L411-4",
+      "file": "src/cli.ts",
+      "line": 411,
+      "op": "num",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -126,6 +141,9 @@
     },
     {
       "id": "gen-bool-cli-L422-5",
+      "file": "src/cli.ts",
+      "line": 422,
+      "op": "bool",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -141,6 +159,9 @@
     },
     {
       "id": "gen-cmp-skills-L115-6",
+      "file": "src/skills.ts",
+      "line": 115,
+      "op": "cmp",
       "declared_kind": "undeclared",
       "actual_kind": "discriminating",
       "kind_matches_declaration": null,
@@ -154,6 +175,9 @@
     },
     {
       "id": "gen-bool-tui-L34-7",
+      "file": "src/tui.ts",
+      "line": 34,
+      "op": "bool",
       "declared_kind": "undeclared",
       "actual_kind": "discriminating",
       "kind_matches_declaration": null,
@@ -167,6 +191,9 @@
     },
     {
       "id": "gen-bool-tui-L36-8",
+      "file": "src/tui.ts",
+      "line": 36,
+      "op": "bool",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -182,6 +209,9 @@
     },
     {
       "id": "gen-num-planner-L109-9",
+      "file": "src/planner.ts",
+      "line": 109,
+      "op": "num",
       "declared_kind": "undeclared",
       "actual_kind": "discriminating",
       "kind_matches_declaration": null,
@@ -195,6 +225,9 @@
     },
     {
       "id": "gen-num-cli-L285-10",
+      "file": "src/cli.ts",
+      "line": 285,
+      "op": "num",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -210,6 +243,9 @@
     },
     {
       "id": "gen-num-longrun-L61-11",
+      "file": "src/longrun.ts",
+      "line": 61,
+      "op": "num",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -223,6 +259,9 @@
     },
     {
       "id": "gen-arith-verify-L546-12",
+      "file": "src/verify.ts",
+      "line": 546,
+      "op": "arith",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -238,6 +277,9 @@
     },
     {
       "id": "gen-cmp-verify-L477-13",
+      "file": "src/verify.ts",
+      "line": 477,
+      "op": "cmp",
       "declared_kind": "undeclared",
       "actual_kind": "discriminating",
       "kind_matches_declaration": null,
@@ -251,6 +293,9 @@
     },
     {
       "id": "gen-bool-skills-L115-14",
+      "file": "src/skills.ts",
+      "line": 115,
+      "op": "bool",
       "declared_kind": "undeclared",
       "actual_kind": "discriminating",
       "kind_matches_declaration": null,
@@ -264,6 +309,9 @@
     },
     {
       "id": "gen-bool-tools-L238-15",
+      "file": "src/tools.ts",
+      "line": 238,
+      "op": "bool",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -279,6 +327,9 @@
     },
     {
       "id": "gen-bool-tui-L101-16",
+      "file": "src/tui.ts",
+      "line": 101,
+      "op": "bool",
       "declared_kind": "undeclared",
       "actual_kind": "discriminating",
       "kind_matches_declaration": null,
@@ -292,6 +343,9 @@
     },
     {
       "id": "gen-bool-skills-L230-17",
+      "file": "src/skills.ts",
+      "line": 230,
+      "op": "bool",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -305,6 +359,9 @@
     },
     {
       "id": "gen-cmp-org-L224-18",
+      "file": "src/org.ts",
+      "line": 224,
+      "op": "cmp",
       "declared_kind": "undeclared",
       "actual_kind": "discriminating",
       "kind_matches_declaration": null,
@@ -318,6 +375,9 @@
     },
     {
       "id": "gen-cmp-verify-L548-19",
+      "file": "src/verify.ts",
+      "line": 548,
+      "op": "cmp",
       "declared_kind": "undeclared",
       "actual_kind": "discriminating",
       "kind_matches_declaration": null,
@@ -331,6 +391,9 @@
     },
     {
       "id": "gen-cmp-tools-L213-20",
+      "file": "src/tools.ts",
+      "line": 213,
+      "op": "cmp",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -344,6 +407,9 @@
     },
     {
       "id": "gen-num-orchestrate-L282-21",
+      "file": "src/orchestrate.ts",
+      "line": 282,
+      "op": "num",
       "declared_kind": "undeclared",
       "actual_kind": "discriminating",
       "kind_matches_declaration": null,
@@ -357,6 +423,9 @@
     },
     {
       "id": "gen-num-evidence-L72-22",
+      "file": "src/evidence.ts",
+      "line": 72,
+      "op": "num",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -370,6 +439,9 @@
     },
     {
       "id": "gen-num-journal-L138-23",
+      "file": "src/journal.ts",
+      "line": 138,
+      "op": "num",
       "declared_kind": "undeclared",
       "actual_kind": "discriminating",
       "kind_matches_declaration": null,
@@ -383,6 +455,9 @@
     },
     {
       "id": "gen-cmp-org-L112-24",
+      "file": "src/org.ts",
+      "line": 112,
+      "op": "cmp",
       "declared_kind": "undeclared",
       "actual_kind": "discriminating",
       "kind_matches_declaration": null,
@@ -396,6 +471,9 @@
     },
     {
       "id": "gen-arith-graph-L115-25",
+      "file": "src/graph.ts",
+      "line": 115,
+      "op": "arith",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -409,6 +487,9 @@
     },
     {
       "id": "gen-cmp-model-L161-26",
+      "file": "src/model.ts",
+      "line": 161,
+      "op": "cmp",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -424,6 +505,9 @@
     },
     {
       "id": "gen-num-orchestrate-L253-27",
+      "file": "src/orchestrate.ts",
+      "line": 253,
+      "op": "num",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -437,6 +521,9 @@
     },
     {
       "id": "gen-bool-journal-L171-28",
+      "file": "src/journal.ts",
+      "line": 171,
+      "op": "bool",
       "declared_kind": "undeclared",
       "actual_kind": "discriminating",
       "kind_matches_declaration": null,
@@ -450,6 +537,9 @@
     },
     {
       "id": "gen-cmp-orchestrate-L289-29",
+      "file": "src/orchestrate.ts",
+      "line": 289,
+      "op": "cmp",
       "declared_kind": "undeclared",
       "actual_kind": "discriminating",
       "kind_matches_declaration": null,
@@ -463,6 +553,9 @@
     },
     {
       "id": "gen-num-dedup-L78-30",
+      "file": "src/dedup.ts",
+      "line": 78,
+      "op": "num",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -478,6 +571,9 @@
     },
     {
       "id": "gen-num-approval-L146-31",
+      "file": "src/approval.ts",
+      "line": 146,
+      "op": "num",
       "declared_kind": "undeclared",
       "actual_kind": "discriminating",
       "kind_matches_declaration": null,
@@ -491,6 +587,9 @@
     },
     {
       "id": "gen-arith-journal-L139-32",
+      "file": "src/journal.ts",
+      "line": 139,
+      "op": "arith",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -504,6 +603,9 @@
     },
     {
       "id": "gen-num-store-L136-33",
+      "file": "src/store.ts",
+      "line": 136,
+      "op": "num",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -519,6 +621,9 @@
     },
     {
       "id": "gen-cmp-planner-L140-34",
+      "file": "src/planner.ts",
+      "line": 140,
+      "op": "cmp",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -534,6 +639,9 @@
     },
     {
       "id": "gen-arith-model-L161-35",
+      "file": "src/model.ts",
+      "line": 161,
+      "op": "arith",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -549,6 +657,9 @@
     },
     {
       "id": "gen-num-dedup-L73-36",
+      "file": "src/dedup.ts",
+      "line": 73,
+      "op": "num",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -564,6 +675,9 @@
     },
     {
       "id": "gen-num-types-L15-37",
+      "file": "src/types.ts",
+      "line": 15,
+      "op": "num",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -577,6 +691,9 @@
     },
     {
       "id": "gen-num-org-L219-38",
+      "file": "src/org.ts",
+      "line": 219,
+      "op": "num",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,
@@ -590,6 +707,9 @@
     },
     {
       "id": "gen-num-types-L15-39",
+      "file": "src/types.ts",
+      "line": 15,
+      "op": "num",
       "declared_kind": "undeclared",
       "actual_kind": "non_discriminating",
       "kind_matches_declaration": null,

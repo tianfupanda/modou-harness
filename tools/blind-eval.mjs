@@ -228,6 +228,11 @@ for (const m of MUTANTS) {
 
     results.push({
       id: m.id,
+      // 文件与行号必须进结果：否则事后无法按模块分组分析
+      // （第一版漏了 file，导致"盲区率 vs 覆盖率"的相关性完全算不出来）
+      file: m.file,
+      line: m.line,
+      op: m.op ?? null,
       declared_kind: m.kind,
       actual_kind: actuallyDiscriminating ? 'discriminating' : 'non_discriminating',
       // 随机生成模式下没有声明，比对无意义 → null（不是 true）。
