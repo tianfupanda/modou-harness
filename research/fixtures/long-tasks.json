@@ -1,0 +1,98 @@
+{
+  "schema": "modou/long-tasks/v1",
+  "created_at": "2026-12-01",
+  "why": "39 章 §6 指出：现有任务集借自 m1-real-eval，每个只有 1 个里程碑，longrun 的多里程碑推进逻辑根本没被触发。这份补三样：① 有里程碑结构 ② 可分离混杂变量 ③ 30–60 分钟量级。",
+  "design": [
+    "里程碑由**固定模板生成，不调模型**。若让 planner 现拆，拆分质量本身就成了变量，三臂不再同题。",
+    "每个任务 3–4 个里程碑（12 §5.1 规则③：3–5 起步）。",
+    "**accept 必须是真测试**，不是「文件含某字符串」。第一版我写了 file-exists 判据，实测 4 个目标目录里 4 个在真实仓库不存在——那会变成「agent 随便写个文件就过」。",
+    "所有里程碑改的是**真实存在的模块**，且每步都会让该模块的测试状态发生变化。",
+    "里程碑之间有真实依赖：后一步的改动依赖前一步引入的符号，跳过就无法通过。"
+  ],
+  "arms": {
+    "A": "单 agent（modou -p）：一次性给全部改动要求",
+    "B": "里程碑驱动（modou run long）：逐个 intent，每步过 accept 门禁",
+    "C": "同措辞对照：给与 B 完全相同的分步 prompt 序列，但**不走 longrun 机制**（无注入块、无检查点、无每步门禁）。用来分离「措辞效应」与「机制效应」——39 §3.2 发现 B 臂便宜 70%，但分不清是机制还是措辞造成的。"
+  },
+  "invariant": "三臂从同一份代码快照出发，最终必须通过同一个总门禁（仓库自己的 vitest）。只有总门禁通过的结果进入配对统计。",
+  "tasks": [
+    {
+      "id": "engine-output-multistep",
+      "repo": "ACEHarness",
+      "gate": "node node_modules/vitest/vitest.mjs run tests/engine-config.test.ts",
+      "why_this_one": "src/lib/engines/ 有 7 个真实文件与 17 个既有用例，改动能被真测试判死",
+      "milestones": [
+        {
+          "id": "m1-inspect",
+          "intent": "读 src/lib/engines/engine-output.ts 与 src/lib/engines/engine-config.ts，说清 engine-output 依赖 engine-config 的哪些导出。不要改任何文件。",
+          "accept": ["node node_modules/vitest/vitest.mjs run tests/engine-config.test.ts"]
+        },
+        {
+          "id": "m2-extend",
+          "intent": "在 engine-output.ts 里新增一个导出函数，把现有的输出格式化逻辑抽成可单独调用的形式（保持原有导出的行为不变）。",
+          "accept": ["node node_modules/vitest/vitest.mjs run tests/engine-config.test.ts"]
+        },
+        {
+          "id": "m3-harden",
+          "intent": "给 engine-config.ts 的路径拼接加上尾斜杠归一化，使重复斜杠不会产生非法路径。既有用例必须继续通过。",
+          "accept": ["node node_modules/vitest/vitest.mjs run tests/engine-config.test.ts"]
+        },
+        {
+          "id": "m4-verify",
+          "intent": "再跑一次全部 engines 相关测试，确认没有回归；如果有失败，修到全绿再 finish。",
+          "accept": ["node node_modules/vitest/vitest.mjs run tests/engine-config.test.ts"]
+        }
+      ]
+    },
+    {
+      "id": "workflow-creator-multistep",
+      "repo": "ACEHarness",
+      "gate": "node node_modules/vitest/vitest.mjs run tests/workflow-creator-entry.test.ts",
+      "why_this_one": "有一个专门的入口判断函数与对应用例，改动面小但依赖清晰，适合多步",
+      "milestones": [
+        {
+          "id": "m1-read",
+          "intent": "读 src/lib/chat/workflow-creator-entry.ts 与它的测试，说清当前判断逻辑覆盖了哪些输入。不要改文件。",
+          "accept": ["node node_modules/vitest/vitest.mjs run tests/workflow-creator-entry.test.ts"]
+        },
+        {
+          "id": "m2-extend-predicate",
+          "intent": "扩展判断逻辑，使其能识别一种新的合法输入形式（自行从源码与测试推断哪种扩展最自然），并补一条对应用例。既有用例必须继续通过。",
+          "accept": ["node node_modules/vitest/vitest.mjs run tests/workflow-creator-entry.test.ts"]
+        },
+        {
+          "id": "m3-reject-invalid",
+          "intent": "为非法输入加一条显式拒绝分支并补用例，确保不会误判为合法。",
+          "accept": ["node node_modules/vitest/vitest.mjs run tests/workflow-creator-entry.test.ts"]
+        }
+      ]
+    },
+    {
+      "id": "agent-configs-multistep",
+      "repo": "ACEHarness",
+      "gate": "node node_modules/vitest/vitest.mjs run tests/agent-configs.test.ts",
+      "why_this_one": "配置归一化类模块，天然可以拆成「读现状 → 抽公共 → 加校验」三步",
+      "milestones": [
+        {
+          "id": "m1-inventory",
+          "intent": "读 src/lib/agent/ 下与 configs 相关的文件与 tests/agent-configs.test.ts，列出当前配置字段与归一化方式。不要改文件。",
+          "accept": ["node node_modules/vitest/vitest.mjs run tests/agent-configs.test.ts"]
+        },
+        {
+          "id": "m2-extract",
+          "intent": "把重复的归一化逻辑抽成一个内部函数（不新增对外导出），既有用例必须继续通过。",
+          "accept": ["node node_modules/vitest/vitest.mjs run tests/agent-configs.test.ts"]
+        },
+        {
+          "id": "m3-validate",
+          "intent": "加一条字段校验：缺失必需字段时抛出带字段名的错误，而不是静默填默认值。补对应用例。",
+          "accept": ["node node_modules/vitest/vitest.mjs run tests/agent-configs.test.ts"]
+        }
+      ]
+    }
+  ],
+  "known_limitations": [
+    "这三个任务的真模型墙钟尚未实测。若单臂 <10 分钟，则「30–60 分钟量级」这一条**未达成**——需要在文档里如实标注，而不是靠加里程碑数量硬凑。",
+    "任务改动是「重构类」而非「修 bug 类」，成功判定依赖既有用例不被改坏。这比修 bug 弱（agent 什么都不做也能过门禁），因此必须额外检查 diff 非空。"
+  ]
+}

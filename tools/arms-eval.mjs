@@ -1,0 +1,229 @@
+#!/usr/bin/env node
+// 三臂对照：分离「longrun 机制」与「prompt 措辞」的效应。
+//
+// 起因（39 §3.2）：两臂试跑发现 B 臂（run long）比 A 臂（单 agent）便宜 70%，
+// 但分不清是机制造成的还是措辞造成的——B 臂的执行器 prompt 里写了
+// 「完成标准由外部验收器执行，你不需要自己跑」，agent 因此不跑测试。
+//
+// 三臂设计：
+//   A  单 agent：给全部 intent 合成的一段 prompt，一次做完，不跑门禁
+//   B  里程碑驱动：逐个 intent，走 longrun（注入块 + 检查点 + 每步 runGate 门禁）
+//   C  同措辞对照：给与 B **逐字相同**的分步 prompt 序列，但**不走 longrun 机制**
+//
+// 于是：
+//   B vs C  = 纯机制效应（措辞相同）
+//   C vs A  = 纯措辞效应（机制相同 = 都没有）
+//   B vs A  = 总效应
+//
+// 三臂都必须过**同一个总门禁**才计入配对。否则"省 token"可能只是"没做完"。
+//
+// 用法：
+//   node tools/arms-eval.mjs [--tasks 3] [--rounds 1] [--arms ABC] [--json out.json]
+import { readFileSync, writeFileSync, cpSync, rmSync, existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { sh } from './lib.mjs';
+
+const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
+const MODOU = join(ROOT, 'src/cli.ts');
+const FIXTURE = join(ROOT, 'research/fixtures/long-tasks.json');
+
+const arg = (n, d) => { const i = process.argv.indexOf(n); return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : d; };
+const N_TASKS = Number(arg('--tasks', 3));
+const ROUNDS = Number(arg('--rounds', 1));
+const ARMS = (arg('--arms', 'ABC')).toUpperCase().split('');
+const JSON_OUT = arg('--json', null);
+const DRY = process.argv.includes('--dry-run');
+
+const spec = JSON.parse(readFileSync(FIXTURE, 'utf8'));
+const SRC = process.env.REAL_REPO || join(process.env.HOME, 'Projects/open-source/ACEHarness');
+const WORK = join(tmpdir(), 'arms-eval');
+
+/** 每个臂拿到**逐字相同**的分步 prompt 序列——这是分离机制与措辞的关键。 */
+function stepPrompts(task) {
+  return task.milestones.map(m => [
+    `# 当前里程碑：${m.id}`,
+    ``,
+    `## 这一步要做什么`,
+    m.intent,
+    ``,
+    `## 完成标准`,
+    ...m.accept.map(c => `- \`${c}\``),
+  ].join('\n'));
+}
+
+/** A 臂：把全部步骤合成一段，一次做完。 */
+function armAPrompt(task) {
+  return [
+    `# 任务：${task.id}`,
+    ``,
+    `按下面的顺序完成这几步。不要跳过任何一步。`,
+    ``,
+    ...task.milestones.flatMap((m, i) => [
+      `## 第 ${i + 1} 步（${m.id}）`,
+      m.intent,
+      ``,
+    ]),
+    `## 完成标准`,
+    `- \`${task.gate}\``,
+    ``,
+    `完成后调用 finish。`,
+  ].join('\n');
+}
+
+function prepare(task) {
+  const root = mkdtempSync(join(WORK, `${task.id}-`));
+  cpSync(SRC, root, {
+    recursive: true,
+    filter: s => !/(^|\/)(node_modules|\.git|\.codegraph|\.modou|\.run)(\/|$)/.test(s),
+  });
+  sh(`ln -s ${join(SRC, 'node_modules')} node_modules`, root);
+  sh('git init -q && git add -A && git -c user.email=a@b -c user.name=a commit -qm base', root);
+  return root;
+}
+
+const parseUsage = (out) => {
+  const tryParse = (s) => {
+    try {
+      const j = JSON.parse(s);
+      const u = j.results?.[0]?.usage;
+      return u ? { tokens: u.input + u.output, ok: !!j.ok } : null;
+    } catch { return null; }
+  };
+  const first = out.indexOf('{');
+  if (first >= 0) { const r = tryParse(out.slice(first)); if (r) return r; }
+  const marks = [...out.matchAll(/^\{/gm)];
+  if (marks.length) { const r = tryParse(out.slice(marks.at(-1).index)); if (r) return r; }
+  return { tokens: null, ok: false };
+};
+
+/** A 臂：一次跑完全部步骤，不逐步入门禁。 */
+function runA(root, task) {
+  const r = sh(`node ${MODOU} -C ${JSON.stringify(root)} -p ${JSON.stringify(armAPrompt(task))} --json`, root, 3_600_000);
+  return parseUsage(r.out);
+}
+
+/** C 臂：与 B **逐字相同**的分步 prompt，但每步是一次独立的单 agent 调用，无 longrun 机制。 */
+function runC(root, task) {
+  let tokens = 0, allOk = true, misses = 0;
+  for (const p of stepPrompts(task)) {
+    const r = sh(`node ${MODOU} -C ${JSON.stringify(root)} -p ${JSON.stringify(p)} --json`, root, 1_800_000);
+    const u = parseUsage(r.out);
+    // 单步解析失败不再整臂作废——C 臂是 N 次调用累加，一次失败就丢整臂样本太浪费。
+    // 记录 misses 并在产出里如实报出，由使用者判断样本是否可信。
+    if (u.tokens == null) { misses++; allOk = false; continue; }
+    tokens += u.tokens;
+    allOk = allOk && u.ok;
+  }
+  // 全部步骤都没解析出 token 才算真正拿不到
+  return { tokens: misses === task.milestones.length ? null : tokens, ok: allOk, usage_misses: misses };
+}
+
+/** B 臂：走 longrun（注入块 + 检查点 + 每步 runGate）。 */
+function runB(root, task) {
+  const taskFile = join(root, '.arms-task.json');
+  writeFileSync(taskFile, JSON.stringify({
+    runId: `arms-${task.id}`,
+    goal: task.id,
+    milestones: task.milestones.map(m => ({ id: m.id, intent: m.intent, accept: m.accept })),
+    budget: { tokens: 2_000_000, minutes: 120 },
+  }, null, 2));
+  const r = sh(`node ${MODOU} -C ${JSON.stringify(root)} run long ${JSON.stringify(taskFile)}`, root, 3_600_000);
+  let tokens = null;
+  try {
+    const ev = readFileSync(join(root, '.run', `arms-${task.id}`, 'events.jsonl'), 'utf8');
+    const m = [...ev.matchAll(/"note":"executor ok=\w+ tokens=(\d+)"/g)];
+    if (m.length) tokens = m.reduce((a, x) => a + Number(x[1]), 0);
+  } catch { /* 拿不到就 null，不猜 */ }
+  return { tokens, ok: r.code === 0 };
+}
+
+/** 总门禁：三臂都必须过它，且**必须有实际改动**（防"什么都不做也过"）。 */
+function gate(root, task) {
+  const r = sh(task.gate, root, 900_000);
+  const ok = r.code === 0 && /Tests\s+\d+ passed/.test(r.out);
+  // diff 非空检查：任务都是重构类，不动文件也可能过门禁
+  const diff = sh('git add -A && git diff --cached --stat HEAD', root, 60_000);
+  const changed = diff.out.trim().length > 0;
+  return { ok, changed, out: r.out.slice(-200) };
+}
+
+// ── 主流程 ────────────────────────────────────────────
+if (DRY) {
+  console.log(JSON.stringify({
+    arms: ARMS, tasks: spec.tasks.slice(0, N_TASKS).map(t => ({ id: t.id, milestones: t.milestones.length })),
+    planned_runs: spec.tasks.slice(0, N_TASKS).length * ROUNDS * ARMS.length,
+  }, null, 2));
+  process.exit(0);
+}
+if (!existsSync(SRC)) { process.stderr.write(`源仓库不存在：${SRC}\n`); process.exit(2); }
+
+const rows = [];
+for (let round = 1; round <= ROUNDS; round++) {
+  for (const task of spec.tasks.slice(0, N_TASKS)) {
+    const res = {};
+    for (const arm of ARMS) {
+      const t0 = Date.now();
+      let root;
+      try {
+        root = prepare(task);
+        res[arm] = arm === 'A' ? runA(root, task) : arm === 'B' ? runB(root, task) : runC(root, task);
+        // 总门禁对三臂一视同仁
+        const g = gate(root, task);
+        res[arm].gate_ok = g.ok;
+        res[arm].changed = g.changed;
+        res[arm].wall_s = Math.round((Date.now() - t0) / 1000);
+      } catch (e) {
+        res[arm] = { tokens: null, ok: false, gate_ok: false, changed: false, error: String(e.message).slice(0, 100) };
+      } finally {
+        if (root) rmSync(root, { recursive: true, force: true });
+      }
+      const x = res[arm];
+      process.stderr.write(`  ${arm} ${task.id} r${round}: tok=${x.tokens ?? '-'} gate=${x.gate_ok ? '✓' : '✗'} diff=${x.changed ? '✓' : '✗'} ${x.wall_s ?? '-'}s\n`);
+    }
+    // 只有**三臂都过总门禁且都有实际改动**才构成有效配对
+    const valid = ARMS.every(a => res[a]?.gate_ok && res[a]?.changed && res[a]?.tokens != null);
+    rows.push({ task: task.id, round, arms: res, valid_pair: valid });
+  }
+}
+
+// ── 统计 ──────────────────────────────────────────────
+const validRows = rows.filter(r => r.valid_pair);
+const paired = (x, y) => validRows
+  .filter(r => r.arms[x]?.tokens && r.arms[y]?.tokens)
+  .map(r => Math.log(r.arms[y].tokens / r.arms[x].tokens));
+const describe = (xs) => {
+  const n = xs.length;
+  if (!n) return null;
+  const mean = xs.reduce((a, b) => a + b, 0) / n;
+  const sd = n > 1 ? Math.sqrt(xs.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1)) : null;
+  return { n, geomean: +Math.exp(mean).toFixed(3), mean_log: +mean.toFixed(4), sd_log: sd === null ? null : +sd.toFixed(4) };
+};
+
+const out = {
+  schema: 'modou/arms-eval/v1',
+  created_at: new Date().toISOString(),
+  purpose: 'separate longrun mechanism effect (B vs C) from prompt-wording effect (C vs A)',
+  arms: spec.arms,
+  fixture: 'research/fixtures/long-tasks.json',
+  planned: rows.length,
+  valid: validRows.length,
+  // 三条对比：每条都是一个配对 log 比
+  contrasts: {
+    // B vs C：措辞相同，只有机制不同 → 这是本次最想要的数字
+    mechanism_B_over_C: describe(paired('C', 'B')),
+    // C vs A：机制相同（都没有），只有措辞不同
+    wording_C_over_A: describe(paired('A', 'C')),
+    // B vs A：总效应
+    total_B_over_A: describe(paired('A', 'B')),
+  },
+  rows,
+};
+if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify(out, null, 2) + '\n');
+
+process.stderr.write(`\n=== 有效配对 ${validRows.length}/${rows.length} ===\n`);
+for (const [k, v] of Object.entries(out.contrasts)) {
+  if (!v) { process.stderr.write(`${k}: 无有效配对\n`); continue; }
+  process.stderr.write(`${k.padEnd(20)} n=${v.n} 几何均值=${v.geomean} sd(log)=${v.sd_log ?? '-'}\n`);
+}
+process.stdout.write(JSON.stringify({ ...out, rows: undefined }, null, 2) + '\n');

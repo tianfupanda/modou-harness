@@ -1,0 +1,122 @@
+{
+  "schema": "modou/arms-eval/v1",
+  "created_at": "2026-12-01T18:16:09.221Z",
+  "purpose": "separate longrun mechanism effect (B vs C) from prompt-wording effect (C vs A)",
+  "arms": {
+    "A": "单 agent（modou -p）：一次性给全部改动要求",
+    "B": "里程碑驱动（modou run long）：逐个 intent，每步过 accept 门禁",
+    "C": "同措辞对照：给与 B 完全相同的分步 prompt 序列，但**不走 longrun 机制**（无注入块、无检查点、无每步门禁）。用来分离「措辞效应」与「机制效应」——39 §3.2 发现 B 臂便宜 70%，但分不清是机制还是措辞造成的。"
+  },
+  "fixture": "research/fixtures/long-tasks.json",
+  "planned": 3,
+  "valid": 2,
+  "contrasts": {
+    "mechanism_B_over_C": {
+      "n": 2,
+      "geomean": 0.501,
+      "mean_log": -0.6919,
+      "sd_log": 0.2675
+    },
+    "wording_C_over_A": {
+      "n": 2,
+      "geomean": 2.894,
+      "mean_log": 1.0627,
+      "sd_log": 0.3103
+    },
+    "total_B_over_A": {
+      "n": 2,
+      "geomean": 1.449,
+      "mean_log": 0.3708,
+      "sd_log": 0.0428
+    }
+  },
+  "rows": [
+    {
+      "task": "engine-output-multistep",
+      "round": 1,
+      "arms": {
+        "A": {
+          "tokens": 64265,
+          "ok": true,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 76
+        },
+        "B": {
+          "tokens": 95974,
+          "ok": true,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 218
+        },
+        "C": {
+          "tokens": 231631,
+          "ok": false,
+          "usage_misses": 1,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 1255
+        }
+      },
+      "valid_pair": true
+    },
+    {
+      "task": "workflow-creator-multistep",
+      "round": 1,
+      "arms": {
+        "A": {
+          "tokens": 88888,
+          "ok": true,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 298
+        },
+        "B": {
+          "tokens": 124945,
+          "ok": false,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 169
+        },
+        "C": {
+          "tokens": 206575,
+          "ok": true,
+          "usage_misses": 0,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 386
+        }
+      },
+      "valid_pair": true
+    },
+    {
+      "task": "agent-configs-multistep",
+      "round": 1,
+      "arms": {
+        "A": {
+          "tokens": null,
+          "ok": false,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 371
+        },
+        "B": {
+          "tokens": 397810,
+          "ok": false,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 300
+        },
+        "C": {
+          "tokens": 181323,
+          "ok": false,
+          "usage_misses": 2,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 544
+        }
+      },
+      "valid_pair": false
+    }
+  ]
+}
