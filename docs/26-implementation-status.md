@@ -75,9 +75,11 @@
 | 4C/8G 低配 | ✅ 三项全过 | 24 §2（cgroup 实测） |
 | 图正确性 | ✅ 1.000/0.977 | 23 §3（tsc 作真值） |
 | SBOM | ✅ | 24 §1（交叉验证官方工具） |
-| CI（GitHub Actions） | 🔶 配置已实测通过 | 每次 job 的步骤在**全新 clone** 里逐条跑过（29 章）；尚未在 GitHub runner 上跑过 |
+| CI（GitHub Actions） | ✅ **真实跑通** | run [#46560969208] 4 job 全 success（29 §10） |
 | CI（AtomGit） | 🔶 配置已就位 | AtomGit 流水线需内测开通，未跑起来过 |
-| 双远端推送 | ✅ | `npm run push:all`（29 章） |
+| 双远端推送 | ✅ | AtomGit + GitHub 均已推至 `1b8d30e`；`npm run push:all`（29 章） |
+
+[#46560969208]: https://github.com/tianfupanda/modou-harness/actions/runs/46560969208
 | npm publish + provenance | ❌ | 需要账号与 2FA |
 | 第三方复跑 | ❌ | 需要独立执行者 |
 

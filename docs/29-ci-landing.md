@@ -1,7 +1,9 @@
 # 29 CI 落地：GitHub Actions + 双远端推送
 
-> 状态：**配置已在本地全新 clone 里逐条实测通过**（2026-12-01）。
-> **尚未在 GitHub runner 上真正跑过**——那需要推送权限，见 §7。
+> 状态：**已在 GitHub runner 上真实跑通**（2026-12-01，[run #46560969208]）。
+> 4 个 job 全部 `success`。本地全新 clone 的预演结果与真实 runner 一致（见 §10）。
+>
+> [run #46560969208]: https://github.com/tianfupanda/modou-harness/actions/runs/46560969208
 
 ## 1. 为什么最终选 GitHub（而不是 Gitee / GitLink）
 
@@ -136,22 +138,47 @@ CI 的启动延迟门槛是 **150ms**，本机实测 24–26ms、干净 clone 22
 
 | 平台 | 角色 | 状态 |
 |---|---|---|
-| AtomGit `bytepanda/modou-harness` | 主仓（历史完整，含全部 docs/evidence） | ✅ 已推送至 `11eee63` |
-| GitHub `tianfupanda/modou-harness` | CI 执行平台 | 🔶 等待有凭据的推送 |
+| AtomGit `bytepanda/modou-harness` | 主仓（历史完整，含全部 docs/evidence） | ✅ 已推送至 `1b8d30e` |
+| GitHub `tianfupanda/modou-harness` | CI 执行平台 | ✅ `master` = `1b8d30e`，CI run #1 全绿 |
 
-GitHub 侧当前只有 `Initial commit`（仅 `LICENSE`）。本地原先**没有** LICENSE 文件，
+GitHub 侧原先只有 `Initial commit`（仅 `LICENSE`）。本地原先**没有** LICENSE 文件，
 已从 GitHub 取回 Apache-2.0 原文补齐——两个平台的文件集因此一致。
+
+**遗留：GitHub 的默认分支仍是 `main`**（那个只有 LICENSE 的空分支）。
+代码在 `master` 上，首页看到的却是 `main`，容易让人以为仓库是空的。
+需要在仓库 Settings → Branches 把默认分支切成 `master`，或推送时 `main` 一并同步。
 
 ## 7. 诚实的边界
 
-1. **GitHub runner 上没跑过。** 本文所有 ✅ 来自本地全新 clone 模拟，不是真实 CI 运行。
-   差别可能出现在：runner 的 Node 24 具体小版本、网络到 npm registry、runner 的
-   cgroup 能力（`sudo -n systemd-run` 在 GitHub runner 上大概率不可用 → 走
-   `MODE=none` 降级分支，该分支已实测可跑）。
-2. **本机没有 GitHub 凭据**（无 `gh`、无 PAT、无 SSH key、`~/.git-credentials` 只有 AtomGit）。
-   推送 GitHub 这一步需要你提供凭据或自行执行。
+1. **runner 的 cgroup 能力与我预测的相反。** 我在本文初版写"GitHub runner 上
+   `sudo -n systemd-run` 大概率不可用，会走 `MODE=none` 降级分支"。
+   实测：`探测 cgroup 限制方式` → 成功，`低配基准（cgroup 可用时）` → **success**，
+   `（cgroup 不可用时降级）` → skipped。**限制生效了，不是降级跑的无限制数字。**
+2. **artifact 我取不到内容。** 匿名下载 `/actions/artifacts/<id>/zip` 返回 401；
+   artifact 列表是公开可读的（2 个，均以 commit sha 绑定），但要登录才能下载。
+   所以本文的 ✅ 依据是 **job 结论 + 各 step 结论**（GitHub 自己的判定），
+   不是 artifact 里的具体数字。要看数字需登录后下载，或由你代取。
 3. **一致性检查是人工的**：两份 workflow 目前检查项一致（已用同一组 grep 核对），
    但没有 lint 规则强制它们同步——AtomGit 那份跑不起来时容易悄悄漂移。
+
+## 10. 真实 CI 结果（run #46560969208）
+
+`head_sha = 1b8d30e`，4 job 全部 `success`：
+
+| job | 结论 | 关键 step |
+|---|---|---|
+| 类型/测试/lint | ✅ success | 223 例测试、lint 16 条、一致性 31、设计文档 156、变异 8/8 —— 全 success |
+| 启动 ≤80ms p95 | ✅ success | 启动 p50/p95 门禁通过（门槛 150ms） |
+| SBOM + 基准 | ✅ success | SBOM 生成+校验、bench、建图、**图正确性门禁**、artifact 上传 |
+| 4C/8G 低配红线 | ✅ success | cgroup **限制生效**（非降级分支），低配基准 3/3 |
+
+值得单独指出：**`图正确性门禁` 这一步是 success 才有意义的**。
+在本次修改之前，`graph-correctness.mjs` 无论指标多低都 exit 0，
+那一步会永远绿——§4.1 的 `process.exit(1)` 修复是让这个 ✅ 变成真实信号的前提。
+
+与本地干净 clone 预演的对比：**结论完全一致**（本地 223/223、lint 16、一致性 31、
+设计文档 156、变异 8/8、p50 22ms/p95 33ms、precision 0.967/recall 1.0、lowspec 3/3）。
+差异只在具体毫秒数上，属正常机器差异。
 
 ## 8. 复跑
 
@@ -172,7 +199,8 @@ npm run push:all -- --dry-run
 
 | 证据源 | 证明什么 |
 |---|---|
-| GitHub Actions 的 `evidence-<sha>` artifact（SBOM/bench/graph-correctness） | 每次提交的门禁结果可下载、可重算 |
+| GitHub Actions 的 run 页面（[#46560969208]） | 4 job 全 success 是**平台自己的判定**，不是我们的脚本自述 |
+| GitHub Actions 的 `evidence-<sha>` artifact（SBOM/bench/graph-correctness） | 每次提交的门禁结果以 commit sha 绑定；登录后可下载重算 |
 | `graph-correctness.mjs --sample 0` 返回 1 | 门禁不是装饰品，任何人可复现 |
 | 干净 clone + `npm run ci` | CI 的步骤不依赖本机残留状态 |
 | GitHub 提交页的 status check | 独立于我们本地的判定 |
