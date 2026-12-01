@@ -213,16 +213,39 @@ const perTask = Object.values(byTask).map(b => ({
   unstable: b.pass > 0 && b.pass < b.n,   // 有时过有时不过 = 不稳定
 }));
 const unstableTasks = perTask.filter(t => t.unstable);
+// 总体稳定率：把"每任务多轮"当成一个整体看，比 passed/valid 更保守
+// （后者把同一任务的多次运行当独立样本，会高估确定性）。
+const totalRuns = perTask.reduce((a, t) => a + t.runs, 0);
+const totalPass = perTask.reduce((a, t) => a + t.passed, 0);
 const out = {
   schema: 'modou/m1-real-eval/v1',
   created_at: new Date().toISOString(),
   repo: SRC_REPO,
   model: process.env.MODOU_MODEL,
   grader: '仓库自己的 vitest 套件（隐藏测试快照，agent 改测试不算过）',
+  rounds,
   tasks: valid.length,
   passed,
   meets: v.meets,
   verdict: v.reason,
+  // 这三项之前算了却不进输出——28 章声称有 per-task 稳定率，实际 JSON 里读不到。
+  // 与 25 §5.1「有库无入口」同类：算出来没有出口 = 等于没算。
+  per_task: perTask,
+  unstable_tasks: unstableTasks.map(t => t.id),
+  overall: {
+    runs: totalRuns,
+    passed: totalPass,
+    rate: totalRuns ? +(totalPass / totalRuns).toFixed(3) : null,
+    wilson95: wilson(totalPass, totalRuns),
+  },
   results,
 };
+
+const jsonPath = process.argv.includes('--json') ? process.argv[process.argv.indexOf('--json') + 1] : null;
+if (jsonPath) {
+  writeFileSync(jsonPath, JSON.stringify(out, null, 2) + '\n');
+  // 摘要走 stderr，标准输出仍给完整 JSON（保持既有下游兼容）
+  process.stderr.write(`\n写入 ${jsonPath}\n`);
+  process.stderr.write(`总结：${totalPass}/${totalRuns} 次通过（rate ${out.overall.rate}，Wilson ${JSON.stringify(out.overall.wilson95)}），不稳定任务 ${unstableTasks.length} 个\n`);
+}
 process.stdout.write(JSON.stringify(out, null, 2) + '\n');

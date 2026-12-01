@@ -7,7 +7,7 @@
 //   裸 execSync → 绕过 lib.mjs 的 pipefail 保护
 //   无 bind 的方法外传 → 只有接线后才炸，单测测不到
 // 用法：node tools/lint-harness.mjs   失败即退出码 1
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { sh } from './lib.mjs';
 
@@ -196,6 +196,27 @@ check('通过率计算防除零', () => {
     });
   }
   return hits.length ? hits.join(' | ') : true;
+});
+
+// 16) 文档里写的复跑命令，脚本必须真的支持那些参数
+//     （28 章写了 `--json out.json`，脚本根本没解析 --json——命令照抄会失败）
+check('文档里的脚本参数在脚本里真的被解析', () => {
+  const missing = [];
+  for (const doc of files('docs', /\.md$/)) {
+    const text = read(doc);
+    // 抓 `node tools/xxx.mjs ... --flag` 形式的命令行
+    for (const m of text.matchAll(/node (tools\/[\w-]+\.mjs)([^\n`]*)/g)) {
+      const [, script, rest] = m;
+      const flags = [...rest.matchAll(/(--[a-z-]+)/g)].map(x => x[1]);
+      if (!flags.length) continue;
+      if (!existsSync(script)) { missing.push(`${doc}: 脚本不存在 ${script}`); continue; }
+      const src = read(script);
+      for (const f of flags) {
+        if (!src.includes(f)) missing.push(`${doc}: ${script} 不支持 ${f}`);
+      }
+    }
+  }
+  return missing.length ? [...new Set(missing)].join(' | ') : true;
 });
 
 // 15) shell 脚本里 `cmd | filter` 之后再用 $? 判成败 → 读的是 filter 的退出码
