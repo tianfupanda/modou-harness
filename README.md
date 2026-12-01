@@ -103,6 +103,7 @@ modou index / org / verify / stats / doctor
 32. [32 盲区归因](docs/32-blind-attribution.md) —— 盲区精确 50/50 来自「没执行」与「无断言」（两次采样一致）；**覆盖率梯度结论在重采样后不成立**，保留了这次自我修正
 33. [33 断言分析](docs/33-assertion-analysis.md) —— 把 unasserted 再拆 4 类；**in-assert 类（断言在但没测边界）**最有价值，据此补上 planner 边界测试并验证能抓住变异
 34. [34 eval 模块](docs/34-eval-module.md) —— 统计口径单一来源：`proportion()` 一次给全点估计/Wilson CI/小样本警告；4 个脚本统一；lint #18 防止漂回
+35. [35 上下文分层与压缩召回](docs/35-context-compression.md) —— **不押注压缩器**：目标/约束每轮重建注入块；20 事实召回 **20/20**；纠正 17 章「需要模型判定」的错误前提
 
 ## 图表（专业工具绘制，源文件可改）
 

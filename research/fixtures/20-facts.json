@@ -1,0 +1,35 @@
+{
+  "schema": "modou/recall-facts/v1",
+  "created_at": "2026-12-01",
+  "why": "12 §7.1 要求「注入 20 条关键事实（目标/约束/接口/坑），压缩后测验，召回 ≥95%」。12 §284 明确写了「尚未建 20 事实集」，这份就是。",
+  "design": [
+    "每条事实的 `must_contain` 是一个**必须原样出现**的子串（通常是标识符或数字）。",
+    "用字符串包含来判召回，不用模型判定——这样才能复现，不受模型版本影响。",
+    "四类各 5 条，防止某一类被系统性丢掉时总数仍达标。"
+  ],
+  "facts": [
+    { "id": "goal-1", "kind": "goal", "text": "把分页从 offset 改成 cursor，保持向后兼容", "must_contain": "cursor" },
+    { "id": "goal-2", "kind": "goal", "text": "旧 API 的 offset 参数至少再支持一个大版本", "must_contain": "offset" },
+    { "id": "goal-3", "kind": "goal", "text": "最终交付要能通过现有 137 个用例", "must_contain": "137" },
+    { "id": "goal-4", "kind": "goal", "text": "不引入新的运行时依赖", "must_contain": "不引入" },
+    { "id": "goal-5", "kind": "goal", "text": "改动限定在 src/api 与 src/db 两个目录", "must_contain": "src/db" },
+
+    { "id": "cons-1", "kind": "constraint", "text": "禁止修改 migrations/ 下已发布的迁移文件", "must_contain": "migrations/" },
+    { "id": "cons-2", "kind": "constraint", "text": "所有新增 SQL 必须走参数化查询，不许字符串拼接", "must_contain": "参数化" },
+    { "id": "cons-3", "kind": "constraint", "text": "响应体字段名保持 snake_case，不能改成 camelCase", "must_contain": "snake_case" },
+    { "id": "cons-4", "kind": "constraint", "text": "单次查询返回不超过 500 行", "must_contain": "500" },
+    { "id": "cons-5", "kind": "constraint", "text": "提交前必须跑 npm run check，不允许跳过", "must_contain": "npm run check" },
+
+    { "id": "iface-1", "kind": "interface", "text": "listItems(cursor?: string, limit?: number) 的新签名", "must_contain": "listItems" },
+    { "id": "iface-2", "kind": "interface", "text": "游标格式是 base64(JSON{item_id,created_at})", "must_contain": "base64" },
+    { "id": "iface-3", "kind": "interface", "text": "列表响应必须含 next_cursor 字段，末页为 null", "must_contain": "next_cursor" },
+    { "id": "iface-4", "kind": "interface", "text": "数据库连接池上限是 12 个连接", "must_contain": "12" },
+    { "id": "iface-5", "kind": "interface", "text": "分页查询走 idx_items_created_at 索引", "must_contain": "idx_items_created_at" },
+
+    { "id": "pit-1", "kind": "pitfall", "text": "created_at 有重复值，只用它做游标会漏数据，必须加 item_id 做 tiebreaker", "must_contain": "tiebreaker" },
+    { "id": "pit-2", "kind": "pitfall", "text": "测试库用了 timezone=UTC，本地库不是，时间比较要统一用 UTC", "must_contain": "UTC" },
+    { "id": "pit-3", "kind": "pitfall", "text": "src/db/pool.ts 里有个已知的 lazy init 竞态，别在初始化前发查询", "must_contain": "lazy init" },
+    { "id": "pit-4", "kind": "pitfall", "text": "旧的 offset 分页在深翻页时 P99 是 2.3 秒，新实现不要重复这个模式", "must_contain": "2.3" },
+    { "id": "pit-5", "kind": "pitfall", "text": "CI 上 vitest 用单线程跑，并发假设在本地过不代表 CI 过", "must_contain": "单线程" }
+  ]
+}

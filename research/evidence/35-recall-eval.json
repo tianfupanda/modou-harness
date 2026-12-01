@@ -1,0 +1,344 @@
+{
+  "schema": "modou/recall-eval/v1",
+  "created_at": "2026-12-01T10:36:20.150Z",
+  "facts_total": 20,
+  "threshold": 0.95,
+  "fact_set": "research/fixtures/20-facts.json",
+  "method": "字符串包含判定，不用模型（见本文件头部说明）",
+  "default_budget_chars": 1050,
+  "results": [
+    {
+      "case": "A 注入块（默认预算）",
+      "hit": [
+        "goal-1",
+        "goal-2",
+        "goal-3",
+        "goal-4",
+        "goal-5",
+        "cons-1",
+        "cons-2",
+        "cons-3",
+        "cons-4",
+        "cons-5",
+        "iface-1",
+        "iface-2",
+        "iface-3",
+        "iface-4",
+        "iface-5",
+        "pit-1",
+        "pit-2",
+        "pit-3",
+        "pit-4",
+        "pit-5"
+      ],
+      "miss": [],
+      "recall": 1,
+      "by_kind": {
+        "goal": {
+          "hit": 5,
+          "total": 5
+        },
+        "constraint": {
+          "hit": 5,
+          "total": 5
+        },
+        "interface": {
+          "hit": 5,
+          "total": 5
+        },
+        "pitfall": {
+          "hit": 5,
+          "total": 5
+        }
+      },
+      "block_chars": 859,
+      "block_tokens": 246,
+      "note": "注入块每轮重建、不进压缩历史，所以这一格就是可达上限"
+    },
+    {
+      "case": "B 历史全被压缩，只剩注入块",
+      "hit": [
+        "goal-1",
+        "goal-2",
+        "goal-3",
+        "goal-4",
+        "goal-5",
+        "cons-1",
+        "cons-2",
+        "cons-3",
+        "cons-4",
+        "cons-5",
+        "iface-1",
+        "iface-2",
+        "iface-3",
+        "iface-4",
+        "iface-5",
+        "pit-1",
+        "pit-2",
+        "pit-3",
+        "pit-4",
+        "pit-5"
+      ],
+      "miss": [],
+      "recall": 1,
+      "by_kind": {
+        "goal": {
+          "hit": 5,
+          "total": 5
+        },
+        "constraint": {
+          "hit": 5,
+          "total": 5
+        },
+        "interface": {
+          "hit": 5,
+          "total": 5
+        },
+        "pitfall": {
+          "hit": 5,
+          "total": 5
+        }
+      },
+      "note": "与 A 相同是预期结果：注入块不落盘，压缩器删不到它"
+    },
+    {
+      "case": "C 预算收紧到 1050 字符",
+      "hit": [
+        "goal-1",
+        "goal-2",
+        "goal-3",
+        "goal-4",
+        "goal-5",
+        "cons-1",
+        "cons-2",
+        "cons-3",
+        "cons-4",
+        "cons-5",
+        "iface-1",
+        "iface-2",
+        "iface-3",
+        "iface-4",
+        "iface-5",
+        "pit-1",
+        "pit-2",
+        "pit-3",
+        "pit-4",
+        "pit-5"
+      ],
+      "miss": [],
+      "recall": 1,
+      "by_kind": {
+        "goal": {
+          "hit": 5,
+          "total": 5
+        },
+        "constraint": {
+          "hit": 5,
+          "total": 5
+        },
+        "interface": {
+          "hit": 5,
+          "total": 5
+        },
+        "pitfall": {
+          "hit": 5,
+          "total": 5
+        }
+      },
+      "dropped_by_builder": [],
+      "priority_holds": true,
+      "note": "按 goal > constraint > pitfall > interface 裁剪"
+    },
+    {
+      "case": "C 预算收紧到 600 字符",
+      "hit": [
+        "goal-1",
+        "goal-2",
+        "goal-3",
+        "goal-4",
+        "goal-5",
+        "cons-1",
+        "cons-2",
+        "cons-3",
+        "cons-4",
+        "cons-5",
+        "pit-1",
+        "pit-2",
+        "pit-3"
+      ],
+      "miss": [
+        "iface-1",
+        "iface-2",
+        "iface-3",
+        "iface-4",
+        "iface-5",
+        "pit-4",
+        "pit-5"
+      ],
+      "recall": 0.65,
+      "by_kind": {
+        "goal": {
+          "hit": 5,
+          "total": 5
+        },
+        "constraint": {
+          "hit": 5,
+          "total": 5
+        },
+        "interface": {
+          "hit": 0,
+          "total": 5
+        },
+        "pitfall": {
+          "hit": 3,
+          "total": 5
+        }
+      },
+      "dropped_by_builder": [
+        "pit-4",
+        "pit-5",
+        "iface-1",
+        "iface-2",
+        "iface-3",
+        "iface-4",
+        "iface-5"
+      ],
+      "priority_holds": true,
+      "note": "按 goal > constraint > pitfall > interface 裁剪"
+    },
+    {
+      "case": "C 预算收紧到 300 字符",
+      "hit": [
+        "goal-1",
+        "goal-2",
+        "goal-3",
+        "goal-4",
+        "goal-5",
+        "cons-1",
+        "cons-2"
+      ],
+      "miss": [
+        "cons-3",
+        "cons-4",
+        "cons-5",
+        "iface-1",
+        "iface-2",
+        "iface-3",
+        "iface-4",
+        "iface-5",
+        "pit-1",
+        "pit-2",
+        "pit-3",
+        "pit-4",
+        "pit-5"
+      ],
+      "recall": 0.35,
+      "by_kind": {
+        "goal": {
+          "hit": 5,
+          "total": 5
+        },
+        "constraint": {
+          "hit": 2,
+          "total": 5
+        },
+        "interface": {
+          "hit": 0,
+          "total": 5
+        },
+        "pitfall": {
+          "hit": 0,
+          "total": 5
+        }
+      },
+      "dropped_by_builder": [
+        "cons-3",
+        "cons-4",
+        "cons-5",
+        "pit-1",
+        "pit-2",
+        "pit-3",
+        "pit-4",
+        "pit-5",
+        "iface-1",
+        "iface-2",
+        "iface-3",
+        "iface-4",
+        "iface-5"
+      ],
+      "priority_holds": true,
+      "note": "按 goal > constraint > pitfall > interface 裁剪"
+    },
+    {
+      "case": "C 预算收紧到 150 字符",
+      "hit": [
+        "goal-1",
+        "goal-2",
+        "goal-3",
+        "goal-4",
+        "goal-5"
+      ],
+      "miss": [
+        "cons-1",
+        "cons-2",
+        "cons-3",
+        "cons-4",
+        "cons-5",
+        "iface-1",
+        "iface-2",
+        "iface-3",
+        "iface-4",
+        "iface-5",
+        "pit-1",
+        "pit-2",
+        "pit-3",
+        "pit-4",
+        "pit-5"
+      ],
+      "recall": 0.25,
+      "by_kind": {
+        "goal": {
+          "hit": 5,
+          "total": 5
+        },
+        "constraint": {
+          "hit": 0,
+          "total": 5
+        },
+        "interface": {
+          "hit": 0,
+          "total": 5
+        },
+        "pitfall": {
+          "hit": 0,
+          "total": 5
+        }
+      },
+      "dropped_by_builder": [
+        "cons-1",
+        "cons-2",
+        "cons-3",
+        "cons-4",
+        "cons-5",
+        "pit-1",
+        "pit-2",
+        "pit-3",
+        "pit-4",
+        "pit-5",
+        "iface-1",
+        "iface-2",
+        "iface-3",
+        "iface-4",
+        "iface-5"
+      ],
+      "priority_holds": true,
+      "note": "按 goal > constraint > pitfall > interface 裁剪"
+    }
+  ],
+  "summary": {
+    "default_recall": 1,
+    "meets": true,
+    "priority_ordering_holds": true,
+    "verdict": "MET_AND_PRIORITY_OK"
+  }
+}

@@ -3,6 +3,7 @@ import { streamMessage, withRetry, type ModelConfig, type StreamEvent, type Usag
 import { dispatch, ToolError, toolsFor, type ToolContext } from './tools.ts';
 import type { Message, TaskItem } from './types.ts';
 import { ContentLedger } from './dedup.ts';
+import { buildInjectionBlock } from './context.ts';
 import type { Store } from './store.ts';
 
 export interface SessionEvents {
@@ -50,7 +51,7 @@ export interface RunResult {
   };
 }
 
-function systemPrompt(hasGraph: boolean, skillSection = ''): string {
+function systemPrompt(hasGraph: boolean, skillSection = '', injectionBlock = ''): string {
   return `你是墨斗 Modou，一个命令行的编程 agent。
 
 运行环境：Node ${process.versions.node}（原生 TS 类型剥离）、工作目录是仓库根、shell 命令默认在断网沙箱内执行。
@@ -77,7 +78,7 @@ ${hasGraph
 - 多步任务先用 task 列出清单，每完成一项立刻更新状态（右侧面板实时显示）。
 - 不确定就问用户，不要默认用户想要什么。
 
-完成后调用 finish，summary 用一两句说清改了什么、怎么验证的。${skillSection}`;
+完成后调用 finish，summary 用一两句说清改了什么、怎么验证的。${skillSection}${injectionBlock}`;
 }
 
 /**
@@ -113,6 +114,8 @@ export class Session {
   private store?: Store;
   private sessionId = `s-${Date.now().toString(36)}`;
   private turnNo = 0;
+  /** 本次 run 的用户目标原文，用于注入块（12 §5.4）。 */
+  private currentGoal = '';
 
   constructor(cfg: ModelConfig, ctx: ToolContext, ev: SessionEvents, model?: string,
               verifyCfg?: VerifyConfig, skillSection = '', store?: Store) {
@@ -147,9 +150,51 @@ export class Session {
   }
   getUsage(): Usage { return this.usage; }
 
+  /**
+   * 每轮重建的注入块（12 §5.4）。
+   *
+   * 为什么每轮重建而不是算一次：目标是"压缩器删什么都无所谓"，
+   * 而 state 可能在轮次之间变化（里程碑状态、facts 补充）。
+   * 重建的成本是几百字符的字符串拼接，可以忽略。
+   *
+   * 普通交互式会话没有 RunState —— 那就从 ctx 派生一个最小 state：
+   * 用户这次输入就是 goal，task 清单转成里程碑。没有就返回空串，不硬造内容。
+   */
+  private buildInjection(): string {
+    // TaskItem 的状态是 pending/in_progress/completed；RunState 用 pending/done/failed。
+    // 没有 failed 这一档——任务清单不记录失败，失败由止损逻辑处理。
+    const milestones = this.ctx.tasks.map(t => ({
+      id: t.id,
+      accept: [] as string[],
+      status: (t.status === 'completed' ? 'done' : 'pending') as 'pending' | 'done' | 'failed',
+    }));
+    const hasGoal = this.currentGoal || milestones.some(m => m.status !== 'done');
+    if (!hasGoal) return '';
+    const state = {
+      runId: 'session',
+      goal: this.currentGoal,
+      milestones,
+      epoch: 1,
+      currentRef: null,
+      budget: { tokens: 0, minutes: 0 },
+      updatedAt: new Date().toISOString(),
+      facts: this.ctx.facts,
+    };
+    try {
+      // 注入块放在 system 末尾（与 skill 同理：放前面会破坏稳定前缀、打掉 cache）
+      return '\n\n' + buildInjectionBlock(state).text;
+    } catch {
+      // 注入块构造失败不能拖垮主循环——它只是增强，不是必要条件。
+      // 但也不能静默：说清楚，否则"为什么这次没注入"无从诊断。
+      process.stderr.write('[context] 注入块构造失败，本轮不带注入（目标/约束可能被压缩掉）\n');
+      return '';
+    }
+  }
+
   /** 单次用户输入 → 完整 agent 循环直到 finish 或无 tool_use。 */
   async run(userInput: string, maxTurns = 40, signal?: AbortSignal): Promise<RunResult> {
     const t0 = performance.now();
+    this.currentGoal = userInput;
     this.messages.push({ role: 'user', content: userInput });
     this.ev.onStatus?.('PLANNING');
 
@@ -160,9 +205,12 @@ export class Session {
       this.ev.onTurnStart?.(this.turns);
       this.ev.onStatus?.('EXECUTING');
 
+      // 每轮重建注入块（12 §5.4）：目标/约束/接口/坑不进会被压缩的历史，
+      // 而是从 state 派生一段 ≤300 token 的文本注入到 system 末尾。
+      // 这样压缩器删什么都无所谓——它删不到 system prompt。
       const res = await withRetry(() => streamMessage(
         this.cfg,
-        { system: systemPrompt(!!this.ctx.graph, this.skillSection), messages: this.messages, tools: toolsFor(this.ctx), model: this.model },
+        { system: systemPrompt(!!this.ctx.graph, this.skillSection, this.buildInjection()), messages: this.messages, tools: toolsFor(this.ctx), model: this.model },
         (e: StreamEvent) => {
           if (e.type === 'text') this.ev.onText?.(e.text);
           else if (e.type === 'thinking') this.ev.onThinking?.(e.text);

@@ -16,6 +16,16 @@ export interface RunState {
   currentRef: string | null;
   budget: { tokens: number; minutes: number };
   updatedAt: string;
+  /**
+   * 必须跨压缩保住的事实（12 §5.4）。goal 与 milestones 之外的约束/接口/坑。
+   *
+   * 为什么必须落盘在这里：这些事实不能只存在于对话历史里——压缩器最先删的
+   * 就是这类"看起来不紧急"的条目。存进 state 后每轮从它重建注入块，
+   * 压缩器删什么都无所谓。
+   *
+   * 可选：旧 run 没有这个字段，读出来是 undefined，注入块只用 goal/milestones。
+   */
+  facts?: Array<{ id: string; kind: 'goal' | 'constraint' | 'interface' | 'pitfall'; text: string }>;
 }
 
 export interface JournalEvent {

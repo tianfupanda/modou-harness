@@ -29,6 +29,12 @@ export interface ToolContext {
   sandbox: boolean;
   /** R2/R5：本次会话的去重账本与反模式计数（见 dedup.ts）。缺省时不做治理。 */
   ledger?: Ledger;
+  /**
+   * 本次会话必须跨压缩保住的事实（12 §5.4）：约束/接口/坑。
+   * 目标由 Session 自己从用户输入取，不在这里重复。
+   * 缺省时注入块只含目标与任务清单。
+   */
+  facts?: Array<{ id: string; kind: 'goal' | 'constraint' | 'interface' | 'pitfall'; text: string }>;
   /** 本会话是否已经成功用过图工具（R2 判定"复核"的前提）。 */
   graphUsed?: boolean;
   /**
