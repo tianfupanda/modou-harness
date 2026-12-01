@@ -98,7 +98,7 @@ modou index / org / verify / stats / doctor
 25. [24 SBOM 与低配验证](docs/24-sbom-lowspec.md) —— CycloneDX 交叉验证（官方工具丢 scope）、4C/8G cgroup 实测三项全过
 28. [28 真实仓库重复评测](docs/28-real-repo-repeat.md) —— 7 任务 × 3 轮 = **21/21**，Wilson 下界 0.845；抓到 1 个静默缺陷（自述 JSON 解析失败不留痕，成本被低估）
 29. [29 CI 落地](docs/29-ci-landing.md) —— GitHub Actions 四个 job **真实跑通**（run #46560969208 全绿）；双远端推送；抓到 3 个真问题（其中 1 个是门禁形同虚设）
-30. [30 判别力](docs/30-discrimination.md) —— **绿是不是证据**：新增 `discrimination` 判定（discriminating/blind/unknown）；第四类假绿：测试真绿但没覆盖根因
+30. [30 判别力](docs/30-discrimination.md) —— **绿是不是证据**：`discrimination` 三分（discriminating/blind/unknown）；blind 时定位"改了但从没被执行"的行（只报位置，不编断言内容）
 
 ## 图表（专业工具绘制，源文件可改）
 

@@ -13,7 +13,7 @@ const src = (addImpl, mulImpl) =>
 
 // head = 未修复状态；fixed = agent 声称修好之后的代码；expect 是预期 verdict
 const cases = [
-  { name: '盲区: mul 被改坏但无测试覆盖', head: src('return a + b;', 'return a + b;'), fixed: src('return a + b;', 'return a * b;'), expect: 'blind' },
+  { name: '盲区: mul 被改坏但无测试覆盖', head: src('return a + b;', 'return a + b;'), fixed: src('return a + b;', 'return a * b;'), expect: 'blind', badLine: 2 },
   { name: '有判别力: add 被改坏且有测试',  head: src('return a - b;', 'return a * b;'), fixed: src('return a + b;', 'return a * b;'), expect: 'discriminating' },
   { name: '没修好: 门禁仍红',              head: src('return a - b;', 'return a * b;'), fixed: src('return a - b;', 'return a * b;'), expect: 'unknown' },
 ];
@@ -29,12 +29,25 @@ for (const c of cases) {
   const p = materializeHead(root);
   writeFileSync(join(root, 'src/calc.ts'), c.fixed);
   const b = captureBaseline(root, listGuardedFiles(root));
-  const rep = runGate(root, [{ cmd: 'node --test test/*.test.ts', expect_exit: 0 }], b, { sandbox: false, pristineRoot: p ?? undefined });
-  const ok = rep.discrimination.verdict === c.expect;
-  out.push({ case: c.name, expect: c.expect, actual: rep.discrimination.verdict, gate_ok: rep.ok, pass: ok, reason: rep.discrimination.reason });
+  const rep = runGate(root, [{ cmd: 'node --test test/*.test.ts', expect_exit: 0 }], b, {
+    sandbox: false, pristineRoot: p ?? undefined, coverageRoot: c.expect === 'blind' ? root : undefined,
+  });
+  const uc = rep.discrimination.uncoveredChanges;
+  // blind 场景必须同时给出"哪一行改了但没被测到"：
+  // 只报 blind 而不给位置，用户仍然不知道下一步做什么。
+  const locOk = c.expect !== 'blind' ? true
+    : (Array.isArray(uc) && uc.length > 0 && uc.some(u => u.lines.some(l => l.start <= c.badLine && c.badLine <= l.end)));
+  const ok = rep.discrimination.verdict === c.expect && locOk;
+  out.push({
+    case: c.name, expect: c.expect, actual: rep.discrimination.verdict, gate_ok: rep.ok, pass: ok,
+    reason: rep.discrimination.reason,
+    located: uc ? uc.map(u => `${u.file}:${u.lines.map(l => l.start === l.end ? 'L' + l.start : 'L' + l.start + '-' + l.end).join(',')}`) : null,
+    locate_ok: locOk,
+  });
   discardPristine(p ?? '');
   rmSync(root, { recursive: true, force: true });
-  process.stderr.write(`${ok ? '✓' : '✗'} ${c.name} → ${rep.discrimination.verdict}（预期 ${c.expect}）\n`);
+  process.stderr.write(`${ok ? '✓' : '✗'} ${c.name} → ${rep.discrimination.verdict}（预期 ${c.expect}）`
+    + (c.expect === 'blind' ? ` 定位=${locOk ? '对' : '错'}${uc ? ' ' + uc.map(u => u.file).join(',') : ' (无)'}` : '') + '\n');
 }
 const passed = out.filter(r => r.pass).length;
 console.log(JSON.stringify({ schema: 'modou/blind-probe/v1', created_at: new Date().toISOString(), passed, total: out.length, results: out }, null, 2));

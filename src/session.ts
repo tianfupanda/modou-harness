@@ -249,6 +249,8 @@ export class Session {
       try {
         rep = runGate(this.ctx.root, this.verifyCfg.commands, baseline, {
           sandbox: this.verifyCfg.sandbox, pristineRoot: pristine ?? undefined,
+          // 修复后的代码就在 ctx.root，用它采覆盖率回答"该补哪条断言"
+          coverageRoot: this.ctx.root,
         });
       } finally {
         if (pristine) (await import('./verify.ts')).discardPristine(pristine);

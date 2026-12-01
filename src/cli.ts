@@ -448,6 +448,7 @@ async function verifyCmd(cwd: string, argv: string[]): Promise<ExitCode> {
   try {
     report = runGate(cwd, commands, baseline, {
       sandbox: process.env.MODOU_NO_SANDBOX !== '1', pristineRoot: pristine ?? undefined,
+      coverageRoot: cwd,
     });
   } finally {
     if (pristine) discardPristine(pristine);
@@ -470,8 +471,24 @@ async function verifyCmd(cwd: string, argv: string[]): Promise<ExitCode> {
   if (d.verdict === 'blind') {
     process.stdout.write(
       `\n⚠ 判别力不足（blind）：${d.reason}\n`
-      + '   含义：这个门禁对本次改动是"瞎"的——通过只说明测试过了，不说明缺陷被修复。\n'
-      + '   建议：补一条能在未修复时就失败的测试，再复跑验证。\n');
+      + '   含义：这个门禁对本次改动是"瞎"的——通过只说明测试过了，不说明缺陷被修复。\n');
+    // 具体位置：只报「改了但从没被执行」的行。这是客观事实（覆盖率 + diff），
+    // 不涉及"应该断言什么"——那需要知道正确行为，只有人知道。
+    const uc = d.uncoveredChanges ?? [];
+    if (uc.length) {
+      process.stdout.write('   以下改动未被任何测试执行过，最该在这补断言：\n');
+      for (const u of uc) {
+        const spans = u.lines.map(l => l.start === l.end ? `L${l.start}` : `L${l.start}-${l.end}`).join(', ');
+        process.stdout.write(`     • ${u.file} ${spans}\n`);
+        if (u.siblingFunctions.length) {
+          process.stdout.write(`       同文件里被覆盖的函数：${u.siblingFunctions.join(', ')}（可参照它的测试写法）\n`);
+        }
+      }
+      process.stdout.write('   注意：这里只说"没被测到"，不说"应该断言什么"——'
+        + '断言内容取决于正确行为，只能由人给出。\n');
+    } else {
+      process.stdout.write('   未能定位具体位置（覆盖率或 diff 不可用），无法给出建议。\n');
+    }
   } else if (d.verdict === 'unknown') {
     process.stdout.write(`\n? 判别力未知：${d.reason}\n`);
   }

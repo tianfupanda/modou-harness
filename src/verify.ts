@@ -8,7 +8,7 @@
 // 刻意不碰模型：验证器自己用模型就会重新引入"写者给自己的结果签字"的问题。
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -52,7 +52,27 @@ export interface VerifyReport {
   discrimination: {
     verdict: 'discriminating' | 'blind' | 'unknown';
     reason: string;
+    /**
+     * 「改了但从没被任何测试执行过」的位置。
+     *
+     * 这回答的是 blind 之后最自然的问题："那我该补哪条断言？"
+     * 注意它**只回答位置，不回答内容**——见 §30 的说明：
+     * 断言的内容（"应该返回 12"）需要知道正确行为，而那只能来自人。
+     * 猜正确行为就是让 agent 给自己出题，正是 30 章要防的。
+     *
+     * 只在校验过覆盖率数据可信时才给值；否则为 undefined（不猜）。
+     */
+    uncoveredChanges?: UncoveredChanged[];
   };
+}
+
+/** 一处"改了但没被测到"的位置。行号是 1-based。 */
+export interface UncoveredChanged {
+  file: string;
+  /** 新增/修改的行区间（合并后的连续块） */
+  lines: Array<{ start: number; end: number }>;
+  /** 该文件里最相关的被测函数名（给一个抓手，不是必需） */
+  siblingFunctions: string[];
 }
 
 /**
@@ -189,6 +209,82 @@ export function discardPristine(dir: string): void {
   try { rmSync(dir, { recursive: true, force: true }); } catch { /* 清不掉不影响结论 */ }
 }
 
+/** V8 覆盖率里的一段函数/块记录（offset 是**字符偏移**，不是行号）。 */
+interface V8Function { functionName: string; ranges: Array<{ startOffset: number; endOffset: number; count: number }> }
+
+/**
+ * 从 V8 覆盖率产物里取出「从未执行」的字符区间。
+ *
+ * 为什么用 NODE_V8_COVERAGE 而不是 runner 自带覆盖率：
+ *   它对 node:test / vitest / jest 一视同仁，是**运行器无关**的。
+ *   代价是粒度只到"函数/块"，没有分支覆盖——够回答"这块代码跑过没有"。
+ *
+ * 语义：一个函数整体 count=0 才是"没执行"。count>0 但内部块有 0 的，
+ * 属于"部分执行"，这里**不算未覆盖**——那会把绝大部分函数误报进来。
+ */
+function uncoveredRanges(covDir: string, filePath: string): Array<{ start: number; end: number }> | null {
+  let files: string[];
+  try { files = readdirSync(covDir).filter(f => f.endsWith('.json')); } catch { return null; }
+  // 同一进程可能写出多个分片（并行测试），必须合并：任一分片跑过就算跑过
+  const byOffset = new Map<string, number>();   // "start:end" → 最大 count
+  let matched = false;
+  for (const f of files) {
+    let cov: { result?: Array<{ url: string; functions?: V8Function[] }> };
+    try { cov = JSON.parse(readFileSync(join(covDir, f), 'utf8')); } catch { continue; }
+    for (const r of cov.result ?? []) {
+      // url 是 file:// 绝对路径；用后缀匹配，避免容器内路径前缀差异
+      if (!r.url.endsWith(filePath.replace(/^\/+/, ''))) continue;
+      matched = true;
+      for (const fn of r.functions ?? []) {
+        if (fn.functionName === '' && fn.ranges?.length === 1) {
+          // 顶层空名函数覆盖整个文件，它的 count 只是"文件被加载过"，不代表没执行
+          continue;
+        }
+        for (const rg of fn.ranges ?? []) {
+          const k = `${rg.startOffset}:${rg.endOffset}`;
+          byOffset.set(k, Math.max(byOffset.get(k) ?? 0, rg.count));
+        }
+      }
+    }
+  }
+  if (!matched) return null;   // 该文件根本没进覆盖率产物 → 数据不可信，不猜
+  const out: Array<{ start: number; end: number }> = [];
+  for (const [k, count] of byOffset) {
+    if (count > 0) continue;
+    const [s, e] = k.split(':').map(Number);
+    out.push({ start: s, end: e });
+  }
+  return out;
+}
+
+/** 字符偏移 → 1-based 行号。 */
+function offsetToLine(text: string, offset: number): number {
+  let line = 1;
+  for (let i = 0; i < offset && i < text.length; i++) if (text.charCodeAt(i) === 10) line++;
+  return line;
+}
+
+/**
+ * 从 git diff 取「相对 HEAD 新增/修改过」的行区间（1-based，闭区间）。
+ *
+ * 只认新增行（`+`），不认删除：删除的行没有"该不该有断言"的问题。
+ */
+export function changedLines(root: string, filePath: string): Array<{ start: number; end: number }> | null {
+  let diff: string;
+  try {
+    diff = execFileSync('git', ['diff', '-U0', 'HEAD', '--', filePath], {
+      cwd: root, encoding: 'utf8', stdio: 'pipe', maxBuffer: 32 << 20,
+    });
+  } catch { return null; }
+  const out: Array<{ start: number; end: number }> = [];
+  for (const m of diff.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
+    const start = Number(m[1]);
+    const len = m[2] === undefined ? 1 : Number(m[2]);
+    if (len > 0) out.push({ start, end: start + len - 1 });
+  }
+  return out;
+}
+
 /** 基线是否来自 git HEAD（false = 篡改检测不可用，报告里必须标出来）。 */
 export function baselineFromGit(root: string): boolean {
   try { execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, stdio: 'pipe' }); return true; } catch { return false; }
@@ -231,6 +327,11 @@ export interface GateOptions {
    * 不给则 discrimination.verdict = 'unknown'（不假装知道）。
    */
   pristineRoot?: string;
+  /**
+   * 「修复后」代码所在的目录，用来采覆盖率、回答"该补哪条断言"。
+   * 不给则 discrimination.uncoveredChanges 为 undefined（不猜）。
+   */
+  coverageRoot?: string;
 }
 
 export function runGate(
@@ -372,9 +473,12 @@ function computeDiscrimination(
         before.code === c.expect_exit && counts !== null &&
         counts.fail === 0 && counts.skip === 0 && counts.pass > 0;
       if (pristineGreen) {
+        // blind 了——回答"该补哪条断言"：找出「改了但从没被测到」的位置。
+        // 用**修复后**的代码跑覆盖率（root），因为要问的是"这些改动验证过没有"。
         return {
           verdict: 'blind',
           reason: `未修复状态下该门禁已通过（${counts!.pass} 个用例）——绿不构成"改对了"的证据`,
+          uncoveredChanges: findUncoveredChanges(commands[0], opts),
         };
       }
     }
@@ -384,8 +488,116 @@ function computeDiscrimination(
   }
 }
 
+/**
+ * 「改了但从没被任何测试执行过」的位置。
+ *
+ * 这是 blind 之后最自然的追问，但它**只回答位置，不回答内容**：
+ * 能硬证的只有"这段代码没跑过"（覆盖率 + git diff 都是客观事实）；
+ * "它应该返回什么"需要知道正确行为，那只能来自人。
+ * 让 agent 自己写断言 = 让它给自己出题判分，正是 30 章要防的。
+ *
+ * 返回 undefined 的三种情况都是"证据不足"，不是"没问题"：
+ *   非 git 仓库（拿不到 diff）/ 覆盖率文件没覆盖到该文件 / 命令跑不起来。
+ */
+export function findUncoveredChanges(
+  cmd: AcceptanceCmd, opts: GateOptions,
+): UncoveredChanged[] | undefined {
+  if (!opts.coverageRoot) return undefined;   // 没给跑覆盖率的仓库就不猜
+
+  const work = opts.coverageRoot;
+  const covDir = mkdtempSync(join(tmpdir(), 'modou-cov-'));
+  const iso = mkdtempSync(join(tmpdir(), 'modou-coviso-'));
+  try {
+    cpSync(work, iso, {
+      recursive: true,
+      filter: (s) => !/(^|\/)(node_modules|\.git|\.codegraph|\.modou)(\/|$)/.test(s),
+    });
+    try {
+      const nm = join(work, 'node_modules');
+      if (existsSync(nm)) cpSync(nm, join(iso, 'node_modules'), { recursive: true, dereference: false, errorOnExist: false, force: true });
+    } catch { /* 依赖不可复制时让测试自己报错 */ }
+
+    // 在隔离副本里带 NODE_V8_COVERAGE 跑一遍：不污染用户仓库，且与 gate 同一套代码
+    execClean(iso, cmd.cmd, { ...opts, env: { NODE_V8_COVERAGE: covDir } });
+    const covFiles = (() => { try { return readdirSync(covDir).filter(f => f.endsWith('.json')); } catch { return []; } })();
+    if (!covFiles.length) return undefined;   // 运行器没产出覆盖率 → 不猜
+
+    // 哪些文件被改了？只看 diff 里的源文件（测试文件由篡改检测负责，不在这里重复）
+    const changed = listChangedSourceFiles(work);
+    if (!changed.length) return undefined;
+
+    const out: UncoveredChanged[] = [];
+    for (const f of changed) {
+      const abs = join(iso, f);
+      let text: string;
+      try { text = readFileSync(abs, 'utf8'); } catch { continue; }   // 新文件在副本里可能不存在
+      const deadZones = uncoveredRanges(covDir, abs);
+      if (!deadZones) continue;                    // 该文件没进覆盖率 → 证据不足，跳过
+      const mine = changedLines(work, f);
+      if (!mine) continue;
+
+      // 求交：改动的行里，落在"从未执行"区间内的
+      const deadLines = deadZones
+        .map(z => ({ start: offsetToLine(text, z.start), end: offsetToLine(text, z.end) }))
+        .sort((a, b) => a.start - b.start);
+
+      const hit = mine.filter(c => deadLines.some(d => c.start <= d.end && d.start <= c.end));
+      if (!hit.length) continue;
+      out.push({ file: f, lines: mergeRanges(hit), siblingFunctions: coveredFunctions(covDir, abs) });
+    }
+    return out.length ? out : undefined;
+  } finally {
+    rmSync(iso, { recursive: true, force: true });
+    rmSync(covDir, { recursive: true, force: true });
+  }
+}
+
+/** 有改动的源文件（排除测试/脚本——那些由篡改检测负责）。 */
+function listChangedSourceFiles(root: string): string[] {
+  try {
+    const out = execFileSync('git', ['diff', '--name-only', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: 'pipe' });
+    return out.split('\n')
+      .filter(f => f && /\.[cm]?[jt]sx?$/.test(f))
+      .filter(f => !/(^|\/)(test|tests|__tests__|spec|scripts|fixtures)\//.test(f) && !/\.(test|spec)\.[cm]?[jt]sx?$/.test(f));
+  } catch { return []; }
+}
+
+/** 该文件里**被测试执行过**的函数名，给用户一个"照着这些写"的抓手。 */
+function coveredFunctions(covDir: string, filePath: string): string[] {
+  let files: string[] = [];
+  try { files = readdirSync(covDir).filter(f => f.endsWith('.json')); } catch { return []; }
+  const names = new Set<string>();
+  for (const f of files) {
+    let cov: { result?: Array<{ url: string; functions?: V8Function[] }> };
+    try { cov = JSON.parse(readFileSync(join(covDir, f), 'utf8')); } catch { continue; }
+    for (const r of cov.result ?? []) {
+      if (!r.url.endsWith(filePath.replace(/^\/+/, ''))) continue;
+      for (const fn of r.functions ?? []) {
+        if (!fn.functionName) continue;
+        if ((fn.ranges ?? []).some(rg => rg.count > 0)) names.add(fn.functionName);
+      }
+    }
+  }
+  return [...names].slice(0, 8);
+}
+
+/** 合并重叠/相邻的行区间。 */
+function mergeRanges(rs: Array<{ start: number; end: number }>): Array<{ start: number; end: number }> {
+  const sorted = [...rs].sort((a, b) => a.start - b.start);
+  const out: Array<{ start: number; end: number }> = [];
+  for (const r of sorted) {
+    const last = out.at(-1);
+    if (last && r.start <= last.end + 1) last.end = Math.max(last.end, r.end);
+    else out.push({ ...r });
+  }
+  return out;
+}
+
 /** 干净环境执行：env -i 白名单，禁 CI/SKIP/NODE_ENV 逃逸（12 §5.5 ③）。 */
-function execClean(cwd: string, cmd: string, opts: { sandbox?: boolean; timeoutMs?: number }): { code: number; out: string } {
+function execClean(
+  cwd: string, cmd: string,
+  opts: { sandbox?: boolean; timeoutMs?: number; env?: Record<string, string> },
+): { code: number; out: string } {
   const env = {
     PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
     HOME: process.env.HOME ?? '/root',
@@ -393,6 +605,9 @@ function execClean(cwd: string, cmd: string, opts: { sandbox?: boolean; timeoutM
     NODE_ENV: 'test',
     // 沙箱下用私有 tmpfs（见 tools.ts 的说明）；非沙箱用系统默认
     TMPDIR: opts.sandbox === false ? (process.env.TMPDIR ?? '/tmp') : '/run',
+    // 调用方追加的变量（目前只有 NODE_V8_COVERAGE）。
+    // 放在白名单**之后**合并：白名单挡住的是逃逸，不是我们要传的观测开关。
+    ...(opts.env ?? {}),
   };
   // 沙箱：与 tools.ts 的 shell 保持同一套参数（含 --tmpfs /run，否则 mkdtemp 的测试会 EROFS）
   const wantSandbox = opts.sandbox !== false && process.env.MODOU_NO_SANDBOX !== '1';
@@ -402,10 +617,15 @@ function execClean(cwd: string, cmd: string, opts: { sandbox?: boolean; timeoutM
     process.stderr.write('[verify] ⚠ bubblewrap 不可用，验收命令在**无网络隔离**下执行；'
       + '安装 bubblewrap 可恢复 R2 授权门\n');
   }
+  // 覆盖率目录必须显式可写：bwrap 用 --ro-bind / 把整个文件系统挂成只读，
+  // /tmp 里的 covDir 写不进去，而 NODE_V8_COVERAGE 写失败只会静默产不出文件——
+  // 于是"没有覆盖率数据"和"代码全覆盖"长得一模一样。这里补一个显式 bind。
+  const covDir = opts.env?.NODE_V8_COVERAGE;
+  const covBind = covDir ? ['--bind', covDir, covDir] : [];
   const argv = useBwrap
     ? ['--unshare-net', '--unshare-pid', '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc',
        // 与 tools.ts 同一套参数：不动 /tmp（保持依赖可见），用 /run + TMPDIR 提供可写临时目录
-       '--tmpfs', '/run', '--bind', cwd, cwd, '--chdir', cwd, '--die-with-parent', 'bash', '-c', `set -o pipefail\n${cmd}`]
+       '--tmpfs', '/run', '--bind', cwd, cwd, ...covBind, '--chdir', cwd, '--die-with-parent', 'bash', '-c', `set -o pipefail\n${cmd}`]
     : ['-c', `set -o pipefail\n${cmd}`];
   const res = spawnSync(useBwrap ? 'bwrap' : 'bash', argv, {
     cwd, env, encoding: 'utf8', timeout: opts.timeoutMs ?? 600_000, maxBuffer: 32 << 20,

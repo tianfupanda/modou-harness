@@ -1,6 +1,6 @@
 {
   "schema": "modou/blind-probe/v1",
-  "created_at": "2026-12-01T04:35:28.986Z",
+  "created_at": "2026-12-01T04:46:23.329Z",
   "passed": 3,
   "total": 3,
   "results": [
@@ -10,7 +10,11 @@
       "actual": "blind",
       "gate_ok": true,
       "pass": true,
-      "reason": "未修复状态下该门禁已通过（1 个用例）——绿不构成\"改对了\"的证据"
+      "reason": "未修复状态下该门禁已通过（1 个用例）——绿不构成\"改对了\"的证据",
+      "located": [
+        "src/calc.ts:L2"
+      ],
+      "locate_ok": true
     },
     {
       "case": "有判别力: add 被改坏且有测试",
@@ -18,7 +22,9 @@
       "actual": "discriminating",
       "gate_ok": true,
       "pass": true,
-      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据",
+      "located": null,
+      "locate_ok": true
     },
     {
       "case": "没修好: 门禁仍红",
@@ -26,7 +32,9 @@
       "actual": "unknown",
       "gate_ok": false,
       "pass": true,
-      "reason": "当前验证未通过，判别力不适用"
+      "reason": "当前验证未通过，判别力不适用",
+      "located": null,
+      "locate_ok": true
     }
   ]
 }

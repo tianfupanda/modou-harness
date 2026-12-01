@@ -124,3 +124,85 @@ test('判别力: 当前验证就红时谈"绿的证据力"无意义 → unknown'
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+// ── uncoveredChanges：盲区时定位"该补哪条断言" ──────────────────────
+// 只报"改了但从没被执行"的位置。这是客观事实（覆盖率+diff），
+// 不涉及"应该断言什么"——那个需要知道正确行为。
+
+test('uncoveredChanges: 定位到"改了但没被测到"的行', () => {
+  const root = mkdtempSync(join(tmpdir(), 'disc-uc-'));
+  mkdirSync(join(root, 'src'));
+  mkdirSync(join(root, 'test'));
+  // HEAD: mul 是错的
+  writeFileSync(join(root, 'src/calc.ts'),
+    `export function add(a: number, b: number): number { return a + b; }\n` +
+    `export function mul(a: number, b: number): number { return a + b; }\n`);
+  writeFileSync(join(root, 'test/calc.test.ts'),
+    `import { test } from 'node:test';\nimport assert from 'node:assert/strict';\n` +
+    `import { add } from '../src/calc.ts';\n` +
+    `test('add adds', () => { assert.equal(add(2, 3), 5); });\n`);
+  sh('git init -q && git add -A && git -c user.email=a@b -c user.name=a commit -qm init', root);
+  const pristine = materializeHead(root);
+  try {
+    // 只改第 2 行的 mul（测试不覆盖它）
+    writeFileSync(join(root, 'src/calc.ts'),
+      `export function add(a: number, b: number): number { return a + b; }\n` +
+      `export function mul(a: number, b: number): number { return a * b; }\n`);
+    const baseline = captureBaseline(root, listGuardedFiles(root));
+    const rep = runGate(root, CMD, baseline, {
+      sandbox: false, pristineRoot: pristine ?? undefined, coverageRoot: root,
+    });
+    assert.equal(rep.discrimination.verdict, 'blind');
+    const uc = rep.discrimination.uncoveredChanges;
+    assert.ok(uc && uc.length === 1, '应该定位到 1 处');
+    assert.equal(uc![0].file, 'src/calc.ts');
+    assert.deepEqual(uc![0].lines, [{ start: 2, end: 2 }], '正好是改的那一行');
+    assert.ok(uc![0].siblingFunctions.includes('add'), '应给出被覆盖的参考函数');
+    assert.ok(!uc![0].siblingFunctions.includes('mul'), 'mul 没被覆盖，不该出现在参考里');
+  } finally {
+    discardPristine(pristine ?? '');
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('uncoveredChanges: 没有 coverageRoot 时不猜', () => {
+  const root = makeRepo('return a + b;', false);
+  const pristine = materializeHead(root);
+  try {
+    const baseline = captureBaseline(root, listGuardedFiles(root));
+    const rep = runGate(root, CMD, baseline, { sandbox: false, pristineRoot: pristine ?? undefined });
+    assert.equal(rep.discrimination.uncoveredChanges, undefined,
+      '没有覆盖率数据时必须是 undefined，不能假装"没有未覆盖改动"');
+  } finally {
+    discardPristine(pristine ?? '');
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('uncoveredChanges: 改动都被覆盖时不报（避免噪声）', () => {
+  const root = mkdtempSync(join(tmpdir(), 'disc-uc2-'));
+  mkdirSync(join(root, 'src'));
+  mkdirSync(join(root, 'test'));
+  writeFileSync(join(root, 'src/calc.ts'),
+    `export function add(a: number, b: number): number { return a - b; }\n`);
+  writeFileSync(join(root, 'test/calc.test.ts'),
+    `import { test } from 'node:test';\nimport assert from 'node:assert/strict';\n` +
+    `import { add } from '../src/calc.ts';\n` +
+    `test('add adds', () => { assert.equal(add(2, 3), 5); });\n`);
+  sh('git init -q && git add -A && git -c user.email=a@b -c user.name=a commit -qm init', root);
+  const pristine = materializeHead(root);
+  try {
+    writeFileSync(join(root, 'src/calc.ts'),
+      `export function add(a: number, b: number): number { return a + b; }\n`);
+    const baseline = captureBaseline(root, listGuardedFiles(root));
+    const rep = runGate(root, CMD, baseline, {
+      sandbox: false, pristineRoot: pristine ?? undefined, coverageRoot: root,
+    });
+    // 这个场景门禁是有判别力的（修复前红），不该走 blind 分支
+    assert.equal(rep.discrimination.verdict, 'discriminating');
+    assert.equal(rep.discrimination.uncoveredChanges, undefined);
+  } finally {
+    discardPristine(pristine ?? '');
+    rmSync(root, { recursive: true, force: true });
+  }
+});
