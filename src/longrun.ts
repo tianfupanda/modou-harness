@@ -108,8 +108,12 @@ export class LongRun {
 
   private approval?: ApprovalGate;
 
-  private constructor(root: string, rd: RunDir, stop: StopPolicy, approval?: ApprovalGate) {
+  /** run id：检查点的 ref 命名空间要用（refs/modou/<runId>/<seq>）。 */
+  private runId: string;
+
+  private constructor(root: string, runId: string, rd: RunDir, stop: StopPolicy, approval?: ApprovalGate) {
     this.root = root;
+    this.runId = runId;
     this.rd = rd;
     this.stopPolicy = stop;
     this.approval = approval;
@@ -118,7 +122,7 @@ export class LongRun {
   static start(opts: LongRunOptions): LongRun {
     const rd = RunDir.create(opts.root, opts.runId, opts.goal, opts.milestones as any, opts.budget);
     rd.acquireLock();
-    const lr = new LongRun(opts.root, rd, opts.stop ?? DEFAULT_STOP, opts.approval);
+    const lr = new LongRun(opts.root, opts.runId, rd, opts.stop ?? DEFAULT_STOP, opts.approval);
     lr.rd.append({ step_id: 'start', kind: 'intent', note: opts.goal });
     return lr;
   }
@@ -134,7 +138,7 @@ export class LongRun {
     rd.assertSeqContiguous();     // 不连续就不续跑
     rd.acquireLock();             // 拿不到锁说明另一进程在跑
     const state = rd.readState();
-    const lr = new LongRun(root, rd, opts.stop ?? DEFAULT_STOP, opts.approval);
+    const lr = new LongRun(root, runId, rd, opts.stop ?? DEFAULT_STOP, opts.approval);
 
     // 重放已完成步骤：从事件日志重建 done 表
     let replayed = 0;
@@ -216,7 +220,27 @@ export class LongRun {
       return { ok: false, cached: false, code: failed.exitCode, error: `${failed.reason}\n${failed.stdoutTail.slice(-600)}` };
     }
 
-    this.rd.append({ step_id: stepId, kind: 'result', input_hash: inputHash, env_hash: eHash, side_effects: [] });
+    // 检查点（12 §5.2）：每步成功后在影子 ref 上留一份代码快照。
+    // 放在这里而不是开头：只对"验收通过"的状态建快照，回滚时才有意义。
+    // **快照失败不能拖垮主流程**——它是可回溯性增强，不是验收的一部分；
+    // 但必须记进事件，否则"为什么这一步没快照"事后无从查。
+    let snapshotNote = '';
+    try {
+      const { snapshot, canSnapshot } = await import('./checkpoint.ts');
+      if (canSnapshot(this.root)) {
+        const seq = this.rd.readEvents().filter(e => e.kind === 'result').length;
+        const snap = snapshot(this.root, this.runId, seq);
+        snapshotNote = snap.reused ? ` | snapshot 复用 ${snap.commit?.slice(0, 8)}` : ` | snapshot ${snap.commit?.slice(0, 8)}`;
+        if (snap.skipped.length) snapshotNote += `（跳过 ${snap.skipped.length} 个敏感/超大文件）`;
+      }
+    } catch (e) {
+      snapshotNote = ` | snapshot 失败：${(e as Error).message.slice(0, 80)}`;
+    }
+
+    this.rd.append({
+      step_id: stepId, kind: 'result', input_hash: inputHash, env_hash: eHash, side_effects: [],
+      note: snapshotNote.trim() || undefined,
+    });
     this.done.set(stepId, { inputHash, envHash: eHash });
     return { ok: true, cached: false, code: 0 };
   }

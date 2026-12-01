@@ -104,6 +104,7 @@ modou index / org / verify / stats / doctor
 33. [33 断言分析](docs/33-assertion-analysis.md) —— 把 unasserted 再拆 4 类；**in-assert 类（断言在但没测边界）**最有价值，据此补上 planner 边界测试并验证能抓住变异
 34. [34 eval 模块](docs/34-eval-module.md) —— 统计口径单一来源：`proportion()` 一次给全点估计/Wilson CI/小样本警告；4 个脚本统一；lint #18 防止漂回
 35. [35 上下文分层与压缩召回](docs/35-context-compression.md) —— **不押注压缩器**：目标/约束每轮重建注入块；20 事实召回 **20/20**；纠正 17 章「需要模型判定」的错误前提
+36. [36 影子 ref 检查点](docs/36-checkpoint.md) —— 临时 index + commit-tree，**不碰 HEAD/暂存区/hook**；48 次快照副作用为零；抓到「测试与实现共享事实来源」的假绿
 
 ## 图表（专业工具绘制，源文件可改）
 
