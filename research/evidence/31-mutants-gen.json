@@ -1,0 +1,372 @@
+{
+  "schema": "modou/mutants-generated/v1",
+  "created_at": "2026-12-01T05:38:15.593Z",
+  "seed": 42,
+  "count_requested": 40,
+  "count_generated": 40,
+  "pool_size": 980,
+  "files_scanned": 18,
+  "sampling": "按文件上限 3 个的随机采样（种子固定）。不是均匀全采样，大文件被有意压制。",
+  "mutants": [
+    {
+      "id": "gen-arith-graph-L95-0",
+      "file": "src/graph.ts",
+      "op": "arith",
+      "line": 95,
+      "col": 69,
+      "find": "+",
+      "replace": "-"
+    },
+    {
+      "id": "gen-num-tools-L68-1",
+      "file": "src/tools.ts",
+      "op": "num",
+      "line": 68,
+      "col": 167,
+      "find": "5",
+      "replace": "0"
+    },
+    {
+      "id": "gen-cmp-model-L162-2",
+      "file": "src/model.ts",
+      "op": "cmp",
+      "line": 162,
+      "col": 28,
+      "find": "===",
+      "replace": "!=="
+    },
+    {
+      "id": "gen-cmp-graph-L245-3",
+      "file": "src/graph.ts",
+      "op": "cmp",
+      "line": 245,
+      "col": 48,
+      "find": "<=",
+      "replace": "<"
+    },
+    {
+      "id": "gen-num-cli-L411-4",
+      "file": "src/cli.ts",
+      "op": "num",
+      "line": 411,
+      "col": 78,
+      "find": "2",
+      "replace": "0"
+    },
+    {
+      "id": "gen-bool-cli-L422-5",
+      "file": "src/cli.ts",
+      "op": "bool",
+      "line": 422,
+      "col": 51,
+      "find": "&&",
+      "replace": "||"
+    },
+    {
+      "id": "gen-cmp-skills-L115-6",
+      "file": "src/skills.ts",
+      "op": "cmp",
+      "line": 115,
+      "col": 28,
+      "find": "!==",
+      "replace": "==="
+    },
+    {
+      "id": "gen-bool-tui-L34-7",
+      "file": "src/tui.ts",
+      "op": "bool",
+      "line": 34,
+      "col": 38,
+      "find": "||",
+      "replace": "&&"
+    },
+    {
+      "id": "gen-bool-tui-L36-8",
+      "file": "src/tui.ts",
+      "op": "bool",
+      "line": 36,
+      "col": 4,
+      "find": "||",
+      "replace": "&&"
+    },
+    {
+      "id": "gen-num-planner-L109-9",
+      "file": "src/planner.ts",
+      "op": "num",
+      "line": 109,
+      "col": 21,
+      "find": "1",
+      "replace": "2"
+    },
+    {
+      "id": "gen-num-cli-L285-10",
+      "file": "src/cli.ts",
+      "op": "num",
+      "line": 285,
+      "col": 40,
+      "find": "1",
+      "replace": "2"
+    },
+    {
+      "id": "gen-num-longrun-L61-11",
+      "file": "src/longrun.ts",
+      "op": "num",
+      "line": 61,
+      "col": 11,
+      "find": "0",
+      "replace": "1"
+    },
+    {
+      "id": "gen-arith-verify-L546-12",
+      "file": "src/verify.ts",
+      "op": "arith",
+      "line": 546,
+      "col": 32,
+      "find": "-",
+      "replace": "+"
+    },
+    {
+      "id": "gen-cmp-verify-L477-13",
+      "file": "src/verify.ts",
+      "op": "cmp",
+      "line": 477,
+      "col": 48,
+      "find": "!==",
+      "replace": "==="
+    },
+    {
+      "id": "gen-bool-skills-L115-14",
+      "file": "src/skills.ts",
+      "op": "bool",
+      "line": 115,
+      "col": 42,
+      "find": "&&",
+      "replace": "||"
+    },
+    {
+      "id": "gen-bool-tools-L238-15",
+      "file": "src/tools.ts",
+      "op": "bool",
+      "line": 238,
+      "col": 17,
+      "find": "&&",
+      "replace": "||"
+    },
+    {
+      "id": "gen-bool-tui-L101-16",
+      "file": "src/tui.ts",
+      "op": "bool",
+      "line": 101,
+      "col": 32,
+      "find": "&&",
+      "replace": "||"
+    },
+    {
+      "id": "gen-bool-skills-L230-17",
+      "file": "src/skills.ts",
+      "op": "bool",
+      "line": 230,
+      "col": 28,
+      "find": "&&",
+      "replace": "||"
+    },
+    {
+      "id": "gen-cmp-org-L224-18",
+      "file": "src/org.ts",
+      "op": "cmp",
+      "line": 224,
+      "col": 76,
+      "find": "!==",
+      "replace": "==="
+    },
+    {
+      "id": "gen-cmp-verify-L548-19",
+      "file": "src/verify.ts",
+      "op": "cmp",
+      "line": 548,
+      "col": 83,
+      "find": "<=",
+      "replace": "<"
+    },
+    {
+      "id": "gen-cmp-tools-L213-20",
+      "file": "src/tools.ts",
+      "op": "cmp",
+      "line": 213,
+      "col": 18,
+      "find": ">=",
+      "replace": ">"
+    },
+    {
+      "id": "gen-num-orchestrate-L282-21",
+      "file": "src/orchestrate.ts",
+      "op": "num",
+      "line": 282,
+      "col": 54,
+      "find": "1",
+      "replace": "2"
+    },
+    {
+      "id": "gen-num-evidence-L72-22",
+      "file": "src/evidence.ts",
+      "op": "num",
+      "line": 72,
+      "col": 49,
+      "find": "2",
+      "replace": "0"
+    },
+    {
+      "id": "gen-num-journal-L138-23",
+      "file": "src/journal.ts",
+      "op": "num",
+      "line": 138,
+      "col": 29,
+      "find": "1",
+      "replace": "2"
+    },
+    {
+      "id": "gen-cmp-org-L112-24",
+      "file": "src/org.ts",
+      "op": "cmp",
+      "line": 112,
+      "col": 12,
+      "find": "===",
+      "replace": "!=="
+    },
+    {
+      "id": "gen-arith-graph-L115-25",
+      "file": "src/graph.ts",
+      "op": "arith",
+      "line": 115,
+      "col": 74,
+      "find": "+",
+      "replace": "-"
+    },
+    {
+      "id": "gen-cmp-model-L161-26",
+      "file": "src/model.ts",
+      "op": "cmp",
+      "line": 161,
+      "col": 23,
+      "find": "===",
+      "replace": "!=="
+    },
+    {
+      "id": "gen-num-orchestrate-L253-27",
+      "file": "src/orchestrate.ts",
+      "op": "num",
+      "line": 253,
+      "col": 66,
+      "find": "0",
+      "replace": "1"
+    },
+    {
+      "id": "gen-bool-journal-L171-28",
+      "file": "src/journal.ts",
+      "op": "bool",
+      "line": 171,
+      "col": 14,
+      "find": "&&",
+      "replace": "||"
+    },
+    {
+      "id": "gen-cmp-orchestrate-L289-29",
+      "file": "src/orchestrate.ts",
+      "op": "cmp",
+      "line": 289,
+      "col": 77,
+      "find": "!==",
+      "replace": "==="
+    },
+    {
+      "id": "gen-num-dedup-L78-30",
+      "file": "src/dedup.ts",
+      "op": "num",
+      "line": 78,
+      "col": 70,
+      "find": "0",
+      "replace": "1"
+    },
+    {
+      "id": "gen-num-approval-L146-31",
+      "file": "src/approval.ts",
+      "op": "num",
+      "line": 146,
+      "col": 42,
+      "find": "1",
+      "replace": "2"
+    },
+    {
+      "id": "gen-arith-journal-L139-32",
+      "file": "src/journal.ts",
+      "op": "arith",
+      "line": 139,
+      "col": 60,
+      "find": "+",
+      "replace": "-"
+    },
+    {
+      "id": "gen-num-store-L136-33",
+      "file": "src/store.ts",
+      "op": "num",
+      "line": 136,
+      "col": 70,
+      "find": "1",
+      "replace": "2"
+    },
+    {
+      "id": "gen-cmp-planner-L140-34",
+      "file": "src/planner.ts",
+      "op": "cmp",
+      "line": 140,
+      "col": 26,
+      "find": "===",
+      "replace": "!=="
+    },
+    {
+      "id": "gen-arith-model-L161-35",
+      "file": "src/model.ts",
+      "op": "arith",
+      "line": 161,
+      "col": 67,
+      "find": "+",
+      "replace": "-"
+    },
+    {
+      "id": "gen-num-dedup-L73-36",
+      "file": "src/dedup.ts",
+      "op": "num",
+      "line": 73,
+      "col": 40,
+      "find": "0",
+      "replace": "1"
+    },
+    {
+      "id": "gen-num-types-L15-37",
+      "file": "src/types.ts",
+      "op": "num",
+      "line": 15,
+      "col": 35,
+      "find": "3",
+      "replace": "1"
+    },
+    {
+      "id": "gen-num-org-L219-38",
+      "file": "src/org.ts",
+      "op": "num",
+      "line": 219,
+      "col": 26,
+      "find": "3",
+      "replace": "1"
+    },
+    {
+      "id": "gen-num-types-L15-39",
+      "file": "src/types.ts",
+      "op": "num",
+      "line": 15,
+      "col": 23,
+      "find": "0",
+      "replace": "1"
+    }
+  ]
+}

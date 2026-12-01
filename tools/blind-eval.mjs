@@ -16,7 +16,7 @@
 //   node tools/blind-eval.mjs                  # 全部
 //   node tools/blind-eval.mjs --json out.json
 //   node tools/blind-eval.mjs --only uncovered # 只看能定位位置的那些
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, cpSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, cpSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -110,6 +110,31 @@ const MUTANTS = [
   },
 ];
 
+/**
+ * `--generated <file>`：用手工清单之外的**随机生成**变异。
+ *
+ * 为什么需要：手工清单有选择偏差——我会本能地挑"一眼能看出属于哪类"的点，
+ * 于是实验测的是"我能分类的点"，不是真实的点。随机采样才没有这个偏差。
+ *
+ * 生成的变异**不声明预期**（kind 不再是 discriminating/non_discriminating）：
+ * 声明由实测决定，脚本比对的是"实测 kind"与"判别力判定"是否一致。
+ */
+const GENERATED = arg('--generated', null);
+if (GENERATED) {
+  const spec = JSON.parse(readFileSync(GENERATED, 'utf8'));
+  // 该源文件被哪些测试 import；空则跑全部（保守）
+  const allTests = readdirSync(join(ROOT, 'test')).filter(f => f.endsWith('.test.ts'));
+  const testsFor = (srcRel) => {
+    const base = srcRel.replace(/^src\//, '').replace(/\.ts$/, '');
+    const hits = allTests.filter(t => readFileSync(join(ROOT, 'test', t), 'utf8').includes(`src/${base}.ts`));
+    return hits.length ? hits.map(t => `test/${t}`) : allTests.map(t => `test/${t}`);
+  };
+  MUTANTS.length = 0;
+  for (const m of spec.mutants) {
+    MUTANTS.push({ ...m, kind: 'undeclared', location: null, tests: testsFor(m.file) });
+  }
+}
+
 function prepare() {
   const iso = mkdtempSync(join(tmpdir(), 'blindeval-'));
   cpSync(ROOT, iso, {
@@ -148,13 +173,29 @@ for (const m of MUTANTS) {
     }
 
     // 2) 注入变异，提交成 HEAD —— HEAD 就是"未修复状态"，供判别力对照
+    //
+    // **必须按行号定位，不能用 String.replace**：replace 换的是第一处匹配，
+    // 而 AST 记录的是第 N 处。实测 model.ts：第一个 `===` 在 L154，
+    // 变异点是 L162 的 `===`——用 replace 会改错地方，于是"定位=错"其实是
+    // 变异根本没注入到那一行（假阴性）。这个 bug 让 6/6 全部误报成定位失败。
     const path = join(iso, m.file);
     const src = readFileSync(path, 'utf8');
-    if (!src.includes(m.find)) {
-      results.push({ id: m.id, skip: `变异点未命中：${m.find.slice(0, 40)}` });
+    const lines = src.split('\n');
+    const lineIdx = (m.line ?? 0) - 1;
+    if (lineIdx < 0 || lineIdx >= lines.length) {
+      results.push({ id: m.id, skip: `行号越界：L${m.line}` });
       continue;
     }
-    writeFileSync(path, src.replace(m.find, m.replace));
+    const before = lines[lineIdx];
+    // 生成器给了列号（col）就用它，没有就退回行内首个匹配。
+    // 不依赖全文件 offset：那种算法要处理换行计数，容易写错而且没必要。
+    const at = Number.isInteger(m.col) ? m.col : before.indexOf(m.find);
+    if (at < 0 || !before.includes(m.find)) {
+      results.push({ id: m.id, skip: `L${m.line} 上找不到 ${JSON.stringify(m.find)}：${before.trim().slice(0, 60)}` });
+      continue;
+    }
+    lines[lineIdx] = before.slice(0, at) + m.replace + before.slice(at + m.find.length);
+    writeFileSync(path, lines.join('\n'));
     execFileSync('bash', ['-c', 'git add -A && git -c user.email=a@b -c user.name=a commit -qm mutant'], { cwd: iso });
 
     // 3) 实测这个变异是否真的可区分（红=有判别力，绿=盲区）
@@ -174,28 +215,39 @@ for (const m of MUTANTS) {
     discardPristine(pristine ?? '');
 
     const expectVerdict = actuallyDiscriminating ? 'discriminating' : 'blind';
-    // 位置核对：盲区时，变异所在的函数应该在 uncoveredChanges 里
+    // 位置核对：盲区时，变异所在的行应该在 uncoveredChanges 里。
+    // 用**行号**核对而不是文件名：只核对文件名的话，只要文件里任意一处未覆盖就算"对"，
+    // 会把巧合算成准确率。
     const uc = rep.discrimination.uncoveredChanges;
-    const located = uc ? uc.some(u => u.file === m.file) : false;
+    const located = uc
+      ? uc.some(u => u.file === m.file && u.lines.some(l => l.start <= m.line && m.line <= l.end))
+      : false;
+    // 自动分类"未执行分支" vs "执行过但无断言"：不靠人工标注（那样随机模式下就是空的）。
+    // 判据来自覆盖率本身——变异所在行是否落在覆盖率报告的未执行区间里。
+    const locationKind = actuallyDiscriminating ? null : (located ? 'unexecuted' : 'unasserted');
 
     results.push({
       id: m.id,
       declared_kind: m.kind,
       actual_kind: actuallyDiscriminating ? 'discriminating' : 'non_discriminating',
-      kind_matches_declaration: (m.kind === 'discriminating') === actuallyDiscriminating,
+      // 随机生成模式下没有声明，比对无意义 → null（不是 true）。
+      // 把"没比对"写成 true 会让 declaration_mismatch 永远是空，等于自欺。
+      kind_matches_declaration: m.kind === 'undeclared'
+        ? null
+        : (m.kind === 'discriminating') === actuallyDiscriminating,
       expect_verdict: expectVerdict,
       actual_verdict: rep.discrimination.verdict,
       verdict_ok: rep.discrimination.verdict === expectVerdict,
       located: actuallyDiscriminating ? null : located,
       uncovered_files: uc ? uc.map(u => u.file) : null,
-      location_kind: m.location ?? null,
+      location_kind: locationKind,
       reason: rep.discrimination.reason,
     });
     const r = results.at(-1);
     process.stderr.write(
       `${r.verdict_ok ? '✓' : '✗'} ${m.id.padEnd(26)} 预期 ${expectVerdict.padEnd(15)} 实际 ${r.actual_verdict.padEnd(15)}`
       + (actuallyDiscriminating ? '' : ` 定位=${located ? '对' : '错'}`)
-      + (r.kind_matches_declaration ? '' : '  ⚠ 声明与实际不符')
+      + (r.kind_matches_declaration === false ? '  ⚠ 声明与实际不符' : '')
       + '\n');
   } finally {
     rmSync(iso, { recursive: true, force: true });
@@ -242,7 +294,8 @@ const out = {
     unexecuted: locByKind('unexecuted'),
     unasserted: locByKind('unasserted'),
   },
-  declaration_mismatch: valid.filter(r => !r.kind_matches_declaration).map(r => r.id),
+  declaration_mismatch: valid.filter(r => r.kind_matches_declaration === false).map(r => r.id),
+  declaration_checked: valid.filter(r => r.kind_matches_declaration !== null).length,
   results,
 };
 

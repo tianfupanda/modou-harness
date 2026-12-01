@@ -1,0 +1,605 @@
+{
+  "schema": "modou/blind-eval/v1",
+  "created_at": "2026-12-01T05:46:38.135Z",
+  "repo": "/home/xiongyan/Projects/open-source/modou",
+  "runner": "node --test（同进程，V8 覆盖率可用）",
+  "total": 40,
+  "skipped": 0,
+  "blind_detection": {
+    "passed": 26,
+    "total": 26,
+    "rate": 1,
+    "wilson95": [
+      0.871,
+      1
+    ]
+  },
+  "false_positive": {
+    "passed": 14,
+    "total": 14,
+    "rate": 1,
+    "wilson95": [
+      0.785,
+      1
+    ]
+  },
+  "location_accuracy": {
+    "overall": {
+      "passed": 13,
+      "total": 26,
+      "rate": 0.5,
+      "wilson95": [
+        0.321,
+        0.679
+      ]
+    },
+    "unexecuted": {
+      "passed": 13,
+      "total": 13,
+      "rate": 1,
+      "wilson95": [
+        0.772,
+        1
+      ]
+    },
+    "unasserted": {
+      "passed": 0,
+      "total": 13,
+      "rate": 0,
+      "wilson95": [
+        0,
+        0.228
+      ]
+    }
+  },
+  "declaration_mismatch": [],
+  "declaration_checked": 0,
+  "results": [
+    {
+      "id": "gen-arith-graph-L95-0",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": false,
+      "uncovered_files": null,
+      "location_kind": "unasserted",
+      "reason": "未修复状态下该门禁已通过（231 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-num-tools-L68-1",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": false,
+      "uncovered_files": null,
+      "location_kind": "unasserted",
+      "reason": "未修复状态下该门禁已通过（66 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-cmp-model-L162-2",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": true,
+      "uncovered_files": [
+        "src/model.ts"
+      ],
+      "location_kind": "unexecuted",
+      "reason": "未修复状态下该门禁已通过（25 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-cmp-graph-L245-3",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": false,
+      "uncovered_files": null,
+      "location_kind": "unasserted",
+      "reason": "未修复状态下该门禁已通过（231 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-num-cli-L411-4",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": true,
+      "uncovered_files": [
+        "src/cli.ts"
+      ],
+      "location_kind": "unexecuted",
+      "reason": "未修复状态下该门禁已通过（13 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-bool-cli-L422-5",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": true,
+      "uncovered_files": [
+        "src/cli.ts"
+      ],
+      "location_kind": "unexecuted",
+      "reason": "未修复状态下该门禁已通过（13 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-cmp-skills-L115-6",
+      "declared_kind": "undeclared",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "gen-bool-tui-L34-7",
+      "declared_kind": "undeclared",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "gen-bool-tui-L36-8",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": true,
+      "uncovered_files": [
+        "src/tui.ts"
+      ],
+      "location_kind": "unexecuted",
+      "reason": "未修复状态下该门禁已通过（32 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-num-planner-L109-9",
+      "declared_kind": "undeclared",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "gen-num-cli-L285-10",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": true,
+      "uncovered_files": [
+        "src/cli.ts"
+      ],
+      "location_kind": "unexecuted",
+      "reason": "未修复状态下该门禁已通过（13 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-num-longrun-L61-11",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": false,
+      "uncovered_files": null,
+      "location_kind": "unasserted",
+      "reason": "未修复状态下该门禁已通过（37 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-arith-verify-L546-12",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": true,
+      "uncovered_files": [
+        "src/verify.ts"
+      ],
+      "location_kind": "unexecuted",
+      "reason": "未修复状态下该门禁已通过（29 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-cmp-verify-L477-13",
+      "declared_kind": "undeclared",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "gen-bool-skills-L115-14",
+      "declared_kind": "undeclared",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "gen-bool-tools-L238-15",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": true,
+      "uncovered_files": [
+        "src/tools.ts"
+      ],
+      "location_kind": "unexecuted",
+      "reason": "未修复状态下该门禁已通过（66 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-bool-tui-L101-16",
+      "declared_kind": "undeclared",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "gen-bool-skills-L230-17",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": false,
+      "uncovered_files": null,
+      "location_kind": "unasserted",
+      "reason": "未修复状态下该门禁已通过（17 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-cmp-org-L224-18",
+      "declared_kind": "undeclared",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "gen-cmp-verify-L548-19",
+      "declared_kind": "undeclared",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "gen-cmp-tools-L213-20",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": false,
+      "uncovered_files": null,
+      "location_kind": "unasserted",
+      "reason": "未修复状态下该门禁已通过（66 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-num-orchestrate-L282-21",
+      "declared_kind": "undeclared",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "gen-num-evidence-L72-22",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": false,
+      "uncovered_files": null,
+      "location_kind": "unasserted",
+      "reason": "未修复状态下该门禁已通过（6 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-num-journal-L138-23",
+      "declared_kind": "undeclared",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "gen-cmp-org-L112-24",
+      "declared_kind": "undeclared",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "gen-arith-graph-L115-25",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": false,
+      "uncovered_files": null,
+      "location_kind": "unasserted",
+      "reason": "未修复状态下该门禁已通过（231 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-cmp-model-L161-26",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": true,
+      "uncovered_files": [
+        "src/model.ts"
+      ],
+      "location_kind": "unexecuted",
+      "reason": "未修复状态下该门禁已通过（25 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-num-orchestrate-L253-27",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": false,
+      "uncovered_files": null,
+      "location_kind": "unasserted",
+      "reason": "未修复状态下该门禁已通过（22 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-bool-journal-L171-28",
+      "declared_kind": "undeclared",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "gen-cmp-orchestrate-L289-29",
+      "declared_kind": "undeclared",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "gen-num-dedup-L78-30",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": true,
+      "uncovered_files": [
+        "src/dedup.ts"
+      ],
+      "location_kind": "unexecuted",
+      "reason": "未修复状态下该门禁已通过（20 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-num-approval-L146-31",
+      "declared_kind": "undeclared",
+      "actual_kind": "discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "discriminating",
+      "actual_verdict": "discriminating",
+      "verdict_ok": true,
+      "located": null,
+      "uncovered_files": null,
+      "location_kind": null,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "id": "gen-arith-journal-L139-32",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": false,
+      "uncovered_files": null,
+      "location_kind": "unasserted",
+      "reason": "未修复状态下该门禁已通过（30 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-num-store-L136-33",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": true,
+      "uncovered_files": [
+        "src/store.ts"
+      ],
+      "location_kind": "unexecuted",
+      "reason": "未修复状态下该门禁已通过（12 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-cmp-planner-L140-34",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": true,
+      "uncovered_files": [
+        "src/planner.ts"
+      ],
+      "location_kind": "unexecuted",
+      "reason": "未修复状态下该门禁已通过（14 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-arith-model-L161-35",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": true,
+      "uncovered_files": [
+        "src/model.ts"
+      ],
+      "location_kind": "unexecuted",
+      "reason": "未修复状态下该门禁已通过（25 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-num-dedup-L73-36",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": true,
+      "uncovered_files": [
+        "src/dedup.ts"
+      ],
+      "location_kind": "unexecuted",
+      "reason": "未修复状态下该门禁已通过（20 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-num-types-L15-37",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": false,
+      "uncovered_files": null,
+      "location_kind": "unasserted",
+      "reason": "未修复状态下该门禁已通过（231 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-num-org-L219-38",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": false,
+      "uncovered_files": null,
+      "location_kind": "unasserted",
+      "reason": "未修复状态下该门禁已通过（86 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "id": "gen-num-types-L15-39",
+      "declared_kind": "undeclared",
+      "actual_kind": "non_discriminating",
+      "kind_matches_declaration": null,
+      "expect_verdict": "blind",
+      "actual_verdict": "blind",
+      "verdict_ok": true,
+      "located": false,
+      "uncovered_files": null,
+      "location_kind": "unasserted",
+      "reason": "未修复状态下该门禁已通过（231 个用例）——绿不构成\"改对了\"的证据"
+    }
+  ]
+}
