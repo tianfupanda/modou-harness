@@ -11,6 +11,7 @@
 import type { Usage } from './model.ts';
 import { TaskGraph, OrgError, shouldUseOrg, scopeOverlap, type TaskCard } from './org.ts';
 import { Session, type SessionEvents, type VerifyConfig } from './session.ts';
+import type { MilestoneExecutor } from './longrun.ts';
 import type { ToolContext } from './tools.ts';
 import type { ModelConfig } from './model.ts';
 
@@ -345,5 +346,46 @@ export async function runOrg(opts: OrgRunOptions): Promise<OrgResult> {
     tasks: graph.all(), runs, totalUsage: total,
     wallMs: Math.round(performance.now() - t0), degraded, merge,
     observedParallelism: maxObserved,
+  };
+}
+/**
+ * 让一个里程碑的 intent 由单 agent 执行（12 §5.1 + §5.2 的接线）。
+ *
+ * 这是阶段 1 A/B 配对的前提：没有它，B 臂（kernel+longrun）只有验收没有执行，
+ * 配对不成立（实测：LongRun 里 0 处 streamMessage 调用）。
+ *
+ * 刻意不做的事：
+ *   - 不让组织层参与（里程碑是串行的，并行是 M3 的事，混进来两组变量一起动）
+ *   - 不在执行器里跑验收（验收由 LongRun.step 统一走 runGate，那是唯一"通过"来源）
+ */
+export function makeMilestoneExecutor(
+  cfg: ModelConfig,
+  ctx: ToolContext,
+  events?: SessionEvents,
+): MilestoneExecutor {
+  return async ({ stepId, intent, accept, goal }) => {
+    const prompt = [
+      `# 当前里程碑：${stepId}`,
+      ``,
+      `## 总目标`,
+      goal,
+      ``,
+      `## 这一步要做什么`,
+      intent,
+      ``,
+      `## 完成标准（由外部验收器执行，你不需要自己跑）`,
+      ...accept.map(c => `- \`${c}\``),
+      ``,
+      `只做这一步需要做的事。不要顺手改无关代码，不要提前做后面里程碑的工作。`,
+      `改完调用 finish，summary 说清改了什么。`,
+    ].join('\n');
+
+    const session = new Session(cfg, ctx, events ?? {});
+    try {
+      const r = await session.run(prompt);
+      return { ok: r.ok, summary: r.summary, tokens: r.usage.input + r.usage.output };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
   };
 }

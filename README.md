@@ -105,6 +105,7 @@ modou index / org / verify / stats / doctor
 34. [34 eval 模块](docs/34-eval-module.md) —— 统计口径单一来源：`proportion()` 一次给全点估计/Wilson CI/小样本警告；4 个脚本统一；lint #18 防止漂回
 35. [35 上下文分层与压缩召回](docs/35-context-compression.md) —— **不押注压缩器**：目标/约束每轮重建注入块；20 事实召回 **20/20**；纠正 17 章「需要模型判定」的错误前提
 36. [36 影子 ref 检查点](docs/36-checkpoint.md) —— 临时 index + commit-tree，**不碰 HEAD/暂存区/hook**；48 次快照副作用为零；抓到「测试与实现共享事实来源」的假绿
+37. [37 里程碑执行器](docs/37-milestone-executor.md) —— LongRun 原本**只验不跑**（0 处 streamMessage），阶段 1 配对因此不成立；补 `intent` + `modou run long`，真模型跑通
 
 ## 图表（专业工具绘制，源文件可改）
 

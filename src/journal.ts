@@ -10,7 +10,22 @@ import { join } from 'node:path';
 export interface RunState {
   runId: string;
   goal: string;
-  milestones: Array<{ id: string; accept: string[]; status: 'pending' | 'done' | 'failed' }>;
+  /**
+   * 里程碑契约（12 §5.1）。`intent` 是"这一步要做什么"，`accept` 是"怎么验"。
+   *
+   * **`intent` 是执行器的输入**：没有它，LongRun 只能验不能跑，
+   * 阶段 1 的 A/B 配对就无从谈起（B 臂会退化成"只验收已有代码"）。
+   * 旧 run 的 state.json 里没有这个字段，读出来是 undefined——
+   * 此时 step() 拒绝执行但允许纯验收，不硬造内容。
+   */
+  milestones: Array<{
+    id: string;
+    intent?: string;
+    accept: string[];
+    status: 'pending' | 'done' | 'failed';
+    /** 单里程碑预算（12 §5.1）；缺省用 run 级预算均摊 */
+    budget?: { tokens: number; minutes: number };
+  }>;
   /** 单调递增：resume 会 +1，旧 epoch 的写入一律拒绝（12 §5.9） */
   epoch: number;
   currentRef: string | null;

@@ -30,7 +30,14 @@ export interface LongRunOptions {
   root: string;
   runId: string;
   goal: string;
-  milestones: Array<{ id: string; accept: string[]; status?: 'pending' | 'done' | 'failed' }>;
+  /** 里程碑契约（12 §5.1）：intent 是「做什么」，accept 是「怎么验」 */
+  milestones: Array<{
+    id: string;
+    intent?: string;
+    accept: string[];
+    status?: 'pending' | 'done' | 'failed';
+    budget?: { tokens: number; minutes: number };
+  }>;
   budget: { tokens: number; minutes: number };
   stop?: StopPolicy;
   /**
@@ -38,7 +45,35 @@ export interface LongRunOptions {
    * 不给时按"默认拒绝出网"处理：验收命令里出现 R2 能力即失败。
    */
   approval?: ApprovalGate;
+  /**
+   * 里程碑执行器（12 §5.1 的 intent 由它消费）。
+   *
+   * **不给时退化为纯验收**：只跑 accept 命令判退出码。这是 36 章之前的行为，
+   * 也是没有模型配置时的合法用法（比如人工改完代码后只想想验一下）。
+   *
+   * 给了之后，step() 会先让执行器做 `intent` 描述的事，再跑验收。
+   * 这条接线是阶段 1 A/B 配对的前提——否则 B 臂（kernel+longrun）
+   * 根本没有"跑任务"这一步，配对无从谈起。
+   */
+  executor?: MilestoneExecutor;
 }
+
+/**
+ * 里程碑执行器：把一个 intent 变成代码改动。
+ *
+ * 返回 `{ ok: false }` 时不跑验收——执行都失败了，验收没有意义，
+ * 而且要立刻计入止损（同类失败连续 3 次即停）。
+ */
+export type MilestoneExecutor = (args: {
+  /** 里程碑 id（用于日志与止损） */
+  stepId: string;
+  /** 12 §5.1 的 intent：这一步要做什么 */
+  intent: string;
+  /** 该里程碑的验收命令，给执行器作参考（它知道"做到什么算完"） */
+  accept: string[];
+  /** run 级目标，执行器可以据此理解上下文 */
+  goal: string;
+}) => Promise<{ ok: boolean; summary?: string; error?: string; tokens?: number }>;
 
 export class StopError extends Error {
   code: string;
@@ -111,18 +146,22 @@ export class LongRun {
   /** run id：检查点的 ref 命名空间要用（refs/modou/<runId>/<seq>）。 */
   private runId: string;
 
-  private constructor(root: string, runId: string, rd: RunDir, stop: StopPolicy, approval?: ApprovalGate) {
+  private executor?: MilestoneExecutor;
+
+  private constructor(root: string, runId: string, rd: RunDir, stop: StopPolicy,
+                      approval?: ApprovalGate, executor?: MilestoneExecutor) {
     this.root = root;
     this.runId = runId;
     this.rd = rd;
     this.stopPolicy = stop;
     this.approval = approval;
+    this.executor = executor;
   }
 
   static start(opts: LongRunOptions): LongRun {
     const rd = RunDir.create(opts.root, opts.runId, opts.goal, opts.milestones as any, opts.budget);
     rd.acquireLock();
-    const lr = new LongRun(opts.root, opts.runId, rd, opts.stop ?? DEFAULT_STOP, opts.approval);
+    const lr = new LongRun(opts.root, opts.runId, rd, opts.stop ?? DEFAULT_STOP, opts.approval, opts.executor);
     lr.rd.append({ step_id: 'start', kind: 'intent', note: opts.goal });
     return lr;
   }
@@ -138,7 +177,7 @@ export class LongRun {
     rd.assertSeqContiguous();     // 不连续就不续跑
     rd.acquireLock();             // 拿不到锁说明另一进程在跑
     const state = rd.readState();
-    const lr = new LongRun(root, runId, rd, opts.stop ?? DEFAULT_STOP, opts.approval);
+    const lr = new LongRun(root, runId, rd, opts.stop ?? DEFAULT_STOP, opts.approval, opts.executor);
 
     // 重放已完成步骤：从事件日志重建 done 表
     let replayed = 0;
@@ -180,6 +219,37 @@ export class LongRun {
         note: `invalidated_by: ${prev.inputHash !== inputHash ? 'input' : 'env'}` });
     } else {
       this.rd.append({ step_id: stepId, kind: 'intent', input_hash: inputHash, env_hash: eHash });
+    }
+
+    // 执行器（12 §5.1）：让 intent 变成代码改动，然后才谈验收。
+    // 放在缓存判断之后、授权门之前——缓存的步骤不该重复花 token 重跑一遍。
+    if (this.executor) {
+      const m = this.rd.readState().milestones.find(x => x.id === stepId);
+      if (!m?.intent) {
+        // 没有 intent 就不能执行。这时**不猜**：直接失败并说清，
+        // 而不是"跳过执行直接验收"——那会让调用方以为 agent 跑过了。
+        const msg = `里程碑 ${stepId} 没有 intent，执行器无从下手（12 §5.1 要求每个里程碑写清这一步做什么）`;
+        const fc = failureClass(stepId, 'NO_INTENT');
+        this.rd.append({ step_id: stepId, kind: 'result', failure_class: fc, note: msg });
+        this.checkStop(fc);
+        return { ok: false, cached: false, code: 1, error: msg };
+      }
+      this.rd.append({ step_id: stepId, kind: 'intent', note: `executor: ${m.intent.slice(0, 80)}` });
+      const ex = await this.executor({
+        stepId, intent: m.intent, accept, goal: this.rd.readState().goal,
+      });
+      this.rd.append({
+        step_id: stepId, kind: 'usage',
+        note: `executor ok=${ex.ok} tokens=${ex.tokens ?? 0}${ex.error ? ' err=' + ex.error.slice(0, 80) : ''}`,
+      });
+      if (!ex.ok) {
+        // 执行失败就**不跑验收**：代码都没改对，验收结果是噪声，
+        // 而且会把"执行失败"伪装成"测试失败"，归因会错。
+        const fc = failureClass(stepId, ex.error ?? 'EXECUTOR_FAILED');
+        this.rd.append({ step_id: stepId, kind: 'result', failure_class: fc, note: `执行失败：${ex.error ?? ''}` });
+        this.checkStop(fc);
+        return { ok: false, cached: false, code: 1, error: `执行失败：${ex.error ?? ''}` };
+      }
     }
 
     // 授权门（12 §5.8）：验收命令也会出网（如 `npm test` 里装依赖、脚本里 curl）。

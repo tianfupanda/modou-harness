@@ -66,3 +66,17 @@ test('cli: run/plan 已接入 cmd 分发（不是只定义了函数）', () => {
   assert.match(src, /o\.cmd === 'run'\) return await runCmd/, 'runCmd 未被分发调用');
   assert.match(src, /o\.cmd === 'plan'\) return await planCmd/, 'planCmd 未被分发调用');
 });
+test('cli: --help 必须列出 run long（长任务入口）', () => {
+  const help = run(['--help']).out;
+  assert.match(help, /run long <task\.json>/, '长任务入口必须出现在帮助里，否则用户不知道它存在');
+});
+
+test('cli: 有 -C 时子命令参数不能被偏移吃掉（slice(3) 的坑）', () => {
+  const src = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
+  // `-C /tmp/x` 占两个位置，硬编码 slice(3) 会把路径当成子命令。
+  // 这个 bug 在 25 章以 ENOENT 出现过，本次以 EISDIR 复发。
+  assert.match(src, /function afterSubcommand/, '要按名字定位子命令，不能硬编码偏移');
+  const runLine = src.split('\n').find(l => l.includes("o.cmd === 'run'")) ?? '';
+  assert.match(runLine, /afterSubcommand\(/, 'run 分发必须用它');
+  assert.ok(!/slice\(3\)/.test(runLine), 'run 分发不该再用 slice(3)');
+});
