@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-30",
+  "generated": "2026-12-01",
   "files": {
     "docs/00-executive-summary.md": "c85007335497790071d083f01d23d60988a782c866b0bce00ec114973d21faae",
     "docs/01-requirements-and-boundaries.md": "3f763b24b1bb9747f1609f9c37a6711785c833ee668ef840b4560e3a9e4ed200",
@@ -12,6 +12,6 @@
     "docs/08-roadmap.md": "7733aaa65a5efc823af25f42e6f66c630187e4642230102ae02f8625b5153d13",
     "docs/09-risks-and-open-questions.md": "47ee374520d8da7ef3d0ea089d99ab9e382f6855189b4fe5eca268062ec1fca0",
     "docs/12-long-horizon-tasks.md": "c5d75e7ad3ba825475a5d805459dcc532d752f747c499cb58ae987d9c0d232a7",
-    "README.md": "29677023c62c3ceb82d25147a1aa018505e75558a9ab417e5a589ef5d5b9e789"
+    "README.md": "75bd40b626e9f0c8361ed7043d902408e16210a6fe411b831d66726219394d61"
   }
 }

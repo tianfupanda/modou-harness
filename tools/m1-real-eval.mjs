@@ -161,8 +161,23 @@ for (const task of TASKS.slice(0, only)) {
 
   // 4) 让 agent 修
   const run = sh(`node ${MODOU} -C ${root} -p "${task.prompt}" --json`, root, 1800000);
-  let ev = null;
-  try { ev = JSON.parse(run.out.slice(run.out.indexOf('{'))); } catch { /* 解析失败按失败算 */ }
+  // --json 契约：stdout 必须只有一份 JSON（进度走 stderr）。
+  // 但 lib.mjs 在命令非零退出时把 stderr 拼在 stdout **前面**，于是 indexOf('{')
+  // 可能落在错误位置。所以先取**最后一个**以行首 { 开头的块来解析，并在失败时
+  // 记录原因——之前是 catch 里静默忽略，导致 4/21 条记录 agent_ok/tokens 恒为 null，
+  // 成本被低估而看不出来（与 25 章那批"静默失效"同源）。
+  let ev = null, parseErr = null;
+  try {
+    ev = JSON.parse(run.out.slice(run.out.indexOf('{')));
+  } catch (e) {
+    parseErr = `首块解析失败: ${e.message.slice(0, 80)}；stdout 长度 ${run.out.length}，exit ${run.code}`;
+    // 退化尝试：从最后一个行首 "{" 起解析
+    const m = [...run.out.matchAll(/^\{/gm)].pop();
+    if (m) {
+      try { ev = JSON.parse(run.out.slice(m.index)); parseErr = null; }
+      catch (e2) { parseErr += `；末块也失败: ${e2.message.slice(0, 80)}`; }
+    }
+  }
 
   // 5) 恢复隐藏测试后跑门禁
   for (const [t, content] of Object.entries(testSnapshot)) writeFileSync(join(root, t), content);
@@ -183,6 +198,8 @@ for (const task of TASKS.slice(0, only)) {
     ledger: ev?.results?.[0]?.ledger ?? null,
     wall_s: Math.round((Date.now() - t0) / 1000),
     gate_tail: green ? '' : after.out.split('\n').slice(-8).join('\n'),
+    // 解析失败必须留痕：否则 tokens/turns 静默为 null，成本被低估且无从察觉
+    agent_parse_error: parseErr,
   });
   process.stderr.write(`${results.at(-1).pass ? '✓' : '✗'} ${task.id} (${results.at(-1).wall_s}s, ${testCount} 用例, ${results.at(-1).input_tokens} tok)\n`);
 }
@@ -232,6 +249,9 @@ const out = {
   // 与 25 §5.1「有库无入口」同类：算出来没有出口 = 等于没算。
   per_task: perTask,
   unstable_tasks: unstableTasks.map(t => t.id),
+  // 自述 JSON 解析失败的条数。>0 说明成本数字（tokens/turns）不可信，
+  // 但**通过率仍然有效**——判定只看门禁。
+  agent_parse_errors: results.filter(r => r.agent_parse_error).length,
   overall: {
     runs: totalRuns,
     passed: totalPass,

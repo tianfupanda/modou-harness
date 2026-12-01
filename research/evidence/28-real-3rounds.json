@@ -1,0 +1,511 @@
+{
+  "schema": "modou/m1-real-eval/v1",
+  "created_at": "2026-12-01T04:11:33.214Z",
+  "repo": "/home/xiongyan/Projects/open-source/ACEHarness",
+  "model": "DeepSeek-V4.1-Flash-1017",
+  "grader": "仓库自己的 vitest 套件（隐藏测试快照，agent 改测试不算过）",
+  "rounds": 3,
+  "tasks": 21,
+  "passed": 21,
+  "meets": true,
+  "verdict": "MET",
+  "per_task": [
+    {
+      "id": "engcfg-skills-subdir",
+      "runs": 3,
+      "passed": 3,
+      "rate": 1,
+      "wilson95": [
+        0.439,
+        1
+      ],
+      "unstable": false
+    },
+    {
+      "id": "engcfg-shared-dir",
+      "runs": 3,
+      "passed": 3,
+      "rate": 1,
+      "wilson95": [
+        0.439,
+        1
+      ],
+      "unstable": false
+    },
+    {
+      "id": "slash-sdk-strip",
+      "runs": 3,
+      "passed": 3,
+      "rate": 1,
+      "wilson95": [
+        0.439,
+        1
+      ],
+      "unstable": false
+    },
+    {
+      "id": "wfc-entry-bool",
+      "runs": 3,
+      "passed": 3,
+      "rate": 1,
+      "wilson95": [
+        0.439,
+        1
+      ],
+      "unstable": false
+    },
+    {
+      "id": "patchitem-validate",
+      "runs": 3,
+      "passed": 3,
+      "rate": 1,
+      "wilson95": [
+        0.439,
+        1
+      ],
+      "unstable": false
+    },
+    {
+      "id": "selfupd-at-shorthand",
+      "runs": 3,
+      "passed": 3,
+      "rate": 1,
+      "wilson95": [
+        0.439,
+        1
+      ],
+      "unstable": false
+    },
+    {
+      "id": "selfupd-slice-offset",
+      "runs": 3,
+      "passed": 3,
+      "rate": 1,
+      "wilson95": [
+        0.439,
+        1
+      ],
+      "unstable": false
+    }
+  ],
+  "unstable_tasks": [],
+  "overall": {
+    "runs": 21,
+    "passed": 21,
+    "rate": 1,
+    "wilson95": [
+      0.845,
+      1
+    ]
+  },
+  "results": [
+    {
+      "id": "engcfg-skills-subdir",
+      "round": 1,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": null,
+      "tests_passed": 17,
+      "turns": null,
+      "input_tokens": null,
+      "tool_calls": null,
+      "ledger": null,
+      "wall_s": 468,
+      "gate_tail": ""
+    },
+    {
+      "id": "engcfg-shared-dir",
+      "round": 1,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": null,
+      "tests_passed": 17,
+      "turns": null,
+      "input_tokens": null,
+      "tool_calls": null,
+      "ledger": null,
+      "wall_s": 318,
+      "gate_tail": ""
+    },
+    {
+      "id": "slash-sdk-strip",
+      "round": 1,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 3,
+      "turns": 21,
+      "input_tokens": 39445,
+      "tool_calls": 31,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 2,
+        "repeats": 0,
+        "antiPatterns": {
+          "grep_after_graph": 2
+        },
+        "coverageGaps": {}
+      },
+      "wall_s": 213,
+      "gate_tail": ""
+    },
+    {
+      "id": "wfc-entry-bool",
+      "round": 1,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 6,
+      "turns": 27,
+      "input_tokens": 45204,
+      "tool_calls": 30,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 2,
+        "repeats": 0,
+        "antiPatterns": {
+          "grep_after_graph": 1
+        },
+        "coverageGaps": {}
+      },
+      "wall_s": 218,
+      "gate_tail": ""
+    },
+    {
+      "id": "patchitem-validate",
+      "round": 1,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 2,
+      "turns": 17,
+      "input_tokens": 15527,
+      "tool_calls": 24,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 3,
+        "repeats": 0,
+        "antiPatterns": {
+          "grep_after_graph": 1
+        },
+        "coverageGaps": {}
+      },
+      "wall_s": 81,
+      "gate_tail": ""
+    },
+    {
+      "id": "selfupd-at-shorthand",
+      "round": 1,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 4,
+      "turns": 15,
+      "input_tokens": 17688,
+      "tool_calls": 20,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 3,
+        "repeats": 0,
+        "antiPatterns": {},
+        "coverageGaps": {}
+      },
+      "wall_s": 82,
+      "gate_tail": ""
+    },
+    {
+      "id": "selfupd-slice-offset",
+      "round": 1,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 4,
+      "turns": 22,
+      "input_tokens": 50077,
+      "tool_calls": 30,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 4,
+        "repeats": 0,
+        "antiPatterns": {
+          "grep_after_graph": 1
+        },
+        "coverageGaps": {}
+      },
+      "wall_s": 169,
+      "gate_tail": ""
+    },
+    {
+      "id": "engcfg-skills-subdir",
+      "round": 2,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 17,
+      "turns": 20,
+      "input_tokens": 41207,
+      "tool_calls": 29,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 2,
+        "repeats": 0,
+        "antiPatterns": {},
+        "coverageGaps": {}
+      },
+      "wall_s": 203,
+      "gate_tail": ""
+    },
+    {
+      "id": "engcfg-shared-dir",
+      "round": 2,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": null,
+      "tests_passed": 17,
+      "turns": null,
+      "input_tokens": null,
+      "tool_calls": null,
+      "ledger": null,
+      "wall_s": 396,
+      "gate_tail": ""
+    },
+    {
+      "id": "slash-sdk-strip",
+      "round": 2,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 3,
+      "turns": 11,
+      "input_tokens": 15927,
+      "tool_calls": 15,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 3,
+        "repeats": 0,
+        "antiPatterns": {
+          "grep_after_graph": 2
+        },
+        "coverageGaps": {}
+      },
+      "wall_s": 54,
+      "gate_tail": ""
+    },
+    {
+      "id": "wfc-entry-bool",
+      "round": 2,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 6,
+      "turns": 19,
+      "input_tokens": 35187,
+      "tool_calls": 29,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 5,
+        "repeats": 0,
+        "antiPatterns": {},
+        "coverageGaps": {}
+      },
+      "wall_s": 89,
+      "gate_tail": ""
+    },
+    {
+      "id": "patchitem-validate",
+      "round": 2,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 2,
+      "turns": 23,
+      "input_tokens": 34639,
+      "tool_calls": 29,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 3,
+        "repeats": 0,
+        "antiPatterns": {},
+        "coverageGaps": {}
+      },
+      "wall_s": 152,
+      "gate_tail": ""
+    },
+    {
+      "id": "selfupd-at-shorthand",
+      "round": 2,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 4,
+      "turns": 33,
+      "input_tokens": 74100,
+      "tool_calls": 40,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 5,
+        "repeats": 0,
+        "antiPatterns": {
+          "grep_after_graph": 3
+        },
+        "coverageGaps": {}
+      },
+      "wall_s": 344,
+      "gate_tail": ""
+    },
+    {
+      "id": "selfupd-slice-offset",
+      "round": 2,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 4,
+      "turns": 21,
+      "input_tokens": 37964,
+      "tool_calls": 29,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 4,
+        "repeats": 0,
+        "antiPatterns": {},
+        "coverageGaps": {}
+      },
+      "wall_s": 214,
+      "gate_tail": ""
+    },
+    {
+      "id": "engcfg-skills-subdir",
+      "round": 3,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 17,
+      "turns": 28,
+      "input_tokens": 40251,
+      "tool_calls": 34,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 3,
+        "repeats": 0,
+        "antiPatterns": {},
+        "coverageGaps": {}
+      },
+      "wall_s": 250,
+      "gate_tail": ""
+    },
+    {
+      "id": "engcfg-shared-dir",
+      "round": 3,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": null,
+      "tests_passed": 17,
+      "turns": null,
+      "input_tokens": null,
+      "tool_calls": null,
+      "ledger": null,
+      "wall_s": 411,
+      "gate_tail": ""
+    },
+    {
+      "id": "slash-sdk-strip",
+      "round": 3,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 3,
+      "turns": 31,
+      "input_tokens": 61774,
+      "tool_calls": 41,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 5,
+        "repeats": 0,
+        "antiPatterns": {},
+        "coverageGaps": {}
+      },
+      "wall_s": 321,
+      "gate_tail": ""
+    },
+    {
+      "id": "wfc-entry-bool",
+      "round": 3,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 6,
+      "turns": 20,
+      "input_tokens": 37001,
+      "tool_calls": 25,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 3,
+        "repeats": 0,
+        "antiPatterns": {},
+        "coverageGaps": {}
+      },
+      "wall_s": 128,
+      "gate_tail": ""
+    },
+    {
+      "id": "patchitem-validate",
+      "round": 3,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 2,
+      "turns": 14,
+      "input_tokens": 19772,
+      "tool_calls": 21,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 2,
+        "repeats": 0,
+        "antiPatterns": {},
+        "coverageGaps": {}
+      },
+      "wall_s": 73,
+      "gate_tail": ""
+    },
+    {
+      "id": "selfupd-at-shorthand",
+      "round": 3,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 4,
+      "turns": 18,
+      "input_tokens": 23173,
+      "tool_calls": 23,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 3,
+        "repeats": 0,
+        "antiPatterns": {},
+        "coverageGaps": {}
+      },
+      "wall_s": 134,
+      "gate_tail": ""
+    },
+    {
+      "id": "selfupd-slice-offset",
+      "round": 3,
+      "pass": true,
+      "gate_green": true,
+      "agent_ok": true,
+      "tests_passed": 4,
+      "turns": 33,
+      "input_tokens": 62847,
+      "tool_calls": 38,
+      "ledger": {
+        "savedChars": 0,
+        "sentFragments": 4,
+        "repeats": 0,
+        "antiPatterns": {},
+        "coverageGaps": {}
+      },
+      "wall_s": 361,
+      "gate_tail": ""
+    }
+  ]
+}

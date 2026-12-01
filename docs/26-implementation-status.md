@@ -21,7 +21,7 @@
 
 | 能力 | 库 | CLI | 端到端 | 证据 |
 |---|:--:|:--:|:--:|---|
-| 8 个图检索工具（query/node/callers/explore/trace/impact/read/search） | ✅ | ✅ 经 agent 自动调用 | ✅ | 22 章 7/7 |
+| 8 个图检索工具（query/node/callers/explore/trace/impact/read/search） | ✅ | ✅ 经 agent 自动调用 | ✅ | 22 章 7/7；**28 章 3 轮 21/21**，Wilson 下界 0.845 |
 | R1 Read 等价（`n\tline`） | ✅ | — | ✅ | 25 §3 |
 | R2 禁止 grep 复核计数 | ✅ | — | ✅ | `ledger.antiPatterns` |
 | R4 coverage 真实信号 | ✅ | — | ✅ | 190/59 落库 |

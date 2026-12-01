@@ -96,7 +96,8 @@ modou index / org / verify / stats / doctor
 27. [27 授权门](docs/27-approval-gate.md) —— 按能力拒绝出网（R2/R3），一次性 capability；沙箱断网≠显式拒绝
 24. [23 M5 发布准备](docs/23-m5-release.md) —— 启动 p95 90→25ms（.mjs 入口）、体积比分档、图正确性 1.000/0.977（**前两次测量都错了**）
 25. [24 SBOM 与低配验证](docs/24-sbom-lowspec.md) —— CycloneDX 交叉验证（官方工具丢 scope）、4C/8G cgroup 实测三项全过
-28. [29 CI 落地](docs/29-ci-landing.md) —— GitHub Actions 四个 job 在**干净 clone** 里逐条实测；双远端推送；抓到 3 个真问题（其中 1 个是门禁形同虚设）
+28. [28 真实仓库重复评测](docs/28-real-repo-repeat.md) —— 7 任务 × 3 轮 = **21/21**，Wilson 下界 0.845；抓到 1 个静默缺陷（自述 JSON 解析失败不留痕，成本被低估）
+29. [29 CI 落地](docs/29-ci-landing.md) —— GitHub Actions 四个 job **真实跑通**（run #46560969208 全绿）；双远端推送；抓到 3 个真问题（其中 1 个是门禁形同虚设）
 
 ## 图表（专业工具绘制，源文件可改）
 
