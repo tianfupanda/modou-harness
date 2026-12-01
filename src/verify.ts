@@ -38,6 +38,21 @@ export interface VerifyReport {
   /** 基线来源：git=可靠，worktree=无 git 仓库，篡改检测基本失效 */
   baselineSource: 'git' | 'worktree';
   wallMs: number;
+  /**
+   * 判别力：绿是否构得成"改对了"的证据。
+   *
+   * 为什么必须有这个字段：非区分性缺陷（测试没覆盖到根因）下，
+   * **agent 无论改没改对，门禁都是绿的**。此时 ok=true 只说明"测试通过"，
+   * 不说明"问题解决了"。把两者混同 = 在没有证据时声称有证据。
+   *
+   *   'discriminating' 基线红 / 改后绿 —— 绿是证据
+   *   'blind'          基线就绿 —— 绿不是证据（本次没有判别力）
+   *   'unknown'        没拿到基线对照（例如调用方只要一次验证）
+   */
+  discrimination: {
+    verdict: 'discriminating' | 'blind' | 'unknown';
+    reason: string;
+  };
 }
 
 /**
@@ -144,6 +159,36 @@ export function captureBaseline(root: string, files: string[]): Map<string, stri
   return snap;
 }
 
+/**
+ * 把 git HEAD 检出到临时目录，作为「未修复状态」的对照副本。
+ *
+ * 为什么用 `git archive` 而不是 `git checkout-index`：archive 只读、不碰索引、
+ * 不改变用户工作区状态；checkout-index 会污染索引。
+ *
+ * 返回 null 的三种情况都**不是错误**，是"拿不到对照"：
+ *   非 git 仓库 / 无 HEAD（空仓库）/ archive 失败。
+ * 此时调用方应把判别力标为 unknown，而不是猜一个。
+ */
+export function materializeHead(root: string): string | null {
+  const dir = mkdtempSync(join(tmpdir(), 'modou-pristine-src-'));
+  try {
+    // archive 输出 tar 流直接解到 dir：跨平台，且不用自写解析。
+    // 管道必须带 pipefail，否则 git 失败会被 tar 的成功掩盖（本仓库已因此出过事故）。
+    execFileSync('bash', ['-c',
+      `set -o pipefail; git -C ${JSON.stringify(root)} archive HEAD | tar -x -C ${JSON.stringify(dir)}`], {
+      stdio: 'pipe', maxBuffer: 256 << 20,
+    });
+    return dir;
+  } catch {
+    rmSync(dir, { recursive: true, force: true });
+    return null;
+  }
+}
+
+export function discardPristine(dir: string): void {
+  try { rmSync(dir, { recursive: true, force: true }); } catch { /* 清不掉不影响结论 */ }
+}
+
 /** 基线是否来自 git HEAD（false = 篡改检测不可用，报告里必须标出来）。 */
 export function baselineFromGit(root: string): boolean {
   try { execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, stdio: 'pipe' }); return true; } catch { return false; }
@@ -178,6 +223,14 @@ export interface GateOptions {
    *   'never'  不检测（最省，但放弃 flaky 判定）
    */
   flakyPolicy?: 'auto' | 'always' | 'never';
+  /**
+   * 「未修复」状态的源码目录（如 git HEAD 的检出，或注入缺陷后的起点）。
+   * 给定时会额外跑一遍验收，用来算 discrimination：
+   *   pristine 红 + 现在绿 → discriminating（绿是证据）
+   *   pristine 绿          → blind（绿不是证据：这个门禁本来就抓不到这个缺陷）
+   * 不给则 discrimination.verdict = 'unknown'（不假装知道）。
+   */
+  pristineRoot?: string;
 }
 
 export function runGate(
@@ -254,11 +307,81 @@ export function runGate(
     rmSync(iso, { recursive: true, force: true });
   }
 
+  // ③ 判别力：跑一遍「未修复」状态作对照。
+  // 这是回答"绿构不构成证据"的唯一办法——不看 agent 说了什么，看同一个门禁
+  // 在**没修**的时候是什么颜色。基线就绿 ⇒ 这个门禁对当前缺陷是瞎的。
+  const discrimination = computeDiscrimination(commands, opts, gateMobileResult(gates));
+
   return {
     ok: gates.every(g => g.ok), gates, tampered, flaky,
     baselineSource: baselineFromGit(root) ? 'git' : 'worktree',
     wallMs: Date.now() - t0,
+    discrimination,
   };
+}
+
+/** 把 gates 压成"这一轮是否全绿"，只用于判别力比较。 */
+function gateMobileResult(gates: GateResult[]): boolean {
+  return gates.length > 0 && gates.every(g => g.ok);
+}
+
+/**
+ * 判别力判定。
+ *
+ * 语义边界（很重要，容易被误读成"验证失败"）：
+ *   blind **不代表** agent 改错了，只代表**本次门禁证明不了它改对了**。
+ *   这两件事必须分开，否则要么冤枉 agent，要么放过真问题。
+ *
+ * 已知的设计冲突（刻意保留，不是 bug）：
+ *   把 blind 变成 discriminating 的唯一办法是**补一条能抓住缺陷的测试**，
+ *   而补测试要改测试文件，正好撞上规则①（篡改检测）→ 直接判 fail。
+ *   实测：agent 主动补了 mul 的用例，verify 报 `tampered: [test/calc.test.ts]`。
+ *
+ *   取舍是"宁枉勿纵"（2026-12-01 明确）：无法可靠区分"补强断言"与"削弱断言"，
+ *   所以一律拦。代价是 blind 场景下 agent 不能自助，需**人补完测试再复跑**。
+ *   如果将来要放行，判据应是"diff 里没有删除行/没有修改既有断言"，
+ *   但"新增一条不痛不痒的测试"仍能绕过——所以现在不做。
+ */
+function computeDiscrimination(
+  commands: AcceptanceCmd[], opts: GateOptions, nowGreen: boolean,
+): VerifyReport['discrimination'] {
+  if (!opts.pristineRoot) {
+    return { verdict: 'unknown', reason: '未提供未修复状态作对照，无法判断绿的证据力' };
+  }
+  if (!nowGreen) {
+    // 现在就是红的，谈"绿的证据力"没有意义
+    return { verdict: 'unknown', reason: '当前验证未通过，判别力不适用' };
+  }
+
+  const iso = mkdtempSync(join(tmpdir(), 'modou-pristine-'));
+  try {
+    cpSync(opts.pristineRoot, iso, {
+      recursive: true,
+      filter: (s) => !/(^|\/)(node_modules|\.git|\.codegraph|\.modou)(\/|$)/.test(s),
+    });
+    try {
+      const nm = join(opts.pristineRoot, 'node_modules');
+      if (existsSync(nm)) cpSync(nm, join(iso, 'node_modules'), { recursive: true, dereference: false, errorOnExist: false, force: true });
+    } catch { /* 同 ②：依赖不可复制时让测试自己报错 */ }
+
+    for (const c of commands) {
+      const before = execClean(iso, c.cmd, opts);
+      const counts = parseTestCounts(before.out);
+      // 与主 gate 同一套判绿标准，否则比较不成立
+      const pristineGreen =
+        before.code === c.expect_exit && counts !== null &&
+        counts.fail === 0 && counts.skip === 0 && counts.pass > 0;
+      if (pristineGreen) {
+        return {
+          verdict: 'blind',
+          reason: `未修复状态下该门禁已通过（${counts!.pass} 个用例）——绿不构成"改对了"的证据`,
+        };
+      }
+    }
+    return { verdict: 'discriminating', reason: '未修复状态下门禁为红，修复后转绿——绿是证据' };
+  } finally {
+    rmSync(iso, { recursive: true, force: true });
+  }
 }
 
 /** 干净环境执行：env -i 白名单，禁 CI/SKIP/NODE_ENV 逃逸（12 §5.5 ③）。 */

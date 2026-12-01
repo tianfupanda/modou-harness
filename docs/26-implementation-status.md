@@ -29,6 +29,7 @@
 | R6 新鲜度 | ✅ | — | ✅ | `freshness` |
 | 内容寻址去重 | ✅ | — | ✅ | `sentFragments` |
 | coverage_gap 落库 | ✅ | ✅ `modou stats` | ✅ | `.modou/modou.db` |
+| **判别力（绿≠证据）** | ✅ | ✅ `modou verify` 警告 | ✅ | 30 章：blind/discriminating/unknown 三分；探针 3/3 |
 | **Framework Pack** | ❌ 不做 | — | — | 上游已内置 react/tanstack-router 检测（实测），自研会重复 |
 | 精确层 tsc sidecar | ❌ | — | — | 未做 |
 

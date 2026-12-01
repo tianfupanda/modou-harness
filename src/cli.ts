@@ -434,7 +434,7 @@ async function orgCmd(cwd: string, argv: string[]): Promise<ExitCode> {
  * 退出码：0 全绿；1 有门禁失败。
  */
 async function verifyCmd(cwd: string, argv: string[]): Promise<ExitCode> {
-  const { runGate, captureBaseline, listGuardedFiles } = await import('./verify.ts');
+  const { runGate, captureBaseline, listGuardedFiles, materializeHead, discardPristine } = await import('./verify.ts');
   const commands = await loadAcceptance(cwd, argv);
   if (!commands.length) {
     process.stderr.write('没有验收命令。用 --cmd "npm test" 或写 .modou/accept.json：\n  {"commands":[{"cmd":"npm test","expect_exit":0}]}\n');
@@ -442,7 +442,16 @@ async function verifyCmd(cwd: string, argv: string[]): Promise<ExitCode> {
   }
   const guarded = listGuardedFiles(cwd);
   const baseline = captureBaseline(cwd, guarded);
-  const report = runGate(cwd, commands, baseline, { sandbox: process.env.MODOU_NO_SANDBOX !== '1' });
+  // 判别力对照：git HEAD = "agent 改动之前"的状态
+  const pristine = materializeHead(cwd);
+  let report;
+  try {
+    report = runGate(cwd, commands, baseline, {
+      sandbox: process.env.MODOU_NO_SANDBOX !== '1', pristineRoot: pristine ?? undefined,
+    });
+  } finally {
+    if (pristine) discardPristine(pristine);
+  }
   for (const g of report.gates) {
     process.stdout.write(`${g.ok ? '\x1b[32m✓\x1b[0m' : '\x1b[31m✗\x1b[0m'} ${g.cmd}\n     ${g.reason}\n`);
     if (g.tests) process.stdout.write(`     用例：pass=${g.tests.pass} fail=${g.tests.fail} skip=${g.tests.skip}\n`);
@@ -454,6 +463,18 @@ async function verifyCmd(cwd: string, argv: string[]): Promise<ExitCode> {
     process.stdout.write('\n⚠ 无 git 基线：篡改检测退化为"自证"，结论不可信。请在 git 仓库里验证，或先 commit。\n');
   }
   process.stdout.write(`\n${report.ok ? '验证通过' : '验证失败'}（${(report.wallMs / 1000).toFixed(1)}s，受保护文件 ${guarded.length} 个，基线=${report.baselineSource}）\n`);
+
+  // 判别力：绿 ≠ 证据。不说这句话，用户会把"测试绿了"读成"问题解决了"。
+  // 注意：blind 不代表 agent 改错了，只代表**本次门禁证明不了它改对了**。
+  const d = report.discrimination;
+  if (d.verdict === 'blind') {
+    process.stdout.write(
+      `\n⚠ 判别力不足（blind）：${d.reason}\n`
+      + '   含义：这个门禁对本次改动是"瞎"的——通过只说明测试过了，不说明缺陷被修复。\n'
+      + '   建议：补一条能在未修复时就失败的测试，再复跑验证。\n');
+  } else if (d.verdict === 'unknown') {
+    process.stdout.write(`\n? 判别力未知：${d.reason}\n`);
+  }
   return report.ok ? 0 : 1;
 }
 

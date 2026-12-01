@@ -38,7 +38,16 @@ export interface RunResult {
    * 关键语义：agent 说"我做完了"（ok=true）与"独立验证通过"（verify.ok=true）是**两件事**，
    * 前者是自述，后者是证据。调用方决定以哪个为准。
    */
-  verify?: { ok: boolean; reason: string; baselineSource: 'git' | 'worktree' };
+  verify?: {
+    ok: boolean;
+    reason: string;
+    baselineSource: 'git' | 'worktree';
+    /**
+     * 绿构不构成"改对了"的证据。'blind' 表示这个门禁对本次改动是瞎的——
+     * 此时 ok=true 只能说"测试通过了"，不能说"问题解决了"。
+     */
+    discrimination: { verdict: 'discriminating' | 'blind' | 'unknown'; reason: string };
+  };
 }
 
 function systemPrompt(hasGraph: boolean, skillSection = ''): string {
@@ -230,20 +239,34 @@ export class Session {
     this.ev.onVerifyStart?.();
     this.ev.onStatus?.('VERIFYING');
     try {
-      const { runGate, captureBaseline, listGuardedFiles } = await import('./verify.ts');
+      const { runGate, captureBaseline, listGuardedFiles, materializeHead } = await import('./verify.ts');
       const guarded = listGuardedFiles(this.ctx.root);
       const baseline = captureBaseline(this.ctx.root, guarded);
-      const rep = runGate(this.ctx.root, this.verifyCfg.commands, baseline, { sandbox: this.verifyCfg.sandbox });
+      // 判别力对照：把 git HEAD（agent 动手前的状态）检出到临时目录。
+      // 拿不到就传 undefined —— runGate 会返回 'unknown'，不假装知道。
+      const pristine = materializeHead(this.ctx.root);
+      let rep;
+      try {
+        rep = runGate(this.ctx.root, this.verifyCfg.commands, baseline, {
+          sandbox: this.verifyCfg.sandbox, pristineRoot: pristine ?? undefined,
+        });
+      } finally {
+        if (pristine) (await import('./verify.ts')).discardPristine(pristine);
+      }
       const failed = rep.gates.filter(g => !g.ok);
       const reason = rep.ok
         ? rep.gates.map(g => `${g.cmd}: ${g.reason}`).join('；')
         : failed.map(g => `${g.cmd}: ${g.reason}`).join('；');
-      const out = { ok: rep.ok, reason, baselineSource: rep.baselineSource };
+      // 判别力必须进结果：否则调用方只看到 ok=true，无从知道"绿是不是证据"
+      const out = { ok: rep.ok, reason, baselineSource: rep.baselineSource, discrimination: rep.discrimination };
       this.ev.onVerifyResult?.({ ok: out.ok, reason: out.reason });
       return out;
     } catch (e) {
       // 验证器自己崩了不能当成"通过"——那是把故障当绿灯。
-      const out = { ok: false, reason: `验证器异常：${(e as Error).message}`, baselineSource: 'worktree' as const };
+      const out = {
+        ok: false, reason: `验证器异常：${(e as Error).message}`, baselineSource: 'worktree' as const,
+        discrimination: { verdict: 'unknown' as const, reason: '验证器异常，无法判定判别力' },
+      };
       this.ev.onVerifyResult?.({ ok: false, reason: out.reason });
       return out;
     }

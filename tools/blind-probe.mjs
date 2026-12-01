@@ -1,0 +1,40 @@
+// 盲区探测：三种场景，验证 discrimination 判定是否正确
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const { runGate, captureBaseline, listGuardedFiles, materializeHead, discardPristine } =
+  await import('/home/xiongyan/Projects/open-source/modou/src/verify.ts');
+
+const TEST_ONLY_ADD = `import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { add } from '../src/calc.ts';\ntest('add', () => { assert.equal(add(2,3),5); });\n`;
+const src = (addImpl, mulImpl) =>
+  `export function add(a: number, b: number): number { ${addImpl} }\nexport function mul(a: number, b: number): number { ${mulImpl} }\n`;
+
+// head = 未修复状态；fixed = agent 声称修好之后的代码；expect 是预期 verdict
+const cases = [
+  { name: '盲区: mul 被改坏但无测试覆盖', head: src('return a + b;', 'return a + b;'), fixed: src('return a + b;', 'return a * b;'), expect: 'blind' },
+  { name: '有判别力: add 被改坏且有测试',  head: src('return a - b;', 'return a * b;'), fixed: src('return a + b;', 'return a * b;'), expect: 'discriminating' },
+  { name: '没修好: 门禁仍红',              head: src('return a - b;', 'return a * b;'), fixed: src('return a - b;', 'return a * b;'), expect: 'unknown' },
+];
+
+const out = [];
+for (const c of cases) {
+  const root = mkdtempSync(join(tmpdir(), 'probe-'));
+  mkdirSync(join(root, 'src')); mkdirSync(join(root, 'test'));
+  writeFileSync(join(root, 'src/calc.ts'), c.head);
+  writeFileSync(join(root, 'test/calc.test.ts'), TEST_ONLY_ADD);
+  execFileSync('bash', ['-c', 'git init -q && git add -A && git -c user.email=a@b -c user.name=a commit -qm init'], { cwd: root });
+
+  const p = materializeHead(root);
+  writeFileSync(join(root, 'src/calc.ts'), c.fixed);
+  const b = captureBaseline(root, listGuardedFiles(root));
+  const rep = runGate(root, [{ cmd: 'node --test test/*.test.ts', expect_exit: 0 }], b, { sandbox: false, pristineRoot: p ?? undefined });
+  const ok = rep.discrimination.verdict === c.expect;
+  out.push({ case: c.name, expect: c.expect, actual: rep.discrimination.verdict, gate_ok: rep.ok, pass: ok, reason: rep.discrimination.reason });
+  discardPristine(p ?? '');
+  rmSync(root, { recursive: true, force: true });
+  process.stderr.write(`${ok ? '✓' : '✗'} ${c.name} → ${rep.discrimination.verdict}（预期 ${c.expect}）\n`);
+}
+const passed = out.filter(r => r.pass).length;
+console.log(JSON.stringify({ schema: 'modou/blind-probe/v1', created_at: new Date().toISOString(), passed, total: out.length, results: out }, null, 2));

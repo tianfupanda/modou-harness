@@ -1,0 +1,32 @@
+{
+  "schema": "modou/blind-probe/v1",
+  "created_at": "2026-12-01T04:35:28.986Z",
+  "passed": 3,
+  "total": 3,
+  "results": [
+    {
+      "case": "盲区: mul 被改坏但无测试覆盖",
+      "expect": "blind",
+      "actual": "blind",
+      "gate_ok": true,
+      "pass": true,
+      "reason": "未修复状态下该门禁已通过（1 个用例）——绿不构成\"改对了\"的证据"
+    },
+    {
+      "case": "有判别力: add 被改坏且有测试",
+      "expect": "discriminating",
+      "actual": "discriminating",
+      "gate_ok": true,
+      "pass": true,
+      "reason": "未修复状态下门禁为红，修复后转绿——绿是证据"
+    },
+    {
+      "case": "没修好: 门禁仍红",
+      "expect": "unknown",
+      "actual": "unknown",
+      "gate_ok": false,
+      "pass": true,
+      "reason": "当前验证未通过，判别力不适用"
+    }
+  ]
+}
