@@ -1,0 +1,162 @@
+{
+  "schema": "modou/sd-estimate/v1",
+  "created_at": "2026-12-01T16:55:21.237Z",
+  "purpose": "estimate sd of paired log(token_B/token_A) for longrun vs single-agent; NOT an effect test",
+  "arms": {
+    "A": "modou -p（单 agent）",
+    "B": "modou run long（里程碑 + 注入块 + 检查点）"
+  },
+  "task_set": "tools/m1-real-eval.mjs 的 7 个 DISCRIMINATING 任务（借用）",
+  "n": 12,
+  "requests": 24,
+  "stats": {
+    "mean_log_ratio": -1.1891,
+    "geomean_ratio": 0.304,
+    "sd_log_ratio": 0.4442,
+    "sd_ci95": [
+      0.3147,
+      0.7565
+    ],
+    "ci_width_ratio": 2.404,
+    "old_sd_assumed": 1.087,
+    "sd_ratio_vs_old": 0.409
+  },
+  "implied_n_for_phase1": {
+    "at_point_estimate": 10,
+    "at_ci_high": 28
+  },
+  "pairs": [
+    {
+      "id": "engcfg-skills-subdir",
+      "round": 1,
+      "a_tokens": 71304,
+      "b_tokens": 24172,
+      "a_ok": true,
+      "b_ok": true,
+      "log_ratio": -1.0818,
+      "ratio": 0.339,
+      "wall_s": 190
+    },
+    {
+      "id": "slash-sdk-strip",
+      "round": 1,
+      "a_tokens": 50384,
+      "b_tokens": 15091,
+      "a_ok": true,
+      "b_ok": true,
+      "log_ratio": -1.2056,
+      "ratio": 0.3,
+      "wall_s": 98
+    },
+    {
+      "id": "wfc-entry-bool",
+      "round": 1,
+      "a_tokens": 105834,
+      "b_tokens": 17041,
+      "a_ok": true,
+      "b_ok": true,
+      "log_ratio": -1.8262,
+      "ratio": 0.161,
+      "wall_s": 408
+    },
+    {
+      "id": "patchitem-validate",
+      "round": 1,
+      "a_tokens": 45768,
+      "b_tokens": 21819,
+      "a_ok": true,
+      "b_ok": true,
+      "log_ratio": -0.7408,
+      "ratio": 0.477,
+      "wall_s": 83
+    },
+    {
+      "id": "selfupd-at-shorthand",
+      "round": 1,
+      "a_tokens": 52244,
+      "b_tokens": 22589,
+      "a_ok": true,
+      "b_ok": true,
+      "log_ratio": -0.8385,
+      "ratio": 0.432,
+      "wall_s": 158
+    },
+    {
+      "id": "selfupd-slice-offset",
+      "round": 1,
+      "a_tokens": 90347,
+      "b_tokens": 12326,
+      "a_ok": true,
+      "b_ok": true,
+      "log_ratio": -1.9919,
+      "ratio": 0.136,
+      "wall_s": 196
+    },
+    {
+      "id": "engcfg-skills-subdir",
+      "round": 2,
+      "a_tokens": 74474,
+      "b_tokens": 24620,
+      "a_ok": true,
+      "b_ok": true,
+      "log_ratio": -1.1069,
+      "ratio": 0.331,
+      "wall_s": 267
+    },
+    {
+      "id": "slash-sdk-strip",
+      "round": 2,
+      "a_tokens": 91784,
+      "b_tokens": 20835,
+      "a_ok": true,
+      "b_ok": true,
+      "log_ratio": -1.4828,
+      "ratio": 0.227,
+      "wall_s": 284
+    },
+    {
+      "id": "wfc-entry-bool",
+      "round": 2,
+      "a_tokens": 57402,
+      "b_tokens": 34027,
+      "a_ok": true,
+      "b_ok": true,
+      "log_ratio": -0.5229,
+      "ratio": 0.593,
+      "wall_s": 328
+    },
+    {
+      "id": "patchitem-validate",
+      "round": 2,
+      "a_tokens": 33074,
+      "b_tokens": 15304,
+      "a_ok": true,
+      "b_ok": true,
+      "log_ratio": -0.7706,
+      "ratio": 0.463,
+      "wall_s": 58
+    },
+    {
+      "id": "selfupd-at-shorthand",
+      "round": 2,
+      "a_tokens": 93108,
+      "b_tokens": 26669,
+      "a_ok": true,
+      "b_ok": true,
+      "log_ratio": -1.2503,
+      "ratio": 0.286,
+      "wall_s": 332
+    },
+    {
+      "id": "selfupd-slice-offset",
+      "round": 2,
+      "a_tokens": 77408,
+      "b_tokens": 18130,
+      "a_ok": true,
+      "b_ok": true,
+      "log_ratio": -1.4515,
+      "ratio": 0.234,
+      "wall_s": 333
+    }
+  ]
+}

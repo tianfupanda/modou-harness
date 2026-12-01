@@ -107,6 +107,7 @@ modou index / org / verify / stats / doctor
 36. [36 影子 ref 检查点](docs/36-checkpoint.md) —— 临时 index + commit-tree，**不碰 HEAD/暂存区/hook**；48 次快照副作用为零；抓到「测试与实现共享事实来源」的假绿
 37. [37 里程碑执行器](docs/37-milestone-executor.md) —— LongRun 原本**只验不跑**（0 处 streamMessage），阶段 1 配对因此不成立；补 `intent` + `modou run long`，真模型跑通
 38. [38 方差不确定性](docs/38-power-uncertainty.md) —— n=57 只对应「方差已知」，而 sd 来自 12 个样本、自身 CI 宽 2.4×；n 实际应为 57–164。**更根本：那个 sd 测的是图 vs grep，不是有/无 longrun**
+39. [39 实测 longrun 的 sd](docs/39-sd-estimate.md) —— n=12 对真跑：**sd=0.444**（旧假设 1.087 的 2.44 倍偏大），阶段 1 的 n 从 164 降到 10–28；B 臂省 70% token 且两臂 12/12 全过
 
 ## 图表（专业工具绘制，源文件可改）
 
