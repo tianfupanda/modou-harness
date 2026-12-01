@@ -12,6 +12,7 @@
 // 用法：node tools/blind-attribution.mjs <blind-eval.json> <coverage-dir>
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { wilson95 } from './lib.mjs';
 
 const [,, evalPath, covDir] = process.argv;
 if (!evalPath || !covDir) {
@@ -51,14 +52,7 @@ function readCoverage(dir, srcPrefix) {
 const srcPrefix = 'src/';
 const cov = readCoverage(covDir, srcPrefix);
 
-// Wilson CI
-const wilson = (k, n) => {
-  if (!n) return null;
-  const z = 1.959963984540054, p = k / n, d = 1 + (z * z) / n;
-  const c = p + (z * z) / (2 * n);
-  const s = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n));
-  return [+((c - s) / d).toFixed(3), +((c + s) / d).toFixed(3)];
-};
+const wilson = wilson95;
 
 const blind = data.results.filter(r => r.actual_kind === 'non_discriminating' && !r.skip);
 const disc = data.results.filter(r => r.actual_kind === 'discriminating' && !r.skip);

@@ -5,3 +5,21 @@ export function verdict(passed: number, total: number, threshold: number): {
   reason: 'NO_VALID_SAMPLES' | 'MET' | 'BELOW_THRESHOLD';
   detail: string;
 };
+
+/** Wilson 95% 区间；0 样本返回 null（不假装知道） */
+export function wilson95(k: number, n: number): [number, number] | null;
+
+/** 比例的三件套：点估计 + 置信区间 + 达标判定 */
+export function proportion(k: number, n: number, threshold: number): {
+  passed: number;
+  total: number;
+  rate: number | null;
+  wilson95: [number, number] | null;
+  threshold: number;
+  meets: boolean;
+  verdict: 'NO_VALID_SAMPLES' | 'MET' | 'BELOW_THRESHOLD';
+  detail: string;
+  /** n < 10：点估计不足以支撑"稳定"的结论 */
+  smallSample: boolean;
+  caution?: string;
+};

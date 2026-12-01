@@ -3,7 +3,7 @@
 // 而评测脚本出错比产品代码出错更危险——它会让错误的实验看起来可信。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sh, verdict } from '../tools/lib.mjs';
+import { sh, verdict, wilson95, proportion } from '../tools/lib.mjs';
 
 // ── pipefail：管道不能掩盖上游失败 ───────────────────────────
 test('sh: 管道尾部成功不能掩盖上游失败（vitest | tail 事故）', () => {
@@ -52,4 +52,48 @@ test('verdict: 说明里给出分子分母，能复算', () => {
   const v = verdict(1, 2, 0.8);
   assert.match(v.detail, /1\/2/);
   assert.match(v.detail, /≥2/);
+});
+
+// ── proportion / wilson95：统计口径的单一来源 ──────────────────
+// 这三组数散在各脚本里曾导致同一个实验报不同结论（m1-eval 裸比例、
+// m1-real-eval Wilson）。统一后必须逐个锁住语义，否则会悄悄漂回去。
+
+test('wilson95: 与教科书值一致（公式没写错）', () => {
+  // 标准 Wilson 区间：3/3 → [0.439, 1]；7/7 → [0.646, 1]
+  assert.deepEqual(wilson95(3, 3), [0.439, 1]);
+  assert.deepEqual(wilson95(7, 7), [0.646, 1]);
+  // 0/0 不假装知道
+  assert.equal(wilson95(0, 0), null);
+});
+
+test('wilson95: 区间必须落在 [0,1] 内（正态近似会越界，Wilson 不会）', () => {
+  for (const [k, n] of [[0, 3], [1, 3], [2, 3], [3, 3], [0, 1], [1, 1], [17, 40]]) {
+    const ci = wilson95(k, n);
+    assert.ok(ci, `${k}/${n} 不该返回 null`);
+    assert.ok(ci[0] >= 0 && ci[0] <= 1, `${k}/${n} 下界 ${ci[0]} 越界`);
+    assert.ok(ci[1] >= 0 && ci[1] <= 1, `${k}/${n} 上界 ${ci[1]} 越界`);
+    assert.ok(ci[0] <= ci[1], `${k}/${n} 下界大于上界`);
+  }
+});
+
+test('proportion: n 小的时候必须标 smallSample，不许让 3/3 看起来像"稳定"', () => {
+  const small = proportion(3, 3, 0.8);
+  assert.equal(small.rate, 1, '点估计是 1');
+  assert.equal(small.smallSample, true, '但 n=3 必须标小样本');
+  assert.ok(small.caution, '且必须给出警告文案');
+  assert.equal(small.wilson95?.[0], 0.439, '区间下界暴露真实可信度');
+
+  const big = proportion(30, 40, 0.8);
+  assert.equal(big.smallSample, false);
+  assert.equal(big.caution, undefined);
+  assert.ok((big.wilson95?.[0] ?? 0) > 0.5, 'n=40 时下界明显更高');
+});
+
+test('proportion: 0 个样本时三个字段一致指向"无结论"', () => {
+  const p = proportion(0, 0, 0.8);
+  assert.equal(p.rate, null);
+  assert.equal(p.wilson95, null);
+  assert.equal(p.meets, false);
+  assert.equal(p.verdict, 'NO_VALID_SAMPLES');
+  assert.equal(p.smallSample, false, 'n=0 不是"小样本"，是"无样本"');
 });

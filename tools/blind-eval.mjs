@@ -20,6 +20,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, cpSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { wilson95, proportion } from './lib.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
 const arg = (n, d) => {
@@ -302,14 +303,8 @@ const locByKind = (k) => {
   return { passed: ok, total: cs.length, rate: cs.length ? +(ok / cs.length).toFixed(3) : null, wilson95: wilson(ok, cs.length) };
 };
 
-// Wilson 95% CI：小样本比例的唯一诚实表示
-const wilson = (k, n) => {
-  if (!n) return null;
-  const z = 1.959963984540054, p = k / n, d = 1 + (z * z) / n;
-  const c = p + (z * z) / (2 * n);
-  const s = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n));
-  return [+((c - s) / d).toFixed(3), +((c + s) / d).toFixed(3)];
-};
+// Wilson / 比例统一走 lib.mjs（口径单一来源）
+const wilson = wilson95;
 
 const out = {
   schema: 'modou/blind-eval/v1',

@@ -185,6 +185,41 @@ check('m1-real-eval 的任务集与已验证变异清单一致', () => {
   return true;
 });
 
+// 19) README 的章节索引必须按编号升序
+//     （手工插新章节时挂错位置已发生三次：31/32/33 各一次）
+check('README 章节索引按编号升序', () => {
+  const readme = read('README.md');
+  const nums = [...readme.matchAll(/^(\d+)\.\s+\[/gm)].map(m => Number(m[1]));
+  if (nums.length < 3) return true;   // 还没建索引，不算错
+  const bad = [];
+  for (let i = 1; i < nums.length; i++) {
+    if (nums[i] < nums[i - 1]) bad.push(`${nums[i - 1]} 后面是 ${nums[i]}`);
+  }
+  return bad.length ? `顺序错乱：${bad.join(', ')}` : true;
+});
+
+// 18) 通过率口径必须走 lib.mjs，不许各脚本自己写一份 Wilson / 裸比例
+//     （m1-eval 曾报裸比例、m1-real-eval 报 Wilson，同一个实验两个口径）
+check('评测脚本的通过率统一走 lib.mjs', () => {
+  const hits = [];
+  for (const f of files('tools', /\.mjs$/)) {
+    if (f.endsWith('lib.mjs')) continue;
+    const src = read(f);
+    // 自己实现 Wilson：必须同时出现 z 常数**和** Wilson 的特征式，
+    // 只查常数会误报功效分析（power-longrun.mjs 也用 1.96 算 sample size，
+    // 那是另一回事，不该统一到 wilson95）。
+    if (/1\.9599\d*/.test(src) && /wilson|Math\.sqrt\(\s*p\s*\*\s*\(1\s*-\s*p\)/i.test(src)) {
+      hits.push(`${f}: 自己实现了 Wilson（应用 lib.mjs 的 wilson95）`);
+    }
+    // 裸比例：算 rate 但文件里既没 wilson95 也没 proportion
+    if (/\bpass(ed)?\s*\/\s*[a-zA-Z_$][\w$]*\.length/.test(src)
+        && !/wilson95|proportion/.test(src)) {
+      hits.push(`${f}: 报裸比例但没有置信区间（应用 lib.mjs 的 proportion）`);
+    }
+  }
+  return hits.length ? hits.join(' | ') : true;
+});
+
 // 17) 「当前状态」类文档里的用例数必须与实测一致。
 //
 // 为什么只查少数几个文件：18/19/21/29 章是**历史记录**，写的是当时的数字

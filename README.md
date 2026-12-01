@@ -91,17 +91,18 @@ modou index / org / verify / stats / doctor
 21. [20 异构任务与任务数扫参](docs/20-task-count-sweep.md) —— N=8 墙钟 1.03×/1.13×，N≤4 明显更贵；**阈值应改为"独立任务数 ≥8"**
 22. [21 Skill 系统](docs/21-skill-system.md) —— 用真实上游格式验证；**05 章三条预算假设与真实生态不符**
 23. [22 真实仓库评测](docs/22-real-repo-eval.md) —— 7 任务跨 5 模块全过；**又抓到 3 个 harness bug，1/2→7/7 主要是修工具**
+23. [23 M5 发布准备](docs/23-m5-release.md) —— 启动 p95 90→25ms（.mjs 入口）、体积比分档、图正确性 1.000/0.977（**前两次测量都错了**）
+24. [24 SBOM 与低配验证](docs/24-sbom-lowspec.md) —— CycloneDX 交叉验证（官方工具丢 scope）、4C/8G cgroup 实测三项全过
 25. [25 功能核对](docs/25-feature-audit.md) —— 11 项声称逐项验证；发现 plan/run/resume 有库无 CLI 入口
 26. [26 实现状态口径](docs/26-implementation-status.md) —— **先读这一页**：三档状态定义 + 全局状态表
 27. [27 授权门](docs/27-approval-gate.md) —— 按能力拒绝出网（R2/R3），一次性 capability；沙箱断网≠显式拒绝
-24. [23 M5 发布准备](docs/23-m5-release.md) —— 启动 p95 90→25ms（.mjs 入口）、体积比分档、图正确性 1.000/0.977（**前两次测量都错了**）
-25. [24 SBOM 与低配验证](docs/24-sbom-lowspec.md) —— CycloneDX 交叉验证（官方工具丢 scope）、4C/8G cgroup 实测三项全过
 28. [28 真实仓库重复评测](docs/28-real-repo-repeat.md) —— 7 任务 × 3 轮 = **21/21**，Wilson 下界 0.845；抓到 1 个静默缺陷（自述 JSON 解析失败不留痕，成本被低估）
 29. [29 CI 落地](docs/29-ci-landing.md) —— GitHub Actions 四个 job **真实跑通**（run #46560969208 全绿）；双远端推送；抓到 3 个真问题（其中 1 个是门禁形同虚设）
 30. [30 判别力](docs/30-discrimination.md) —— **绿是不是证据**：`discrimination` 三分（discriminating/blind/unknown）；blind 时定位"改了但从没被执行"的行（只报位置，不编断言内容）
 31. [31 盲区实验](docs/31-blind-eval.md) —— **双向随机采样 n=40**：盲区识别 26/26（下界 0.871）、误报 14/14（下界 0.785）；定位分两类：未执行分支 13/13，执行过无断言 **0/13**（结构性限制）；零 token 成本
 32. [32 盲区归因](docs/32-blind-attribution.md) —— 盲区精确 50/50 来自「没执行」与「无断言」（两次采样一致）；**覆盖率梯度结论在重采样后不成立**，保留了这次自我修正
 33. [33 断言分析](docs/33-assertion-analysis.md) —— 把 unasserted 再拆 4 类；**in-assert 类（断言在但没测边界）**最有价值，据此补上 planner 边界测试并验证能抓住变异
+34. [34 eval 模块](docs/34-eval-module.md) —— 统计口径单一来源：`proportion()` 一次给全点估计/Wilson CI/小样本警告；4 个脚本统一；lint #18 防止漂回
 
 ## 图表（专业工具绘制，源文件可改）
 

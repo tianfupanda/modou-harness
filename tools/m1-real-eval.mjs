@@ -6,7 +6,7 @@
 // 「改坏了别的用例」才算失败——这才是 M1 退出标准原本的意思。
 //
 // 安全：只操作 /tmp 下的副本，绝不碰用户仓库。
-import { sh, verdict as _verdict } from './lib.mjs';
+import { sh, verdict as _verdict, wilson95, proportion } from './lib.mjs';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -204,9 +204,12 @@ for (const task of TASKS.slice(0, only)) {
   process.stderr.write(`${results.at(-1).pass ? '✓' : '✗'} ${task.id} (${results.at(-1).wall_s}s, ${testCount} 用例, ${results.at(-1).input_tokens} tok)\n`);
 }
 
+// 通过率门槛：单一来源，避免各脚本各写一个 0.8
+const THRESHOLD = 0.8;
+
 const valid = results.filter(r => !r.skip);
 const passed = valid.filter(r => r.pass).length;
-const v = _verdict(passed, valid.length, 0.8);
+const v = _verdict(passed, valid.length, THRESHOLD);
 
 // 按任务聚合：单轮是点估计，多轮才能看稳定性
 const byTask = {};
@@ -214,19 +217,13 @@ for (const r of valid) {
   const b = byTask[r.id] ??= { id: r.id, n: 0, pass: 0, runs: [] };
   b.n++; b.pass += r.pass ? 1 : 0; b.runs.push(r.pass ? 1 : 0);
 }
-// Wilson 95% CI（比例的小样本标准做法，二项正态近似在 n 小时不可靠）
-const wilson = (k, n) => {
-  if (!n) return null;
-  const z = 1.959963984540054, p = k / n;
-  const d = 1 + z * z / n;
-  const c = p + z * z / (2 * n);
-  const s = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n));
-  return [+((c - s) / d).toFixed(3), +((c + s) / d).toFixed(3)];
-};
+// 口径统一走 lib.mjs 的 proportion（点估计 + Wilson + 小样本警告一次给全）。
+// 之前这里是裸比例 + 裸 wilson，缺 smallSample 标记：
+// 3 轮全过时 rate=1.0 看起来完美，实际 Wilson 下界只有 0.439。
 const perTask = Object.values(byTask).map(b => ({
-  id: b.id, runs: b.n, passed: b.pass,
-  rate: +(b.pass / b.n).toFixed(3),
-  wilson95: wilson(b.pass, b.n),
+  id: b.id,
+  ...proportion(b.pass, b.n, THRESHOLD),
+  runs: b.n,
   unstable: b.pass > 0 && b.pass < b.n,   // 有时过有时不过 = 不稳定
 }));
 const unstableTasks = perTask.filter(t => t.unstable);
@@ -253,10 +250,10 @@ const out = {
   // 但**通过率仍然有效**——判定只看门禁。
   agent_parse_errors: results.filter(r => r.agent_parse_error).length,
   overall: {
+    ...proportion(totalPass, totalRuns, THRESHOLD),
     runs: totalRuns,
-    passed: totalPass,
-    rate: totalRuns ? +(totalPass / totalRuns).toFixed(3) : null,
-    wilson95: wilson(totalPass, totalRuns),
+    // 注意：overall.meets 在这里含义不同——它按"每次运行"算门槛，
+    // 与顶层 meets（按任务算）不是一回事。两个都报，让读者自己选口径。
   },
   results,
 };

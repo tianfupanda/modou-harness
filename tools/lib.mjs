@@ -40,3 +40,57 @@ export function verdict(passed, total, threshold) {
   const need = Math.ceil(total * threshold);
   return { meets: passed >= need, reason: passed >= need ? 'MET' : 'BELOW_THRESHOLD', detail: `${passed}/${total} 需 ≥${need}` };
 }
+
+/**
+ * Wilson 95% 置信区间（比例的小样本标准做法）。
+ *
+ * 为什么不用正态近似：n 小时它给出的区间会越过 [0,1]（3/3 时上界 >1），
+ * 而且 0/n 和 n/n 的区间宽度会退化为 0——正好是最需要区间的时候最失真。
+ *
+ * 已用教科书值校验：wilson(3,3) = [0.439, 1]、wilson(7,7) = [0.646, 1]。
+ * @returns {[number, number] | null} 0 个样本时返回 null（不假装知道）
+ */
+export function wilson95(k, n) {
+  if (!n || n <= 0) return null;
+  const z = 1.959963984540054;
+  const p = k / n;
+  const d = 1 + (z * z) / n;
+  const c = p + (z * z) / (2 * n);
+  const s = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n));
+  return [+((c - s) / d).toFixed(3), +((c + s) / d).toFixed(3)];
+}
+
+/**
+ * 一次给全"比例"该有的三个东西：点估计、置信区间、达标判定。
+ *
+ * 为什么统一：这三个数散在各脚本里曾导致同一个实验在不同脚本里报不同的结论
+ * （m1-eval 报裸比例无 CI，m1-real-eval 报 Wilson——读者无从判断哪个可信）。
+ * 统计口径必须是单一来源，否则"数字不一致"会被误读成"实现退化"。
+ *
+ * **点估计和判定是两回事，不能只看 rate 就下结论**：
+ *   rate=1.0 (n=3)  → CI 下界 0.44，说明"没观察到失败"远不等于"稳定"
+ *   rate=1.0 (n=40) → CI 下界 0.91，这才接近可信
+ * 所以返回值里同时给 wilson95，并且 `smallSample` 明确标出 n<10 的情况。
+ *
+ * @param {number} k 成功数
+ * @param {number} n 有效样本数（已剔除 skip）
+ * @param {number} threshold 通过率门槛
+ */
+export function proportion(k, n, threshold) {
+  const v = verdict(k, n, threshold);
+  const ci = wilson95(k, n);
+  return {
+    passed: k,
+    total: n,
+    rate: n > 0 ? +(k / n).toFixed(3) : null,
+    wilson95: ci,
+    threshold,
+    meets: v.meets,
+    verdict: v.reason,
+    detail: v.detail,
+    // 样本太少时点估计不可用于对外声称。10 是经验值：
+    // n=10 时 100% 的 Wilson 下界约 0.72，勉强能说"大概率"。
+    smallSample: n > 0 && n < 10,
+    ...(n > 0 && n < 10 ? { caution: `n=${n} 太小，点估计 ${k}/${n} 不足以支撑"稳定"的结论` } : {}),
+  };
+}

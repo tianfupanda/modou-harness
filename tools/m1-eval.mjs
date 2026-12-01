@@ -3,7 +3,7 @@
 // 判定只看「隐藏测试在改动后是否通过」——不看 agent 的自述。
 // 用法：node tools/m1-eval.mjs [--tasks 10] [--json out.json]
 import { execFileSync } from 'node:child_process';
-import { sh, verdict } from './lib.mjs';
+import { sh, verdict, proportion } from './lib.mjs';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -168,18 +168,23 @@ const valid = results.filter(r => !r.skip);
 const passed = valid.filter(r => r.pass).length;
 // 0 个有效任务时 passed>=Math.min(8,0) 恒真 → 空真达标。
 // 这是本文件修掉的第二个"0/0 当成功"事故，统一走 verdict()。
-const v = verdict(passed, valid.length, 0.8);
+// 口径统一走 proportion：同时给率、Wilson CI、小样本警告。
+// 之前只报裸 rate——10/10 和 3/3 在输出里长得一模一样，读者无从判断可信度。
+const p = proportion(passed, valid.length, 0.8);
 const summary = {
   schema: 'modou/m1-eval/v1',
   created_at: new Date().toISOString(),
   model: process.env.MODOU_MODEL,
   tasks: valid.length,
   passed,
-  rate: valid.length ? +(passed / valid.length).toFixed(3) : null,
+  rate: p.rate,
+  wilson95: p.wilson95,          // 新增：没有这个，rate 就是无区间的点估计
+  smallSample: p.smallSample,    // 新增：n<10 时明确标出，不允许当"稳定"
+  ...(p.caution ? { caution: p.caution } : {}),
   threshold: 'M1 退出标准：≥80%（≥8/10）',
-  meets: v.meets,
-  verdict: v.reason,
-  detail: v.detail,
+  meets: p.meets,        // p 来自 lib.mjs 的 proportion，内含 verdict 判定
+  verdict: p.verdict,
+  detail: p.detail,
   results,
 };
 process.stdout.write(JSON.stringify(summary, null, 2) + '\n');
