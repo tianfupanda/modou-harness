@@ -1,20 +1,25 @@
 // 长任务机制测试（12 §7.1 阶段 0）。全部无模型、确定性。
 // 每条都对应一个已知的失败模式（F1–F8），失败即代码错。
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { LongRun, failureClass, envHash, runAccept, StopError } from '../src/longrun.ts';
 import { RunDir } from '../src/journal.ts';
+// 测试用的临时目录统一登记，跑完删掉。
+// 不登记会泄漏：实测一次全量测试在 /tmp 留下上万个目录，
+// 把 inode 用满（tmpfs 1048576 个，用尽后所有写操作失败）。
+const FIXTURES: string[] = [];
+after(() => { for (const d of FIXTURES) { try { rmSync(d, { recursive: true, force: true }); } catch { /* 删不掉不影响结论 */ } } });
 
 // 验收现在走 verify.runGate（用例计数 + 篡改检测 + flaky），所以 fixture 必须有真测试。
 const REAL_TEST = `import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('ok', () => { assert.equal(1, 1); });\n`;
 const ACCEPT = 'node --test test/*.test.ts';
 
 function repo(extra: Record<string, string> = {}): string {
-  const r = mkdtempSync(join(tmpdir(), 'lr-'));
+  const r = (() => { const d = mkdtempSync(join(tmpdir(), 'lr-')); FIXTURES.push(d); return d; })();
   writeFileSync(join(r, 'package-lock.json'), '{"lockfileVersion":3}\n');
   writeFileSync(join(r, 'package.json'), '{"name":"x","type":"module"}\n');
   mkdirSync(join(r, 'test'), { recursive: true });
@@ -184,6 +189,9 @@ test('longrun: kill -9 后 resume 能接着跑，且不重放已完成步骤', a
   const script = join(root, 'worker.mjs');
   writeFileSync(script, `
 import { LongRun } from ${JSON.stringify(new URL('../src/longrun.ts', import.meta.url).pathname)};
+
+
+
 const lr = LongRun.start({ root: ${JSON.stringify(root)}, runId: 'crash', goal: 'g',
   milestones: [{ id: 'm1', accept: [${JSON.stringify(ACCEPT)}] }], budget: { tokens: 1000, minutes: 10 } });
 for (let i = 0; i < 8; i++) {

@@ -1,14 +1,16 @@
 // 长任务磁盘状态测试（12 §7.1 阶段 0 的一部分）。
 // 全部无模型、确定性——失败即代码错，不允许用"模型不稳定"解释。
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, appendFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, appendFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { RunDir, JournalError } from '../src/journal.ts';
 
-const root = () => mkdtempSync(join(tmpdir(), 'jr-'));
+const FIXTURES: string[] = [];
+after(() => { for (const d of FIXTURES) { try { rmSync(d, { recursive: true, force: true }); } catch {} } });
+const root = () => { const d = mkdtempSync(join(tmpdir(), 'jr-')); FIXTURES.push(d); return d; };
 const mk = (r: string) => RunDir.create(r, 'run1', 'fix bug', [{ id: 'm1', accept: ['true'], status: 'pending' }], { tokens: 1000, minutes: 60 });
 
 const code = (fn: () => unknown) => {
@@ -154,6 +156,7 @@ test('journal: 真实 kill -9 后状态完整、事件可读、无重复副作�
   const script = join(r, 'writer.mjs');
   writeFileSync(script, `
 import { RunDir } from ${JSON.stringify(new URL('../src/journal.ts', import.meta.url).pathname)};
+
 const rd = RunDir.at(${JSON.stringify(r)}, 'run1');
 rd.acquireLock();
 for (let i = 0; i < 500; i++) {

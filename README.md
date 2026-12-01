@@ -106,6 +106,7 @@ modou index / org / verify / stats / doctor
 35. [35 上下文分层与压缩召回](docs/35-context-compression.md) —— **不押注压缩器**：目标/约束每轮重建注入块；20 事实召回 **20/20**；纠正 17 章「需要模型判定」的错误前提
 36. [36 影子 ref 检查点](docs/36-checkpoint.md) —— 临时 index + commit-tree，**不碰 HEAD/暂存区/hook**；48 次快照副作用为零；抓到「测试与实现共享事实来源」的假绿
 37. [37 里程碑执行器](docs/37-milestone-executor.md) —— LongRun 原本**只验不跑**（0 处 streamMessage），阶段 1 配对因此不成立；补 `intent` + `modou run long`，真模型跑通
+38. [38 方差不确定性](docs/38-power-uncertainty.md) —— n=57 只对应「方差已知」，而 sd 来自 12 个样本、自身 CI 宽 2.4×；n 实际应为 57–164。**更根本：那个 sd 测的是图 vs grep，不是有/无 longrun**
 
 ## 图表（专业工具绘制，源文件可改）
 

@@ -199,6 +199,11 @@ check('README 章节索引按编号升序', () => {
 });
 
 // 18) 通过率口径必须走 lib.mjs，不许各脚本自己写一份 Wilson / 裸比例
+//
+// 判据要落到"在算区间"，不是"出现了 1.96 或 sqrt"。
+// 第一版太宽，把 power-continuous.mjs 误报了——它用的是正态**密度**
+// （功效 = 两侧尾部面积），不是比例的置信区间，两者不该共用 wilson95。
+// 区分点：Wilson 有 p(1−p)/n 这个方差项，功效分析没有。
 //     （m1-eval 曾报裸比例、m1-real-eval 报 Wilson，同一个实验两个口径）
 check('评测脚本的通过率统一走 lib.mjs', () => {
   const hits = [];
@@ -208,7 +213,9 @@ check('评测脚本的通过率统一走 lib.mjs', () => {
     // 自己实现 Wilson：必须同时出现 z 常数**和** Wilson 的特征式，
     // 只查常数会误报功效分析（power-longrun.mjs 也用 1.96 算 sample size，
     // 那是另一回事，不该统一到 wilson95）。
-    if (/1\.9599\d*/.test(src) && /wilson|Math\.sqrt\(\s*p\s*\*\s*\(1\s*-\s*p\)/i.test(src)) {
+    // 必须同时满足：有 z 常数 + 有 Wilson 的方差项 p(1−p)/n。
+    // 只查"有 1.96"或"有 sqrt"会误报正态密度/功效分析（见上方说明）。
+    if (/1\.9599\d*/.test(src) && /p\s*\*\s*\(\s*1\s*-\s*p\s*\)\s*\/\s*n/i.test(src)) {
       hits.push(`${f}: 自己实现了 Wilson（应用 lib.mjs 的 wilson95）`);
     }
     // 裸比例：算 rate 但文件里既没 wilson95 也没 proportion

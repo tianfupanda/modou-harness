@@ -1,15 +1,22 @@
 // store 测试。重点是"真落盘"与"聚合视图可用"——
 // coverage_gap 之前只活在内存，进程结束即丢（03 §8.3 要求的闭环断在这里）。
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, existsSync } from 'node:fs';
+import { mkdtempSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../src/store.ts';
 import { ContentLedger } from '../src/dedup.ts';
 import { withCoverage } from '../src/tools.ts';
 
-const dbPath = () => join(mkdtempSync(join(tmpdir(), 'st-')), '.modou', 'modou.db');
+// 测试用的临时目录统一登记，跑完删掉。
+// 不登记会泄漏：实测一次全量测试在 /tmp 留下上万个目录，
+// 把 inode 用满（tmpfs 1048576 个，用尽后所有写操作失败）。
+const FIXTURES: string[] = [];
+after(() => { for (const d of FIXTURES) { try { rmSync(d, { recursive: true, force: true }); } catch { /* 删不掉不影响结论 */ } } });
+
+
+const dbPath = () => { const d = mkdtempSync(join(tmpdir(), 'st-')); FIXTURES.push(d); return join(d, '.modou', 'modou.db'); };
 
 test('store: 打开时自动建库与建表（含父目录）', () => {
   const p = dbPath();

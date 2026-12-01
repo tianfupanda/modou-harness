@@ -2,21 +2,28 @@
 //   ① 确定性层（阈值、权限、成本熔断）—— 全部无模型
 //   ② 装配层（角色 ctx 是否真的收窄权限）—— 无模型，校验的是接线不是模型
 // 真正跑模型的端到端在 tools/org-arm-eval.mjs，不在这里（单测不该依赖网络）。
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { ROLES, runOrg } from '../src/orchestrate.ts';
 import { shouldUseOrg } from '../src/org.ts';
 
+// 测试用的临时目录统一登记，跑完删掉。
+// 不登记会泄漏：实测一次全量测试在 /tmp 留下上万个目录，
+// 把 inode 用满（tmpfs 1048576 个，用尽后所有写操作失败）。
+const FIXTURES: string[] = [];
+after(() => { for (const d of FIXTURES) { try { rmSync(d, { recursive: true, force: true }); } catch { /* 删不掉不影响结论 */ } } });
+
+
 /**
  * 组织臂的 verifier 是确定性的（直接跑验收命令），所以测试需要一个**真实仓库**：
  * 有 git 基线、有能通过的测试。用 '/tmp' 会让验证器试图复制整个 /tmp。
  */
 function realRepo(): string {
-  const root = mkdtempSync(join(tmpdir(), 'orgt-'));
+  const root = (() => { const d = mkdtempSync(join(tmpdir(), 'orgt-')); FIXTURES.push(d); return d; })();
   mkdirSync(join(root, 'test'), { recursive: true });
   mkdirSync(join(root, 'src/a'), { recursive: true });
   mkdirSync(join(root, 'src/b'), { recursive: true });

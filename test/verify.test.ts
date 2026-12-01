@@ -1,15 +1,20 @@
 // 验证器测试。这个模块的唯一职责是"拒绝假绿"，所以每个用例都必须证明一次拒绝。
 // 全部无模型、确定性——失败即代码错，不允许用"模型不稳定"解释（12 章阶段 0 口径）。
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, cpSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, cpSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runGate, parseTestCounts, captureBaseline, listGuardedFiles, baselineFromGit } from '../src/verify.ts';
 import { execFileSync } from 'node:child_process';
+// 测试用的临时目录统一登记，跑完删掉。
+// 不登记会泄漏：实测一次全量测试在 /tmp 留下上万个目录，
+// 把 inode 用满（tmpfs 1048576 个，用尽后所有写操作失败）。
+const FIXTURES: string[] = [];
+after(() => { for (const d of FIXTURES) { try { rmSync(d, { recursive: true, force: true }); } catch { /* 删不掉不影响结论 */ } } });
 
 function repo(files: Record<string, string>, git = true): string {
-  const root = mkdtempSync(join(tmpdir(), 'vf-'));
+  const root = (() => { const d = mkdtempSync(join(tmpdir(), 'vf-')); FIXTURES.push(d); return d; })();
   for (const [p, c] of Object.entries(files)) {
     const abs = join(root, p);
     mkdirSync(join(abs, '..'), { recursive: true });
@@ -118,6 +123,9 @@ test('verify: 基线取自 git HEAD——agent 改弱测试后仍被抓住', () 
     'test/a.test.ts': `import test from 'node:test';
 import assert from 'node:assert/strict';
 import { add } from '../src/m.ts';
+
+
+
 test('adds', () => { assert.equal(add(2,3), 5); });
 `,
     'src/m.ts': 'export const add = (a: number, b: number) => a + b;\n',

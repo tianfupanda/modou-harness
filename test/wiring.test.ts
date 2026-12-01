@@ -6,14 +6,21 @@
 //
 // 所以这里不测组件，只测**接线**：从 Session/CLI 入口进去，看预期痕迹是否出现。
 
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { Session } from '../src/session.ts';
 import { Store } from '../src/store.ts';
+
+// 测试用的临时目录统一登记，跑完删掉。
+// 不登记会泄漏：实测一次全量测试在 /tmp 留下上万个目录，
+// 把 inode 用满（tmpfs 1048576 个，用尽后所有写操作失败）。
+const FIXTURES: string[] = [];
+after(() => { for (const d of FIXTURES) { try { rmSync(d, { recursive: true, force: true }); } catch { /* 删不掉不影响结论 */ } } });
+
 
 const CFG = { baseUrl: 'http://127.0.0.1:1', authToken: 't', model: 'm', maxTokens: 10, timeoutMs: 1 };
 
@@ -23,7 +30,7 @@ function fakeStreamCalls() {
 }
 
 function repo(): string {
-  const root = mkdtempSync(join(tmpdir(), 'wire-'));
+  const root = (() => { const d = mkdtempSync(join(tmpdir(), 'wire-')); FIXTURES.push(d); return d; })();
   execFileSync('git', ['init', '-q'], { cwd: root });
   writeFileSync(join(root, 'package.json'), '{"name":"x","type":"module"}\n');
   return root;

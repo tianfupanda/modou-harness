@@ -1,14 +1,21 @@
 // Skill 加载器测试。重点在"能否处理真实上游格式"——
 // 03 原则 2：不要用自己的整理稿当素材，要拿原始 SKILL.md 验。
 // 下面两个 fixture 直接照抄 anthropics/skills 的真实结构（含 `|-` 块与长 description）。
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+
   parseFrontmatter, validateMeta, loadSkill, discoverSkills, planLoad, SkillError,
 } from '../src/skills.ts';
+
+// 测试用的临时目录统一登记，跑完删掉。
+// 不登记会泄漏：实测一次全量测试在 /tmp 留下上万个目录，
+// 把 inode 用满（tmpfs 1048576 个，用尽后所有写操作失败）。
+const FIXTURES: string[] = [];
+after(() => { for (const d of FIXTURES) { try { rmSync(d, { recursive: true, force: true }); } catch { /* 删不掉不影响结论 */ } } });
 
 /** 照抄 anthropics/skills 的 claude-api/SKILL.md 的 frontmatter 结构（`|-` 块 + TRIGGER/SKIP）。 */
 const REAL_STYLE = `---
@@ -41,7 +48,7 @@ allowed-tools: [file_read, file_edit, shell, test]
 `;
 
 const skillDir = (name: string, content: string): string => {
-  const root = mkdtempSync(join(tmpdir(), 'sk-'));
+  const root = (() => { const d = mkdtempSync(join(tmpdir(), 'sk-')); FIXTURES.push(d); return d; })();
   mkdirSync(join(root, name));
   writeFileSync(join(root, name, 'SKILL.md'), content);
   return root;

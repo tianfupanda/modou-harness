@@ -3,15 +3,22 @@
 // 核心风险：沙箱断网只是"网络不通"，不是"显式拒绝"。
 // 沙箱一降级（bwrap 不可用，实测 CI runner 常见），`git push` 就会真的发出去。
 // 所以必须有能力级判定 + 一次性 capability，且**默认拒绝**。
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyCommand, classifyPath, ApprovalGate, hostFromUrl } from '../src/approval.ts';
 import { dispatch } from '../src/tools.ts';
 import { LongRun } from '../src/longrun.ts';
-import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+
+// 测试用的临时目录统一登记，跑完删掉。
+// 不登记会泄漏：实测一次全量测试在 /tmp 留下上万个目录，
+// 把 inode 用满（tmpfs 1048576 个，用尽后所有写操作失败）。
+const FIXTURES: string[] = [];
+after(() => { for (const d of FIXTURES) { try { rmSync(d, { recursive: true, force: true }); } catch { /* 删不掉不影响结论 */ } } });
+
 
 // ── 能力判定：按能力不按二进制名 ────────────────────────────
 test('classify: git push 是 R2（按能力识别，不是按 git 这个二进制）', () => {
@@ -132,7 +139,7 @@ test('接线: 受保护路径的写操作需要授权', async () => {
 
 // ── 长任务路径：授权门必须生效（27 §6 的欠账）──────────────
 function lrRepo(): string {
-  const r = mkdtempSync(join(tmpdir(), 'lrap-'));
+  const r = (() => { const d = mkdtempSync(join(tmpdir(), 'lrap-')); FIXTURES.push(d); return d; })();
   mkdirSync(join(r, 'test'), { recursive: true });
   writeFileSync(join(r, 'package.json'), '{"type":"module"}');
   writeFileSync(join(r, 'test/a.test.ts'),
