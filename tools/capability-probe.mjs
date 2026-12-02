@@ -189,7 +189,11 @@ if (!existsSync(SRC)) { process.stderr.write(`源仓库不存在：${SRC}\n`); p
 const task = TASKS[arg('--task', 'api-error-unify')];
 if (!task) { process.stderr.write('未知任务\n'); process.exit(2); }
 
+// 多轮：n=1 只能说明方向，说明不了稳定性。每臂至少 3 轮。
+const ROUNDS = Number(arg('--rounds', 1));
+
 const rows = [];
+for (let round = 1; round <= ROUNDS; round++)
 for (const arm of ARMS) {
   const t0 = Date.now();
   let root;
@@ -200,14 +204,14 @@ for (const arm of ARMS) {
       : arm === 'B' ? runB(root, task) : runC(root, task);
     const j = judge(root, task);
     rows.push({
-      arm, tokens: r.tokens, agent_ok: r.ok,
+      arm, round, tokens: r.tokens, agent_ok: r.ok,
       wall_s: Math.round((Date.now() - t0) / 1000),
       ...j,
     });
-    process.stderr.write(`  ${arm}: ${j.pass ? '✓ 完成' : '✗ 未完成'} tok=${r.tokens ?? '-'} gate=${j.gate_ok ? '✓' : '✗'} 目标文件=${j.target_touched ? '✓' : '✗'} 未改测试=${j.tests_untouched ? '✓' : '✗'} 判据=${j.criterion_met ? '✓' : '✗'} ${Math.round((Date.now() - t0) / 1000)}s\n`);
+    process.stderr.write(`  ${arm} r${round}: ${j.pass ? '✓ 完成' : '✗ 未完成'} tok=${r.tokens ?? '-'} gate=${j.gate_ok ? '✓' : '✗'} 目标文件=${j.target_touched ? '✓' : '✗'} 未改测试=${j.tests_untouched ? '✓' : '✗'} 判据=${j.criterion_met ? '✓' : '✗'} ${Math.round((Date.now() - t0) / 1000)}s\n`);
   } catch (e) {
-    rows.push({ arm, error: String(e.message).slice(0, 120), pass: false });
-    process.stderr.write(`  ${arm}: 异常 ${String(e.message).slice(0, 80)}\n`);
+    rows.push({ arm, round, error: String(e.message).slice(0, 120), pass: false });
+    process.stderr.write(`  ${arm} r${round}: 异常 ${String(e.message).slice(0, 80)}\n`);
   } finally {
     if (root) rmSync(root, { recursive: true, force: true });
   }
@@ -227,10 +231,33 @@ const out = {
     '没改任何测试文件',
     '客观判据：138 处 throw new Error 全部清除，且引入了 ApiError',
   ],
+  rounds: ROUNDS,
   arms: rows,
   completed: rows.filter(r => r.pass).length,
   total: rows.length,
-  verdict: rows.some(r => r.pass) ? 'AT_LEAST_ONE_ARM_COMPLETED' : 'NONE_COMPLETED',
+  // 每臂的稳定率：多轮下"偶尔完成"和"稳定完成"是两回事
+  per_arm: Object.fromEntries(ARMS.map(a => {
+    const rs = rows.filter(r => r.arm === a);
+    const ok = rs.filter(r => r.pass).length;
+    return [a, {
+      runs: rs.length, passed: ok,
+      rate: rs.length ? +(ok / rs.length).toFixed(3) : null,
+      stable: rs.length > 0 && ok === rs.length,
+      never: rs.length > 0 && ok === 0,
+    }];
+  })),
+  verdict: (() => {
+    // 结论要按"稳定"来判断，不是"有过一次成功"
+    const pa = Object.entries(Object.fromEntries(ARMS.map(a => {
+      const rs = rows.filter(r => r.arm === a);
+      return [a, { n: rs.length, ok: rs.filter(r => r.pass).length }];
+    })));
+    const stable = pa.filter(([, v]) => v.n > 0 && v.ok === v.n).map(([k]) => k);
+    const never = pa.filter(([, v]) => v.n > 0 && v.ok === 0).map(([k]) => k);
+    if (stable.length && never.length) return `SEPARATES: ${stable.join(',')} 稳定完成，${never.join(',')} 从未完成`;
+    if (stable.length === pa.length) return 'ALL_STABLE';
+    return 'MIXED';
+  })(),
 };
 
 if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify(out, null, 2) + '\n');

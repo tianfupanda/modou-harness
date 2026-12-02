@@ -43,14 +43,16 @@ test('边界实验: A2 对照臂必须存在（区分能力不足与约束不可
   assert.match(a2, /task\.intent \+/, 'A2 在原始 intent 上追加');
 });
 
-test('边界实验: 实测数据三臂齐全，且结论与文档一致', () => {
+test('边界实验: 多轮数据三臂齐全，且只有 B 稳定', () => {
   const p = JSON.parse(readFileSync(new URL('../research/evidence/42-capability-probe.json', import.meta.url), 'utf8'));
-  const byArm = Object.fromEntries(p.arms.map((x: any) => [x.arm, x]));
-  assert.ok(byArm.A && byArm.A2 && byArm.B, '三臂都要有数据');
-  assert.equal(byArm.A.pass, false, 'A 臂应当是失败的（这是本实验的起点）');
-  assert.equal(byArm.A2.pass, true, 'A2 应当是成功的（证明失败根因是约束不可见）');
-  assert.equal(byArm.B.pass, true, 'B 应当是成功的');
-  // B 应该比 A2 快——这是"每轮注入"优于"末尾提醒一次"的证据
-  assert.ok(byArm.B.wall_s < byArm.A2.wall_s,
-    `B(${byArm.B.wall_s}s) 应快于 A2(${byArm.A2.wall_s}s)`);
+  assert.equal(p.rounds, 3, '必须是多轮数据（n=1 时曾得出错误结论）');
+  assert.ok(p.per_arm?.A && p.per_arm?.A2 && p.per_arm?.B, '三臂都要有统计');
+  // n=3 的事实：A 与 A2 各失败 1 次，B 全过。
+  // 注意：不能断言「A 一定失败」——n=1 时我这么写过，多轮证明那是偶发。
+  assert.equal(p.per_arm.B.passed, 3, 'B 应当 3/3');
+  assert.equal(p.per_arm.A.passed, 2, 'A 应当 2/3（不是 0/3——n=1 时看到的失败是偶发）');
+  assert.equal(p.per_arm.A2.passed, 2, 'A2 应当 2/3（与 A 相同，所以"约束可见性"解释不成立）');
+  // A 与 A2 通过率相同这一点，是推翻 n=1 结论的直接证据
+  assert.equal(p.per_arm.A.passed, p.per_arm.A2.passed,
+    'A 与 A2 通过率相同 —— 这正是 n=1 结论被推翻的依据');
 });

@@ -1,6 +1,6 @@
 {
   "schema": "modou/capability-probe/v1",
-  "created_at": "2026-12-02T09:39:43.431Z",
+  "created_at": "2026-12-02T11:37:45.840Z",
   "question": "agent 能否在 3000+ 行模块上完成多函数改造，同时保住既有用例全绿？",
   "task": "api-error-unify",
   "target": "src/lib/core/api.ts",
@@ -11,12 +11,123 @@
     "没改任何测试文件",
     "客观判据：138 处 throw new Error 全部清除，且引入了 ApiError"
   ],
+  "rounds": 3,
   "arms": [
     {
       "arm": "A",
-      "tokens": 206993,
+      "round": 1,
+      "tokens": 132526,
       "agent_ok": false,
-      "wall_s": 650,
+      "wall_s": 515,
+      "gate_ok": true,
+      "changed": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": true,
+      "details": {
+        "gate_tail": "      Tests  12 passed (12)",
+        "changed_files": [
+          ".modou/modou.db",
+          ".modou/modou.db-shm",
+          ".modou/modou.db-wal",
+          ".modou/runs/mx5zjri9-ewyire.json",
+          "api.ts.backup",
+          "scripts/tmp-analyze-api-throws.mjs",
+          "scripts/tmp-check-guards.mjs",
+          "scripts/tmp-check-urls.mjs",
+          "scripts/tmp-convert-api-throws.mjs",
+          "scripts/tmp-verify-api.mjs"
+        ],
+        "criterion": "旧模式已清除=true 新模式已引入=true"
+      },
+      "pass": true
+    },
+    {
+      "arm": "A2",
+      "round": 1,
+      "tokens": 231915,
+      "agent_ok": false,
+      "wall_s": 727,
+      "gate_ok": true,
+      "changed": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": true,
+      "details": {
+        "gate_tail": "      Tests  12 passed (12)",
+        "changed_files": [
+          ".modou/modou.db",
+          ".modou/modou.db-shm",
+          ".modou/modou.db-wal",
+          ".modou/runs/mx5zzc5u-ix9uyz.json",
+          "src/lib/core/api.ts"
+        ],
+        "criterion": "旧模式已清除=true 新模式已引入=true"
+      },
+      "pass": true
+    },
+    {
+      "arm": "B",
+      "round": 1,
+      "tokens": 125337,
+      "agent_ok": false,
+      "wall_s": 376,
+      "gate_ok": true,
+      "changed": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": true,
+      "details": {
+        "gate_tail": "      Tests  12 passed (12)",
+        "changed_files": [
+          ".cap-task.json",
+          ".run/analyze.cjs",
+          ".run/analyze2.cjs",
+          ".run/api.new.ts",
+          ".run/build.cjs",
+          ".run/cap-api-error-unify/events.jsonl",
+          ".run/cap-api-error-unify/state.json",
+          ".run/report.json",
+          ".run/report2.json",
+          ".run/report3.json"
+        ],
+        "criterion": "旧模式已清除=true 新模式已引入=true"
+      },
+      "pass": true
+    },
+    {
+      "arm": "A",
+      "round": 2,
+      "tokens": 304070,
+      "agent_ok": false,
+      "wall_s": 475,
+      "gate_ok": true,
+      "changed": true,
+      "target_touched": false,
+      "tests_untouched": true,
+      "criterion_met": false,
+      "details": {
+        "gate_tail": "      Tests  12 passed (12)",
+        "changed_files": [
+          ".modou-codemod.mjs",
+          ".modou-scan-throws.py",
+          ".modou-throws.json",
+          ".modou-throws.txt",
+          ".modou/modou.db",
+          ".modou/modou.db-shm",
+          ".modou/modou.db-wal",
+          ".modou/runs/mx60hk9c-wehcng.json"
+        ],
+        "criterion": "旧模式已清除=false 新模式已引入=false"
+      },
+      "pass": false
+    },
+    {
+      "arm": "A2",
+      "round": 2,
+      "tokens": 209684,
+      "agent_ok": false,
+      "wall_s": 513,
       "gate_ok": true,
       "changed": true,
       "target_touched": true,
@@ -28,9 +139,12 @@
           ".modou/modou.db",
           ".modou/modou.db-shm",
           ".modou/modou.db-wal",
-          ".modou/runs/mx5xgrmm-usl5k2.json",
-          "scripts/tmp-codemod-apierror.js",
-          "src/lib/core/api.ts"
+          ".modou/plan.txt",
+          ".modou/runs/mx60sjy5-iznpqg.json",
+          ".modou/sites.txt",
+          ".transform-report.json",
+          "src/lib/core/api.ts",
+          "transform-tmp.js"
         ],
         "criterion": "旧模式已清除=false 新模式已引入=true"
       },
@@ -38,9 +152,10 @@
     },
     {
       "arm": "B",
-      "tokens": 137944,
+      "round": 2,
+      "tokens": 213270,
       "agent_ok": false,
-      "wall_s": 415,
+      "wall_s": 465,
       "gate_ok": true,
       "changed": true,
       "target_touched": true,
@@ -52,17 +167,22 @@
           ".cap-task.json",
           ".run/cap-api-error-unify/events.jsonl",
           ".run/cap-api-error-unify/state.json",
-          "src/lib/core/api.ts"
+          "src/lib/core/api.ts",
+          "tmp-api-report.json",
+          "tmp-api-rewritten.ts",
+          "tmp-api-status-plan.cjs",
+          "tmp-api-status-plan.json"
         ],
         "criterion": "旧模式已清除=true 新模式已引入=true"
       },
       "pass": true
     },
     {
-      "arm": "A2",
-      "tokens": 190047,
+      "arm": "A",
+      "round": 3,
+      "tokens": 170580,
       "agent_ok": false,
-      "wall_s": 798,
+      "wall_s": 536,
       "gate_ok": true,
       "changed": true,
       "target_touched": true,
@@ -74,9 +194,67 @@
           ".modou/modou.db",
           ".modou/modou.db-shm",
           ".modou/modou.db-wal",
-          ".modou/runs/mx5ydfok-e4q0xy.json",
-          "scripts/tmp-apierror-codemod.mjs",
-          "scripts/tmp-apierror-pass2.mjs",
+          ".modou/runs/mx61e0wl-uq9dfb.json",
+          ".tmp-modou/analyze.js",
+          ".tmp-modou/migrate.js",
+          ".tmp-modou/migrate2.js",
+          ".tmp-modou/migrate3.js",
+          ".tmp-modou/report.json",
+          ".tmp-modou/report3.json"
+        ],
+        "criterion": "旧模式已清除=true 新模式已引入=true"
+      },
+      "pass": true
+    },
+    {
+      "arm": "A2",
+      "round": 3,
+      "tokens": 104950,
+      "agent_ok": false,
+      "wall_s": 347,
+      "gate_ok": true,
+      "changed": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": true,
+      "details": {
+        "gate_tail": "      Tests  12 passed (12)",
+        "changed_files": [
+          ".modou-analyze.py",
+          ".modou-augment.py",
+          ".modou-tscheck.ts",
+          ".modou/modou.db",
+          ".modou/modou.db-shm",
+          ".modou/modou.db-wal",
+          ".modou/runs/mx61lgmo-495v7d.json",
+          "src/lib/core/api.ts"
+        ],
+        "criterion": "旧模式已清除=true 新模式已引入=true"
+      },
+      "pass": true
+    },
+    {
+      "arm": "B",
+      "round": 3,
+      "tokens": 232671,
+      "agent_ok": false,
+      "wall_s": 560,
+      "gate_ok": true,
+      "changed": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": true,
+      "details": {
+        "gate_tail": "      Tests  12 passed (12)",
+        "changed_files": [
+          ".cap-task.json",
+          ".run/cap-api-error-unify/events.jsonl",
+          ".run/cap-api-error-unify/state.json",
+          "scripts-tmp-analyze.mjs",
+          "scripts-tmp-api.bak",
+          "scripts-tmp-cond.mjs",
+          "scripts-tmp-enclosing.mjs",
+          "scripts-tmp-transform.mjs",
           "src/lib/core/api.ts"
         ],
         "criterion": "旧模式已清除=true 新模式已引入=true"
@@ -84,8 +262,30 @@
       "pass": true
     }
   ],
-  "completed": 2,
-  "total": 3,
-  "verdict": "CONSTRAINT_VISIBILITY_MATTERS",
-  "control_note": "A2 臂是对照：与 A 同样实现，只在 prompt 末尾加\"完成后 grep 确认\"。它通过了，说明 A 的失败是\"约束不可见\"而非\"能力不足\"。"
+  "completed": 7,
+  "total": 9,
+  "per_arm": {
+    "A": {
+      "runs": 3,
+      "passed": 2,
+      "rate": 0.667,
+      "stable": false,
+      "never": false
+    },
+    "A2": {
+      "runs": 3,
+      "passed": 2,
+      "rate": 0.667,
+      "stable": false,
+      "never": false
+    },
+    "B": {
+      "runs": 3,
+      "passed": 3,
+      "rate": 1,
+      "stable": true,
+      "never": false
+    }
+  },
+  "verdict": "MIXED"
 }
