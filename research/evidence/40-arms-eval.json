@@ -1,30 +1,33 @@
 {
   "schema": "modou/arms-eval/v1",
-  "created_at": "2026-12-02T02:36:08.568Z",
+  "created_at": "2026-12-02T05:46:06.666Z",
   "purpose": "separate longrun mechanism effect (B vs C) from prompt-wording effect (C vs A)",
+  "arms": {
+    "A": "单 agent（modou -p）：一次性给全部改动要求",
+    "B": "里程碑驱动（modou run long）：逐个 intent，每步过 accept 门禁",
+    "C": "同措辞对照：给与 B 完全相同的分步 prompt 序列，但**不走 longrun 机制**（无注入块、无检查点、无每步门禁）。用来分离「措辞效应」与「机制效应」——39 §3.2 发现 B 臂便宜 70%，但分不清是机制还是措辞造成的。"
+  },
   "fixture": "research/fixtures/long-tasks.json",
-  "rounds": 3,
-  "planned": 8,
-  "valid": 8,
-  "incomplete_note": "第 9 对（agent-configs-multistep r3）未完成——进程在该任务 C 臂（单次约 891s）后无声退出，疑为资源限制。已完成的 8 对数据完整。",
+  "planned": 9,
+  "valid": 9,
   "contrasts": {
     "mechanism_B_over_C": {
-      "n": 8,
-      "geomean": 0.642,
-      "mean_log": -0.4431,
-      "sd_log": 0.3496
+      "n": 9,
+      "geomean": 0.263,
+      "mean_log": -1.3351,
+      "sd_log": 0.4847
     },
     "wording_C_over_A": {
-      "n": 8,
-      "geomean": 2.392,
-      "mean_log": 0.8719,
-      "sd_log": 0.4892
+      "n": 9,
+      "geomean": 5.859,
+      "mean_log": 1.768,
+      "sd_log": 0.6794
     },
     "total_B_over_A": {
-      "n": 8,
-      "geomean": 1.536,
-      "mean_log": 0.4289,
-      "sd_log": 0.5363
+      "n": 9,
+      "geomean": 1.542,
+      "mean_log": 0.4329,
+      "sd_log": 0.4348
     }
   },
   "rows": [
@@ -33,22 +36,26 @@
       "round": 1,
       "arms": {
         "A": {
-          "tokens": 81473,
+          "tokens": 32042,
+          "ok": true,
           "gate_ok": true,
           "changed": true,
           "wall_s": 81
         },
         "B": {
-          "tokens": 68982,
+          "tokens": 145346,
+          "ok": true,
           "gate_ok": true,
           "changed": true,
-          "wall_s": 122
+          "wall_s": 401
         },
         "C": {
-          "tokens": 76240,
+          "tokens": 679908,
+          "ok": false,
+          "usage_misses": 0,
           "gate_ok": true,
           "changed": true,
-          "wall_s": 101
+          "wall_s": 358
         }
       },
       "valid_pair": true
@@ -58,172 +65,229 @@
       "round": 1,
       "arms": {
         "A": {
-          "tokens": 58418,
+          "tokens": 43232,
+          "ok": true,
           "gate_ok": true,
           "changed": true,
-          "wall_s": 83
+          "wall_s": 94
         },
         "B": {
-          "tokens": 97020,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 122
-        },
-        "C": {
-          "tokens": 180070,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 195
-        }
-      },
-      "valid_pair": true
-    },
-    {
-      "task": "agent-configs-multistep",
-      "round": 1,
-      "arms": {
-        "A": {
-          "tokens": 330733,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 282
-        },
-        "B": {
-          "tokens": 480523,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 315
-        },
-        "C": {
-          "tokens": 676739,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 718
-        }
-      },
-      "valid_pair": true
-    },
-    {
-      "task": "engine-output-multistep",
-      "round": 2,
-      "arms": {
-        "A": {
-          "tokens": 39158,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 68
-        },
-        "B": {
-          "tokens": 152393,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 483
-        },
-        "C": {
-          "tokens": 189650,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 683
-        }
-      },
-      "valid_pair": true
-    },
-    {
-      "task": "workflow-creator-multistep",
-      "round": 2,
-      "arms": {
-        "A": {
-          "tokens": 65472,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 160
-        },
-        "B": {
-          "tokens": 47432,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 95
-        },
-        "C": {
-          "tokens": 161792,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 198
-        }
-      },
-      "valid_pair": true
-    },
-    {
-      "task": "agent-configs-multistep",
-      "round": 2,
-      "arms": {
-        "A": {
-          "tokens": 326778,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 434
-        },
-        "B": {
-          "tokens": 445363,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 354
-        },
-        "C": {
-          "tokens": 599258,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 891
-        }
-      },
-      "valid_pair": true
-    },
-    {
-      "task": "engine-output-multistep",
-      "round": 3,
-      "arms": {
-        "A": {
-          "tokens": 51714,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 179
-        },
-        "B": {
-          "tokens": 84574,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 150
-        },
-        "C": {
-          "tokens": 123394,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 335
-        }
-      },
-      "valid_pair": true
-    },
-    {
-      "task": "workflow-creator-multistep",
-      "round": 3,
-      "arms": {
-        "A": {
-          "tokens": 33866,
-          "gate_ok": true,
-          "changed": true,
-          "wall_s": 104
-        },
-        "B": {
-          "tokens": 81529,
+          "tokens": 63915,
+          "ok": false,
           "gate_ok": true,
           "changed": true,
           "wall_s": 148
         },
         "C": {
-          "tokens": 117242,
+          "tokens": 502986,
+          "ok": false,
+          "usage_misses": 0,
           "gate_ok": true,
           "changed": true,
-          "wall_s": 208
+          "wall_s": 278
+        }
+      },
+      "valid_pair": true
+    },
+    {
+      "task": "agent-configs-multistep",
+      "round": 1,
+      "arms": {
+        "A": {
+          "tokens": 356538,
+          "ok": false,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 462
+        },
+        "B": {
+          "tokens": 607606,
+          "ok": false,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 803
+        },
+        "C": {
+          "tokens": 1090995,
+          "ok": false,
+          "usage_misses": 0,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 350
+        }
+      },
+      "valid_pair": true
+    },
+    {
+      "task": "engine-output-multistep",
+      "round": 2,
+      "arms": {
+        "A": {
+          "tokens": 53491,
+          "ok": true,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 89
+        },
+        "B": {
+          "tokens": 80296,
+          "ok": true,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 265
+        },
+        "C": {
+          "tokens": 572888,
+          "ok": false,
+          "usage_misses": 0,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 267
+        }
+      },
+      "valid_pair": true
+    },
+    {
+      "task": "workflow-creator-multistep",
+      "round": 2,
+      "arms": {
+        "A": {
+          "tokens": 81062,
+          "ok": true,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 124
+        },
+        "B": {
+          "tokens": 89388,
+          "ok": false,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 136
+        },
+        "C": {
+          "tokens": 369882,
+          "ok": true,
+          "usage_misses": 0,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 232
+        }
+      },
+      "valid_pair": true
+    },
+    {
+      "task": "agent-configs-multistep",
+      "round": 2,
+      "arms": {
+        "A": {
+          "tokens": 270007,
+          "ok": false,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 405
+        },
+        "B": {
+          "tokens": 325021,
+          "ok": false,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 370
+        },
+        "C": {
+          "tokens": 1014402,
+          "ok": false,
+          "usage_misses": 0,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 341
+        }
+      },
+      "valid_pair": true
+    },
+    {
+      "task": "engine-output-multistep",
+      "round": 3,
+      "arms": {
+        "A": {
+          "tokens": 62545,
+          "ok": true,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 106
+        },
+        "B": {
+          "tokens": 80871,
+          "ok": true,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 221
+        },
+        "C": {
+          "tokens": 229716,
+          "ok": true,
+          "usage_misses": 0,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 199
+        }
+      },
+      "valid_pair": true
+    },
+    {
+      "task": "workflow-creator-multistep",
+      "round": 3,
+      "arms": {
+        "A": {
+          "tokens": 56174,
+          "ok": true,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 114
+        },
+        "B": {
+          "tokens": 60313,
+          "ok": false,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 115
+        },
+        "C": {
+          "tokens": 241074,
+          "ok": true,
+          "usage_misses": 0,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 206
+        }
+      },
+      "valid_pair": true
+    },
+    {
+      "task": "agent-configs-multistep",
+      "round": 3,
+      "arms": {
+        "A": {
+          "tokens": 195638,
+          "ok": false,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 365
+        },
+        "B": {
+          "tokens": 304444,
+          "ok": false,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 445
+        },
+        "C": {
+          "tokens": 728355,
+          "ok": false,
+          "usage_misses": 0,
+          "gate_ok": true,
+          "changed": true,
+          "wall_s": 280
         }
       },
       "valid_pair": true

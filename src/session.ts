@@ -194,6 +194,10 @@ export class Session {
   /** 单次用户输入 → 完整 agent 循环直到 finish 或无 tool_use。 */
   async run(userInput: string, maxTurns = 40, signal?: AbortSignal): Promise<RunResult> {
     const t0 = performance.now();
+    // **必须重置 finished**：它是实例状态，一次 run 里调了 finish 就置位，
+    // 第二次 run 会立刻返回上一轮的结果。多轮会话（同一进程连续推进多个步骤）
+    // 因此完全失效——实测表现为"第二步什么都没干就说完成了"。
+    this.finished = null;
     this.currentGoal = userInput;
     this.messages.push({ role: 'user', content: userInput });
     this.ev.onStatus?.('PLANNING');

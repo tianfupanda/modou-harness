@@ -110,20 +110,36 @@ function runA(root, task) {
   return u;
 }
 
-/** C 臂：与 B **逐字相同**的分步 prompt，但每步是一次独立的单 agent 调用，无 longrun 机制。 */
+/**
+ * C 臂：与 B **逐字相同**的分步 prompt，无 longrun 机制。
+ *
+ * **用同一进程的多轮会话，不是 N 次独立 CLI 调用。**
+ * 第一版用独立调用，每步都冷启动（重读源码、重建上下文），于是 C 臂多付了一份
+ * 「进程冷启动惩罚」——那与实验变量（机制 vs 措辞）无关，是第二个变量。
+ * 实测后果：C 臂墙钟是 A 臂的 1.2–10 倍，把「措辞效应」污染成了
+ * 「措辞效应 + 冷启动惩罚」。
+ *
+ * 用 `--steps-file` 后上下文自然累积，C 臂才是干净的「分步但无机制」对照。
+ */
 function runC(root, task) {
-  let tokens = 0, allOk = true, misses = 0;
-  for (const p of stepPrompts(task)) {
-    const r = exec('node', [MODOU, '-C', root, '-p', p, '--json'], { cwd: root, timeoutMs: 1_800_000 });
-    const u = parseUsage(r.out);
-    // 单步解析失败不再整臂作废——C 臂是 N 次调用累加，一次失败就丢整臂样本太浪费。
-    // 记录 misses 并在产出里如实报出，由使用者判断样本是否可信。
-    if (u.tokens == null) { misses++; allOk = false; continue; }
-    tokens += u.tokens;
-    allOk = allOk && u.ok;
+  const stepsFile = join(root, '.c-steps.json');
+  writeFileSync(stepsFile, JSON.stringify(stepPrompts(task)));
+  const r = exec('node', [MODOU, '-C', root, '--steps-file', stepsFile, '--json'], { cwd: root, timeoutMs: 3_600_000 });
+  const tryParse = (s) => {
+    try { return JSON.parse(s); } catch { return null; }
+  };
+  const j = tryParse(r.out) ?? (() => {
+    const m = [...r.out.matchAll(/^\{/gm)];
+    return m.length ? tryParse(r.out.slice(m.at(-1).index)) : null;
+  })();
+  if (!j?.results) return { tokens: null, ok: false, usage_misses: task.milestones.length };
+  let tokens = 0, misses = 0, allOk = true;
+  for (const x of j.results) {
+    if (!x.usage) { misses++; allOk = false; continue; }
+    tokens += x.usage.input + x.usage.output;
+    allOk = allOk && x.ok;
   }
-  // 全部步骤都没解析出 token 才算真正拿不到
-  return { tokens: misses === task.milestones.length ? null : tokens, ok: allOk, usage_misses: misses };
+  return { tokens: misses === j.results.length ? null : tokens, ok: allOk, usage_misses: misses };
 }
 
 /** B 臂：走 longrun（注入块 + 检查点 + 每步 runGate）。 */

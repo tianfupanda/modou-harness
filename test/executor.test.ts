@@ -156,3 +156,25 @@ test('接线: orchestrate 导出的执行器工厂真的构造 Session', () => {
   assert.ok(!/runGate/.test(src.split('makeMilestoneExecutor')[1] ?? ''),
     '执行器不该自己跑验收，那会让"通过"有两个来源');
 });
+
+// ── 多轮会话：重复调用 run() 必须能继续工作 ──────────────────
+// 实测事故：Session.finished 是实例状态，一次 run 里调了 finish 就置位，
+// 第二次 run 会立刻返回上一轮结果（"第二步什么都没干就说完成了"）。
+// 这让 C 臂无法用同一进程推进多个步骤，只能退回 N 次独立调用——
+// 而那样会混入进程冷启动惩罚，把实验结论带偏 3 倍。
+
+test('多轮: run() 必须重置 finished，否则第二次调用立刻返回', () => {
+  const src = readFileSync(new URL('../src/session.ts', import.meta.url), 'utf8');
+  // 在 run() 开头附近必须有重置
+  const runIdx = src.indexOf('async run(userInput: string');
+  assert.ok(runIdx > 0, '找不到 run() 定义');
+  const head = src.slice(runIdx, runIdx + 400);
+  assert.match(head, /this\.finished = null/,
+    'run() 开头必须重置 finished——不重置的话多轮会话完全失效');
+});
+
+test('多轮: CLI 有 --steps-file 入口（同进程连续推进）', () => {
+  const src = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
+  assert.match(src, /--steps-file/, '必须有这个选项，否则无法在同一进程跑多步');
+  assert.match(src, /for \(const step of steps\)/, '要顺序喂给同一个 session 实例');
+});

@@ -57,6 +57,7 @@ function parseArgs(argv: string[]) {
   const o = {
     cmd: 'interactive' as 'interactive' | 'doctor' | 'index' | 'org' | 'verify' | 'stats' | 'run' | 'plan' | 'help' | 'version',
     print: undefined as string | undefined,
+    stepsFile: undefined as string | undefined,
     cwd: process.cwd(), json: false, plain: false, planOnly: false, allowShell: false,
     trace: false, verify: false, skills: [] as string[] | '*', approve: [] as string[],
     tier: undefined as ModelTierName | undefined, maxTurns: 40,
@@ -75,6 +76,7 @@ function parseArgs(argv: string[]) {
       case 'plan': o.cmd = 'plan'; break;
       case '-C': case '--cwd': o.cwd = resolve(argv[++i] ?? '.'); break;
       case '-p': case '--print': o.cmd = 'interactive'; o.print = argv[++i]; break;
+      case '--steps-file': o.cmd = 'interactive'; o.stepsFile = argv[++i]; break;
       case '--json': o.json = true; o.plain = true; break;
       case '--plain': o.plain = true; break;
       case '--plan-only': o.planOnly = true; break;
@@ -236,7 +238,20 @@ async function main(): Promise<ExitCode> {
 
   const results = [];
   try {
-    if (o.print !== undefined) {
+    // ── 多轮会话（同一进程连续推进多个步骤）──
+    //
+    // 为什么需要：C 臂对照实验要测"分步措辞但无 longrun 机制"。
+    // 若用 N 次独立 CLI 调用，每次都要冷启动（重读源码、重建上下文），
+    // 于是 C 臂多付了一份**进程冷启动惩罚**——那与实验变量无关。
+    // 用同一进程的多轮会话，上下文自然累积，C 臂才是干净的对照。
+    if (o.stepsFile) {
+      const { readFileSync } = await import('node:fs');
+      const steps = JSON.parse(readFileSync(o.stepsFile, 'utf8'));
+      for (const step of steps) {
+        process.stderr.write(`\n=== step ${results.length + 1}/${steps.length} ===\n`);
+        results.push(await runOnce(String(step)));
+      }
+    } else if (o.print !== undefined) {
       const r = await runOnce(o.print);
       results.push(r);
       // 证据包落盘；失败不影响退出码，但要告诉用户文件位置
