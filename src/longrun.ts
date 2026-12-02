@@ -273,14 +273,29 @@ export class LongRun {
       }
     }
 
+    // 实验开关（42 §4.1）：关掉外部判定，只留注入块，用于区分两个机制各自的贡献。
+    //
+    // **这不是给生产用的。** 关掉之后，空测试集、--passWithNoTests 这些假绿
+    // 会重新出现（12 §5.5 花整节篇幅要防的东西）。所以它必须：
+    //   1. 只在显式设置环境变量时生效
+    //   2. 在事件日志里留下醒目记录，事后能看出来这次跑的不是正常路径
+    const NO_GATE = process.env.MODOU_EXPERIMENT_NO_GATE === '1';
+    if (NO_GATE) {
+      this.rd.append({ step_id: stepId, kind: 'intent', note: '⚠ 实验模式：跳过 runGate（假绿防护失效，不可用于生产）' });
+      process.stderr.write('[longrun] ⚠ MODOU_EXPERIMENT_NO_GATE=1：本次不跑 runGate，验收防护失效\n');
+    }
+
     // 验收走 verify.runGate 而不是裸 runAccept：长任务的验收不能比 M3 的验证器更弱。
     // 之前只认退出码，于是"空测试集"和"--passWithNoTests"都能让里程碑过关——
     // 那正好是 12 §5.5 花了整节篇幅要防的假绿。
     const { runGate, captureBaseline, listGuardedFiles } = await import('./verify.ts');
     const baseline = captureBaseline(this.root, listGuardedFiles(this.root));
-    const rep = runGate(this.root, accept.map(cmd => ({ cmd, expect_exit: 0 })), baseline, {
-      sandbox: process.env.MODOU_NO_SANDBOX !== '1', flakyPolicy: 'auto',
-    });
+    const rep = NO_GATE
+      // 实验路径：只认退出码（比 runGate 弱得多，见上方警告）
+      ? { ok: accept.every(cmd => runAccept(this.root, cmd).code === 0), gates: [] as any[] }
+      : runGate(this.root, accept.map(cmd => ({ cmd, expect_exit: 0 })), baseline, {
+          sandbox: process.env.MODOU_NO_SANDBOX !== '1', flakyPolicy: 'auto',
+        });
     if (!rep.ok) {
       const failed = rep.gates.find(g => !g.ok)!;
       const fc = failureClass(stepId, failed.stdoutTail);

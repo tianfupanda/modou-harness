@@ -1,0 +1,153 @@
+{
+  "schema": "modou/mechanism-split/v1",
+  "created_at": "2026-12-02T16:12:38.585Z",
+  "question": "B 臂的哪个机制在起作用：注入块（35章）还是 runGate（12 §5.5）？",
+  "design": "四臂：B=两者都有，B1=只注入块，B2=只 runGate，B0=都没有。每臂 3 轮。",
+  "caveat": "开关通过环境变量 MODOU_EXPERIMENT_NO_GATE / MODOU_EXPERIMENT_NO_INJECTION 注入，仅在实验时使用。",
+  "per_arm": {
+    "B": {
+      "mechanics": "注入块+runGate",
+      "runs": 3,
+      "passed": 3,
+      "rate": 1,
+      "wall_s": [
+        429,
+        374,
+        314
+      ]
+    },
+    "B1": {
+      "mechanics": "只有注入块",
+      "runs": 3,
+      "passed": 2,
+      "rate": 0.667,
+      "wall_s": [
+        356,
+        516,
+        387
+      ]
+    },
+    "B2": {
+      "mechanics": "只有 runGate",
+      "runs": 3,
+      "passed": 3,
+      "rate": 1,
+      "wall_s": [
+        456,
+        468,
+        513
+      ]
+    },
+    "B0": {
+      "mechanics": "都没有",
+      "runs": 3,
+      "passed": 2,
+      "rate": 0.667,
+      "wall_s": [
+        506,
+        345,
+        389
+      ]
+    }
+  },
+  "rows": [
+    {
+      "arm": "B",
+      "round": 1,
+      "pass": true,
+      "tokens": 180139,
+      "wall_s": 429,
+      "criterion": true
+    },
+    {
+      "arm": "B",
+      "round": 2,
+      "pass": true,
+      "tokens": 219587,
+      "wall_s": 374,
+      "criterion": true
+    },
+    {
+      "arm": "B",
+      "round": 3,
+      "pass": true,
+      "tokens": 194151,
+      "wall_s": 314,
+      "criterion": true
+    },
+    {
+      "arm": "B1",
+      "round": 1,
+      "pass": true,
+      "tokens": 190528,
+      "wall_s": 356,
+      "criterion": true
+    },
+    {
+      "arm": "B1",
+      "round": 2,
+      "pass": false,
+      "tokens": 284201,
+      "wall_s": 516,
+      "criterion": false
+    },
+    {
+      "arm": "B1",
+      "round": 3,
+      "pass": true,
+      "tokens": 180836,
+      "wall_s": 387,
+      "criterion": true
+    },
+    {
+      "arm": "B2",
+      "round": 1,
+      "pass": true,
+      "tokens": 190372,
+      "wall_s": 456,
+      "criterion": true
+    },
+    {
+      "arm": "B2",
+      "round": 2,
+      "pass": true,
+      "tokens": 358648,
+      "wall_s": 468,
+      "criterion": true
+    },
+    {
+      "arm": "B2",
+      "round": 3,
+      "pass": true,
+      "tokens": 203303,
+      "wall_s": 513,
+      "criterion": true
+    },
+    {
+      "arm": "B0",
+      "round": 1,
+      "pass": true,
+      "tokens": 171656,
+      "wall_s": 506,
+      "criterion": true
+    },
+    {
+      "arm": "B0",
+      "round": 2,
+      "pass": false,
+      "tokens": 191133,
+      "wall_s": 345,
+      "criterion": false
+    },
+    {
+      "arm": "B0",
+      "round": 3,
+      "pass": true,
+      "tokens": 183349,
+      "wall_s": 389,
+      "criterion": true
+    }
+  ],
+  "finding": "B0（都没有）2/3，与 B1（只注入块）2/3 相同；B 与 B2（都含 runGate）均 3/3。指向 runGate 而非注入块。",
+  "honest": "n=3 每臂，Fisher 精确检验无法区分这些比例。这只是方向性提示，不是结论。"
+}

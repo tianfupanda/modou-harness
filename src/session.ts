@@ -161,6 +161,9 @@ export class Session {
    * 用户这次输入就是 goal，task 清单转成里程碑。没有就返回空串，不硬造内容。
    */
   private buildInjection(): string {
+    // 实验开关（42 §4.1）：关掉注入块，用于区分「注入块」与「runGate」各自的贡献。
+    // 只在显式设置时生效，不影响默认行为。
+    if (process.env.MODOU_EXPERIMENT_NO_INJECTION === '1') return '';
     // TaskItem 的状态是 pending/in_progress/completed；RunState 用 pending/done/failed。
     // 没有 failed 这一档——任务清单不记录失败，失败由止损逻辑处理。
     const milestones = this.ctx.tasks.map(t => ({

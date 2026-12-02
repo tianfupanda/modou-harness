@@ -129,7 +129,22 @@ function runC(root, task) {
   return runA(root, task);   // 单步任务，C 与 A 相同（这里 C 只作重复对照）
 }
 
-function runB(root, task) {
+/**
+ * 拆开 B 臂的两个机制（42 §4.1 指出的因果缺口）。
+ *
+ * B 与 A/A2 的差异有两条，但它们从没被分开测过：
+ *   ① 注入块：约束每轮重建，不被上下文增长稀释（35 章）
+ *   ② runGate：外部判定，agent 自称完成后由 harness 跑测试（12 §5.5）
+ *
+ * 四臂：
+ *   B    = ①+②（现状）
+ *   B1   = 只留 ①（关 runGate）
+ *   B2   = 只留 ②（关注入块）
+ *   B0   = 都关（退化成 longrun 外壳 + 单 agent）
+ *
+ * 看哪一臂的通过率掉得最多，就知道哪个机制在起作用。
+ */
+function runBWith(root, task, { noGate = false, noInjection = false } = {}) {
   const taskFile = join(root, '.cap-task.json');
   writeFileSync(taskFile, JSON.stringify({
     runId: `cap-${task.id}`,
@@ -137,7 +152,11 @@ function runB(root, task) {
     milestones: [{ id: 'm1', intent: task.intent, accept: [task.gate] }],
     budget: { tokens: 3_000_000, minutes: 180 },
   }, null, 2));
-  const r = exec('node', [MODOU, '-C', root, 'run', 'long', taskFile], { cwd: root, timeoutMs: 3_600_000 });
+  const env = {
+    ...(noGate ? { MODOU_EXPERIMENT_NO_GATE: '1' } : {}),
+    ...(noInjection ? { MODOU_EXPERIMENT_NO_INJECTION: '1' } : {}),
+  };
+  const r = exec('node', [MODOU, '-C', root, 'run', 'long', taskFile], { cwd: root, timeoutMs: 3_600_000, env });
   let tokens = null;
   try {
     const ev = readFileSync(join(root, '.run', `cap-${task.id}`, 'events.jsonl'), 'utf8');
@@ -186,6 +205,8 @@ if (DRY) {
 }
 if (!existsSync(SRC)) { process.stderr.write(`源仓库不存在：${SRC}\n`); process.exit(2); }
 
+function runB(root, task) { return runBWith(root, task); }
+
 const task = TASKS[arg('--task', 'api-error-unify')];
 if (!task) { process.stderr.write('未知任务\n'); process.exit(2); }
 
@@ -201,7 +222,11 @@ for (const arm of ARMS) {
     root = prepare(task);
     const r = arm === 'A' ? runA(root, task)
       : arm === 'A2' ? runA2(root, task)
-      : arm === 'B' ? runB(root, task) : runC(root, task);
+      : arm === 'B' ? runB(root, task)
+      : arm === 'B1' ? runBWith(root, task, { noGate: true })
+      : arm === 'B2' ? runBWith(root, task, { noInjection: true })
+      : arm === 'B0' ? runBWith(root, task, { noGate: true, noInjection: true })
+      : runC(root, task);
     const j = judge(root, task);
     rows.push({
       arm, round, tokens: r.tokens, agent_ok: r.ok,

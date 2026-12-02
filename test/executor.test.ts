@@ -178,3 +178,26 @@ test('多轮: CLI 有 --steps-file 入口（同进程连续推进）', () => {
   assert.match(src, /--steps-file/, '必须有这个选项，否则无法在同一进程跑多步');
   assert.match(src, /for \(const step of steps\)/, '要顺序喂给同一个 session 实例');
 });
+
+// ── 实验开关（43 章）：只能显式开启，默认必须不生效 ──────────
+// 这两个开关会让 harness 进入「防护失效」状态（不跑 runGate 等于
+// 让空测试集/--passWithNoTests 这些假绿重新出现）。所以必须保证：
+//   1. 默认关闭
+//   2. 关了要说出来
+
+test('实验开关: NO_INJECTION 默认关闭，开启后注入块为空', () => {
+  const src = readFileSync(new URL('../src/session.ts', import.meta.url), 'utf8');
+  assert.match(src, /MODOU_EXPERIMENT_NO_INJECTION === '1'/,
+    '必须精确匹配 "1"，不能是"设置了就生效"（那样传个空串也会关掉）');
+  // 默认路径不能被影响
+  const line = src.split('\n').find(l => l.includes('MODOU_EXPERIMENT_NO_INJECTION')) ?? '';
+  assert.match(line, /return ''/, '开启时返回空串');
+});
+
+test('实验开关: NO_GATE 必须留下醒目警告（关掉等于防护失效）', () => {
+  const src = readFileSync(new URL('../src/longrun.ts', import.meta.url), 'utf8');
+  assert.match(src, /MODOU_EXPERIMENT_NO_GATE === '1'/, '要精确匹配');
+  // 必须有 stderr 警告 + 事件日志记录，否则事后无法分辨"这次跑的不是正常路径"
+  assert.match(src, /实验模式：跳过 runGate/, '要写进事件日志');
+  assert.match(src, /不跑 runGate，验收防护失效/, '要打到 stderr');
+});

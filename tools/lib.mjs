@@ -111,11 +111,14 @@ export function proportion(k, n, threshold) {
  * @param {{cwd?: string, timeoutMs?: number, input?: string}} [opts]
  */
 export function exec(file, args, opts = {}) {
-  const { cwd, timeoutMs = 300000, input } = opts;
+  const { cwd, timeoutMs = 300000, input, env } = opts;
   try {
     const r = spawnSync(file, args, {
       cwd, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'],
       timeout: timeoutMs, maxBuffer: 32 << 20, input,
+      // env 是**追加**而不是替换：调用方只想加一两个实验开关，
+      // 不该因此丢掉 PATH / MODOU_* 等继承来的变量。
+      ...(env ? { env: { ...process.env, ...env } } : {}),
     });
     // **stdout 与 stderr 必须分开返回。**
     // 合并会让 `--json` 模式的输出带上尾部杂质（如 CLI 的"证据包：<path>"走 stderr），
