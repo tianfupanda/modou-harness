@@ -152,6 +152,49 @@
           ]
         }
       ]
+    },
+    {
+      "id": "run-state-durability",
+      "repo": "ACEHarness",
+      "gate": "node node_modules/vitest/vitest.mjs run tests/run-state-persistence.test.ts",
+      "why_this_one": "针对「30-60 分钟」目标设计的**单步就重**任务：src/lib/run/state-persistence.ts 有 1315 行、被 52 处引用、有 770 行测试（30 用例）。每一步都要读懂大文件的一部分并改动多个函数，不是「加个字段」级别的小改。",
+      "milestones": [
+        {
+          "id": "m1-map",
+          "intent": "通读 src/lib/run/state-persistence.ts，列出所有写入路径（saveRunState / saveProcessOutput / saveStreamContent / appendStreamContent / appendStreamToolEvent）各自的落盘方式与失败处理。说清哪些用了原子写、哪些没有。不要改文件。",
+          "accept": [
+            "node node_modules/vitest/vitest.mjs run tests/run-state-persistence.test.ts"
+          ]
+        },
+        {
+          "id": "m2-atomic",
+          "intent": "把所有**直接写**而非原子替换的落盘路径改成 tmp+rename 原子写（参考同文件里已有原子写的地方，保持一致风格）。30 个既有用例必须继续通过。",
+          "accept": [
+            "node node_modules/vitest/vitest.mjs run tests/run-state-persistence.test.ts"
+          ]
+        },
+        {
+          "id": "m3-durable",
+          "intent": "给关键写入路径加上 fsync（文件与目录各一次），确保断电后不丢。注意：不能改变任何函数的签名或返回值，否则 52 处调用点会坏。",
+          "accept": [
+            "node node_modules/vitest/vitest.mjs run tests/run-state-persistence.test.ts"
+          ]
+        },
+        {
+          "id": "m4-recover",
+          "intent": "在 loadRunState 里加一条容错：读到半写的 JSON（尾部不完整）时，尝试恢复最后一个完整版本，而不是直接抛错。补一条对应用例。",
+          "accept": [
+            "node node_modules/vitest/vitest.mjs run tests/run-state-persistence.test.ts"
+          ]
+        },
+        {
+          "id": "m5-regress",
+          "intent": "跑全部 run 相关测试（run-state-persistence + spec-persistence + chat-sqlite-persistence），确认没有回归。有失败就修到全绿再 finish。",
+          "accept": [
+            "node node_modules/vitest/vitest.mjs run tests/run-state-persistence.test.ts tests/spec-persistence.test.ts tests/chat-sqlite-persistence.test.ts"
+          ]
+        }
+      ]
     }
   ],
   "known_limitations": [

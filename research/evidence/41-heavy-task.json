@@ -1,0 +1,36 @@
+{
+  "schema": "modou/heavy-task/v1",
+  "created_at": "2026-12-02T09:05:39.679Z",
+  "purpose": "验证「单步就重」能否把任务拉到 30-60 分钟量级",
+  "task": "run-state-durability",
+  "why": "src/lib/run/state-persistence.ts 1315 行、52 处引用、770 行测试（30 用例）",
+  "result": {
+    "arms": {
+      "B": {
+        "tokens": 350300,
+        "ok": false,
+        "gate_ok": true,
+        "changed": true,
+        "wall_s": 639
+      },
+      "C": {
+        "tokens": 1171400,
+        "ok": false,
+        "usage_misses": 0,
+        "gate_ok": true,
+        "changed": true,
+        "wall_s": 345
+      },
+      "A": {
+        "tokens": 245297,
+        "ok": false,
+        "gate_ok": true,
+        "changed": true,
+        "wall_s": 475
+      }
+    },
+    "max_wall_min": 10.7
+  },
+  "verdict": "NOT_REACHED",
+  "note": "本任务设计目标是「单步就重」，实测最长 10.7 分钟，未达 30 分钟目标。方向有效（比多堆里程碑的 6.3 分钟长），但仍差 3 倍。"
+}
