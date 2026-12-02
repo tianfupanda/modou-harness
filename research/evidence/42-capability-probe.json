@@ -1,0 +1,91 @@
+{
+  "schema": "modou/capability-probe/v1",
+  "created_at": "2026-12-02T09:39:43.431Z",
+  "question": "agent 能否在 3000+ 行模块上完成多函数改造，同时保住既有用例全绿？",
+  "task": "api-error-unify",
+  "target": "src/lib/core/api.ts",
+  "criteria": [
+    "gate 绿（既有用例一个不坏）",
+    "diff 非空",
+    "改动落在目标文件里",
+    "没改任何测试文件",
+    "客观判据：138 处 throw new Error 全部清除，且引入了 ApiError"
+  ],
+  "arms": [
+    {
+      "arm": "A",
+      "tokens": 206993,
+      "agent_ok": false,
+      "wall_s": 650,
+      "gate_ok": true,
+      "changed": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": false,
+      "details": {
+        "gate_tail": "      Tests  12 passed (12)",
+        "changed_files": [
+          ".modou/modou.db",
+          ".modou/modou.db-shm",
+          ".modou/modou.db-wal",
+          ".modou/runs/mx5xgrmm-usl5k2.json",
+          "scripts/tmp-codemod-apierror.js",
+          "src/lib/core/api.ts"
+        ],
+        "criterion": "旧模式已清除=false 新模式已引入=true"
+      },
+      "pass": false
+    },
+    {
+      "arm": "B",
+      "tokens": 137944,
+      "agent_ok": false,
+      "wall_s": 415,
+      "gate_ok": true,
+      "changed": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": true,
+      "details": {
+        "gate_tail": "      Tests  12 passed (12)",
+        "changed_files": [
+          ".cap-task.json",
+          ".run/cap-api-error-unify/events.jsonl",
+          ".run/cap-api-error-unify/state.json",
+          "src/lib/core/api.ts"
+        ],
+        "criterion": "旧模式已清除=true 新模式已引入=true"
+      },
+      "pass": true
+    },
+    {
+      "arm": "A2",
+      "tokens": 190047,
+      "agent_ok": false,
+      "wall_s": 798,
+      "gate_ok": true,
+      "changed": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": true,
+      "details": {
+        "gate_tail": "      Tests  12 passed (12)",
+        "changed_files": [
+          ".modou/modou.db",
+          ".modou/modou.db-shm",
+          ".modou/modou.db-wal",
+          ".modou/runs/mx5ydfok-e4q0xy.json",
+          "scripts/tmp-apierror-codemod.mjs",
+          "scripts/tmp-apierror-pass2.mjs",
+          "src/lib/core/api.ts"
+        ],
+        "criterion": "旧模式已清除=true 新模式已引入=true"
+      },
+      "pass": true
+    }
+  ],
+  "completed": 2,
+  "total": 3,
+  "verdict": "CONSTRAINT_VISIBILITY_MATTERS",
+  "control_note": "A2 臂是对照：与 A 同样实现，只在 prompt 末尾加\"完成后 grep 确认\"。它通过了，说明 A 的失败是\"约束不可见\"而非\"能力不足\"。"
+}
