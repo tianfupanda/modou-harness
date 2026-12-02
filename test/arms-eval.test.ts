@@ -73,3 +73,14 @@ test('三臂: 产出里三条对比都可重算（自洽性）', () => {
   assert.ok(Math.abs(geo - p.contrasts.mechanism_B_over_C.geomean) < 0.01,
     `重算 ${geo.toFixed(3)} 应与记录的 ${p.contrasts.mechanism_B_over_C.geomean} 一致`);
 });
+
+test('三臂: C1 臂必须存在（用于并排对照 C 臂实现方式的差异）', () => {
+  // 40 §5.1：C 与 C1 差 8.6 倍，且 B/对照 的方向会翻转（省 83% vs 贵 47%）。
+  // 所以两个对照臂都要保留——删掉任何一个，报告里的百分比就会失真。
+  assert.match(SRC, /function runC1\(/, 'C1 臂（独立调用）必须保留');
+  assert.match(SRC, /c_arm_implementation/, '必须有 C/C1 的对比输出');
+  // --arms 必须能解析 C1（第一版用 split('') 会把它拆成 C 和 1）
+  assert.ok(!/arg\('--arms'[^)]*\)\.toUpperCase\(\)\.split\(''\)/.test(SRC),
+    '--arms 不能用 split(\'\')，否则 C1 会被拆成 C 和 1');
+  assert.match(SRC, /split\(\/\[,\\s\]\+\/\)/, '--arms 要按逗号/空白分隔');
+});

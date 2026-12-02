@@ -19,19 +19,20 @@
 //
 // 用法：
 //   node tools/arms-eval.mjs [--tasks 3] [--rounds 1] [--arms ABC] [--json out.json]
-import { readFileSync, writeFileSync, cpSync, rmSync, existsSync, mkdtempSync } from 'node:fs';
+import { readFileSync, writeFileSync, cpSync, rmSync, existsSync, mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sh, exec } from './lib.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
 const MODOU = join(ROOT, 'src/cli.ts');
-const FIXTURE = join(ROOT, 'research/fixtures/long-tasks.json');
+const FIXTURE = process.env.ARMS_FIXTURE || join(ROOT, 'research/fixtures/long-tasks.json');
 
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : d; };
 const N_TASKS = Number(arg('--tasks', 3));
 const ROUNDS = Number(arg('--rounds', 1));
-const ARMS = (arg('--arms', 'ABC')).toUpperCase().split('');
+// 必须按逗号或空白分隔，不能 split('')——那会把 C1 拆成 C 和 1。
+const ARMS = (arg('--arms', 'A,B,C')).toUpperCase().split(/[,\s]+/).filter(Boolean);
 const JSON_OUT = arg('--json', null);
 const DRY = process.argv.includes('--dry-run');
 
@@ -72,6 +73,8 @@ function armAPrompt(task) {
 }
 
 function prepare(task) {
+  // WORK 目录可能不存在（首次运行，或被手工清理过）——mkdtemp 不会自动建父目录
+  mkdirSync(WORK, { recursive: true });
   const root = mkdtempSync(join(WORK, `${task.id}-`));
   cpSync(SRC, root, {
     recursive: true,
@@ -96,6 +99,25 @@ const parseUsage = (out) => {
   if (marks.length) { const r = tryParse(out.slice(marks.at(-1).index)); if (r) return r; }
   return { tokens: null, ok: false };
 };
+
+/**
+ * C1 臂：N 次**独立** CLI 调用（每步冷启动）。
+ *
+ * 保留它是为了并排对照：40 §1.1 发现 C 臂换实现后结论差 3 倍，
+ * 但那两组数来自两次独立运行，不是同一次实验里并排测的。
+ * 加 C1 后可以在同一批任务、同一时间窗口里对齐比较。
+ */
+function runC1(root, task) {
+  let tokens = 0, allOk = true, misses = 0;
+  for (const p of stepPrompts(task)) {
+    const r = exec('node', [MODOU, '-C', root, '-p', p, '--json'], { cwd: root, timeoutMs: 1_800_000 });
+    const u = parseUsage(r.out);
+    if (u.tokens == null) { misses++; allOk = false; continue; }
+    tokens += u.tokens;
+    allOk = allOk && u.ok;
+  }
+  return { tokens: misses === task.milestones.length ? null : tokens, ok: allOk, usage_misses: misses };
+}
 
 /** A 臂：一次跑完全部步骤，不逐步入门禁。 */
 function runA(root, task) {
@@ -190,7 +212,10 @@ for (let round = 1; round <= ROUNDS; round++) {
       let root;
       try {
         root = prepare(task);
-        res[arm] = arm === 'A' ? runA(root, task) : arm === 'B' ? runB(root, task) : runC(root, task);
+        res[arm] = arm === 'A' ? runA(root, task)
+          : arm === 'B' ? runB(root, task)
+          : arm === 'C1' ? runC1(root, task)
+          : runC(root, task);
         // 总门禁对三臂一视同仁
         const g = gate(root, task);
         res[arm].gate_ok = g.ok;
@@ -239,6 +264,9 @@ const out = {
     wording_C_over_A: describe(paired('A', 'C')),
     // B vs A：总效应
     total_B_over_A: describe(paired('A', 'B')),
+    // C 臂实现的并排对照：C1（独立调用）vs C（多轮会话）
+    // 这是 40 §1.1 那个「换实现结论差 3 倍」的同批验证
+    c_arm_implementation: describe(paired('C1', 'C')),
   },
   rows,
 };
