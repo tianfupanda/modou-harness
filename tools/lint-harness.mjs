@@ -185,6 +185,26 @@ check('m1-real-eval 的任务集与已验证变异清单一致', () => {
   return true;
 });
 
+// 20) 把外部文本（prompt / 路径 / 用户输入）拼进 shell 命令 = 反引号会被执行
+//
+// 实测事故（40 章）：A 臂的 prompt 里有 `node test.js`（反引号），
+// 经 sh() 交给 bash 后被当成命令替换，prompt 内容被破坏，调用失败，
+// 1/3 的实验数据作废。凡是传外部文本都必须用 exec()（数组传参）。
+check('不把外部文本拼进 shell 命令', () => {
+  const hits = [];
+  for (const f of files('tools', /\.mjs$/)) {
+    if (f.endsWith('lib.mjs')) continue;
+    read(f).split('\n').forEach((l, i) => {
+      if (l.trim().startsWith('//') || l.trim().startsWith('*')) return;
+      // sh(`... -p "..."`) 或 sh(`... -p ${JSON.stringify(...)}`)
+      if (/sh\(\s*`[^`]*-p\s/.test(l) || /sh\(\s*`[^`]*(prompt|goal|task)\s*\}/.test(l)) {
+        hits.push(`${f}:${i + 1} 用 sh 传 prompt（应用 lib.mjs 的 exec）`);
+      }
+    });
+  }
+  return hits.length ? hits.join(' | ') : true;
+});
+
 // 19) README 的章节索引必须按编号升序
 //     （手工插新章节时挂错位置已发生三次：31/32/33 各一次）
 check('README 章节索引按编号升序', () => {

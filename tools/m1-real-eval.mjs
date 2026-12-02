@@ -6,7 +6,7 @@
 // 「改坏了别的用例」才算失败——这才是 M1 退出标准原本的意思。
 //
 // 安全：只操作 /tmp 下的副本，绝不碰用户仓库。
-import { sh, verdict as _verdict, wilson95, proportion } from './lib.mjs';
+import { sh, exec, verdict as _verdict, wilson95, proportion } from './lib.mjs';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -160,7 +160,8 @@ for (const task of TASKS.slice(0, only)) {
   sh(`node ${MODOU} index -C ${root}`, root, 600000);
 
   // 4) 让 agent 修
-  const run = sh(`node ${MODOU} -C ${root} -p "${task.prompt}" --json`, root, 1800000);
+  // exec（数组传参）：prompt 里的反引号/$() 不能被 shell 解释
+  const run = exec('node', [MODOU, '-C', root, '-p', task.prompt, '--json'], { cwd: root, timeoutMs: 1_800_000 });
   // --json 契约：stdout 必须只有一份 JSON（进度走 stderr）。
   // 但 lib.mjs 在命令非零退出时把 stderr 拼在 stdout **前面**，于是 indexOf('{')
   // 可能落在错误位置。所以先取**最后一个**以行首 { 开头的块来解析，并在失败时

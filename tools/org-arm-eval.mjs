@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sh, verdict } from './lib.mjs';
+import { sh, verdict, exec } from './lib.mjs';
 
 const MODOU = new URL('../src/cli.ts', import.meta.url).pathname;
 const ORG = new URL('../src/orchestrate.ts', import.meta.url).pathname;
@@ -81,7 +81,8 @@ function gate(task, root) {
 /** A 臂：单 agent（现有路径），走 CLI。 */
 function armSingle(task, root) {
   const outFile = join(root, '.a.json');
-  const r = sh(`node ${MODOU} -C ${root} -p "${task.prompt}" --json > ${outFile} 2>${root}/.a.err`, root, 1800000);
+  const r = exec('node', [MODOU, '-C', root, '-p', task.prompt, '--json'], { cwd: root, timeoutMs: 1_800_000 });
+  try { writeFileSync(outFile, r.out); } catch { /* 下游 parse 会失败 */ }
   let ev = null;
   try { ev = JSON.parse(readFileSync(outFile, 'utf8')); } catch { /* 解析失败按失败算 */ }
   return { ev, ms: r.code === null ? null : null };

@@ -5,7 +5,7 @@
 //   2) `find ... | wc -l` 在 find 失败时仍输出 0，得到错误的行数。
 // 两者都是"管道掩盖了上游失败"。所以在唯一入口处强制 pipefail，
 // 而不是指望每个调用点都记得自己加。
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 
 /**
  * 执行命令，返回 {code, out}。管道中任一环节失败都会体现在 code 上。
@@ -93,4 +93,42 @@ export function proportion(k, n, threshold) {
     smallSample: n > 0 && n < 10,
     ...(n > 0 && n < 10 ? { caution: `n=${n} 太小，点估计 ${k}/${n} 不足以支撑"稳定"的结论` } : {}),
   };
+}
+
+/**
+ * 执行命令，**参数以数组传入，不经过 shell**。
+ *
+ * 为什么必须有这个：`sh()` 会把整条命令交给 bash，于是 prompt 里的
+ * 反引号、$()、引号都会被 shell 解释。实测事故：
+ *   模型 prompt 里有 `node test.js`（反引号），经 sh() 后被 bash 当成命令替换，
+ *   prompt 内容被破坏，A 臂调用直接失败（40 章 1/3 数据因此作废）。
+ *
+ * **凡是把外部文本（prompt、文件路径、用户输入）作为参数的调用，都该用这个。**
+ * 只有需要管道/重定向/glob 时才用 sh()。
+ *
+ * @param {string} file 可执行文件
+ * @param {string[]} args 参数数组（原样传给进程，不解析）
+ * @param {{cwd?: string, timeoutMs?: number, input?: string}} [opts]
+ */
+export function exec(file, args, opts = {}) {
+  const { cwd, timeoutMs = 300000, input } = opts;
+  try {
+    const r = spawnSync(file, args, {
+      cwd, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'],
+      timeout: timeoutMs, maxBuffer: 32 << 20, input,
+    });
+    // **stdout 与 stderr 必须分开返回。**
+    // 合并会让 `--json` 模式的输出带上尾部杂质（如 CLI 的"证据包：<path>"走 stderr），
+    // 于是 JSON.parse 失败、usage 恒为 null。实测 40 章 1/3 的数据因此作废。
+    // 调用方要 stdout 就取 .out，要诊断就取 .err。
+    return {
+      code: r.status ?? 1,
+      out: String(r.stdout ?? ''),
+      err: String(r.stderr ?? ''),
+      // 兼容旧调用点：既有代码期望 out 同时含 stderr 的错误信息
+      all: `${r.stdout ?? ''}${r.stderr ?? ''}`,
+    };
+  } catch (e) {
+    return { code: 1, out: String(e?.message ?? e) };
+  }
 }

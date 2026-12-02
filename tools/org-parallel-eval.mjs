@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sh } from './lib.mjs';
+import { sh, exec } from './lib.mjs';
 
 const MODOU = new URL('../src/cli.ts', import.meta.url).pathname;
 const ORG = new URL('../src/orchestrate.ts', import.meta.url).pathname;
@@ -69,7 +69,8 @@ function gate(task, root) {
 function armSingle(task, root) {
   const t0 = Date.now();
   const outFile = join(root, '.a.json');
-  sh(`node ${MODOU} -C ${root} -p "${task.goal}" --json > ${outFile} 2>${root}/.a.err`, root, 1800000);
+  const _r2 = exec('node', [MODOU, '-C', root, '-p', task.goal, '--json'], { cwd: root, timeoutMs: 1_800_000 });
+  try { writeFileSync(outFile, _r2.out); } catch { /* 下游 parse 会失败 */ }
   let ev = null;
   try { ev = JSON.parse(readFileSync(outFile, 'utf8')); } catch { /* 失败留证 */ }
   const g = gate(task, root);

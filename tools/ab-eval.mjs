@@ -2,7 +2,7 @@
 // 图检索 vs 文本检索 的配对 A/B（03 §13 / 07 §4）。
 // 主指标 = 每任务读入 token（连续量，配对设计）；判定用配对 log 比的几何均值与 bootstrap CI。
 // 关键设计：同一 fixture、同一 prompt、同一模型；两臂唯一差别是「有没有图谱工具」。
-import { sh } from './lib.mjs';
+import { sh, exec } from './lib.mjs';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -95,7 +95,8 @@ for (let i = 0; i < pairs; i++) {
     buildRepo(wantScale);
     if (arm === 'B') sh(`node ${MODOU} index -C ${root}`, root, 600000);
 
-    const r = sh(`node ${MODOU} -C ${root} -p "${prompt}" --json${TRACE ? " --trace" : ""}`, root);
+    // 用 exec（数组传参）：prompt 里的反引号/$() 不能被 shell 解释
+    const r = exec('node', [MODOU, '-C', root, '-p', prompt, '--json', ...(TRACE ? ['--trace'] : [])], { cwd: root });
     let ev = null;
     try { ev = JSON.parse(r.out.slice(r.out.indexOf('{'))); } catch { /* 失败留证 */ }
     arms[arm] = {

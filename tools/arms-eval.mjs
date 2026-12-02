@@ -22,7 +22,7 @@
 import { readFileSync, writeFileSync, cpSync, rmSync, existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sh } from './lib.mjs';
+import { sh, exec } from './lib.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
 const MODOU = join(ROOT, 'src/cli.ts');
@@ -99,15 +99,22 @@ const parseUsage = (out) => {
 
 /** A 臂：一次跑完全部步骤，不逐步入门禁。 */
 function runA(root, task) {
-  const r = sh(`node ${MODOU} -C ${JSON.stringify(root)} -p ${JSON.stringify(armAPrompt(task))} --json`, root, 3_600_000);
-  return parseUsage(r.out);
+  // 必须用 exec（数组传参）而不是 sh：prompt 里的反引号/$() 会被 bash 解释。
+  // 实测事故：prompt 含 `node test.js`，经 sh() 后被当成命令替换，A 臂调用失败。
+  const r = exec('node', [MODOU, '-C', root, '-p', armAPrompt(task), '--json'], { cwd: root, timeoutMs: 3_600_000 });
+  const u = parseUsage(r.out);
+  if (u.tokens == null) {
+    // 解析失败时必须留证据：否则只能看到 tok=-，无从判断是 CLI 失败还是格式变化
+    process.stderr.write(`    [A 诊断] code=${r.code} out_len=${r.out.length} 尾部=${JSON.stringify(r.out.slice(-200))}\n`);
+  }
+  return u;
 }
 
 /** C 臂：与 B **逐字相同**的分步 prompt，但每步是一次独立的单 agent 调用，无 longrun 机制。 */
 function runC(root, task) {
   let tokens = 0, allOk = true, misses = 0;
   for (const p of stepPrompts(task)) {
-    const r = sh(`node ${MODOU} -C ${JSON.stringify(root)} -p ${JSON.stringify(p)} --json`, root, 1_800_000);
+    const r = exec('node', [MODOU, '-C', root, '-p', p, '--json'], { cwd: root, timeoutMs: 1_800_000 });
     const u = parseUsage(r.out);
     // 单步解析失败不再整臂作废——C 臂是 N 次调用累加，一次失败就丢整臂样本太浪费。
     // 记录 misses 并在产出里如实报出，由使用者判断样本是否可信。

@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { sh } from './lib.mjs';
+import { sh, exec } from './lib.mjs';
 import { MODULES, ALL, cards, contextOverlap } from './fixture-hetero.mjs';
 
 const MODOU = new URL('../src/cli.ts', import.meta.url).pathname;
@@ -60,7 +60,9 @@ function armSingle(names, root) {
     : `以下 ${names.length} 个模块各有一处 bug：${names.join(', ')}。修好它们使全部测试通过。`;
   const t0 = Date.now();
   const outFile = join(root, '.a.json');
-  sh(`node ${MODOU} -C ${root} -p ${JSON.stringify(goal)} --json > ${outFile} 2>${root}/.a.err`, root, 1800000);
+  // exec（数组传参）+ 自己写文件，不靠 shell 重定向
+  const _r = exec('node', [MODOU, '-C', root, '-p', goal, '--json'], { cwd: root, timeoutMs: 1_800_000 });
+  try { writeFileSync(outFile, _r.out); } catch { /* 写不了就让下游 parse 失败 */ }
   let ev = null;
   try { ev = JSON.parse(readFileSync(outFile, 'utf8')); } catch { /* 失败留证 */ }
   const g = gate(root);

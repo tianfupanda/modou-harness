@@ -3,7 +3,7 @@
 // 判定只看「隐藏测试在改动后是否通过」——不看 agent 的自述。
 // 用法：node tools/m1-eval.mjs [--tasks 10] [--json out.json]
 import { execFileSync } from 'node:child_process';
-import { sh, verdict, proportion } from './lib.mjs';
+import { sh, verdict, proportion, exec } from './lib.mjs';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -142,7 +142,8 @@ for (const task of only) {
   const before = sh(task.gate, root);                      // 基线必须红灯
   if (before.code === 0) { results.push({ id: task.id, skip: '基线就是绿的，任务无效' }); continue; }
 
-  const run = sh(`node ${MODOU} -C ${root} -p "${task.prompt}" --plain --json`, process.cwd());
+  // exec（数组传参）：prompt 含反引号时 sh() 会把它们当命令替换
+  const run = exec('node', [MODOU, '-C', root, '-p', task.prompt, '--plain', '--json'], { cwd: process.cwd() });
   let evidence = null;
   try { evidence = JSON.parse(run.out.slice(run.out.indexOf('{'))); } catch { /* 解析失败按失败算 */ }
 

@@ -20,7 +20,7 @@
 import { readFileSync, writeFileSync, cpSync, rmSync, existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sh } from './lib.mjs';
+import { sh, exec } from './lib.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
 const MODOU = join(ROOT, 'src/cli.ts');
@@ -81,7 +81,8 @@ function prepare(task) {
 
 /** A 臂：单 agent，不做任何长期机制。 */
 function runArmA(root, task) {
-  const r = sh(`node ${MODOU} -C ${JSON.stringify(root)} -p ${JSON.stringify(task.prompt)} --json`, root, 1_800_000);
+  // exec（数组传参）：prompt 里的反引号/$() 不能被 shell 解释
+  const r = exec('node', [MODOU, '-C', root, '-p', task.prompt, '--json'], { cwd: root, timeoutMs: 1_800_000 });
   return parseUsage(r.out);
 }
 

@@ -11,7 +11,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { sh, verdict } from './lib.mjs';
+import { sh, verdict, exec } from './lib.mjs';
 
 const MODOU = new URL('../src/cli.ts', import.meta.url).pathname;
 const [repo, tasksPath] = process.argv.slice(2).filter(a => !a.startsWith('--'));
@@ -69,7 +69,11 @@ for (const task of spec.tasks) {
 
     // 4) agent 单臂
     const outFile = join(root, '.run.json');
-    const run = sh(`node ${MODOU} -C ${root} -p "${task.prompt}" --json --verify --cmd "node node_modules/vitest/vitest.mjs run ${task.testFile}" > ${outFile} 2>${root}/.err`, root, 1800000);
+    // exec（数组传参）：prompt 里的反引号/$() 不能被 shell 解释
+    const _r = exec('node', [MODOU, '-C', root, '-p', task.prompt, '--json', '--verify', '--cmd',
+      `node node_modules/vitest/vitest.mjs run ${task.testFile}`], { cwd: root, timeoutMs: 1_800_000 });
+    try { (await import('node:fs')).writeFileSync(outFile, _r.out); } catch { /* 下游 parse 会失败 */ }
+    const run = _r;
     let ev = null;
     try { ev = JSON.parse(readFileSync(outFile, 'utf8')); } catch { /* 解析失败按失败算 */ }
 
