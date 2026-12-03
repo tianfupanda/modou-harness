@@ -60,7 +60,7 @@ function parseArgs(argv: string[]) {
     print: undefined as string | undefined,
     stepsFile: undefined as string | undefined,
     cwd: process.cwd(), json: false, plain: false, planOnly: false, allowShell: false,
-    trace: false, verify: false, skills: [] as string[] | '*', approve: [] as string[],
+    trace: false, traceFull: false, verify: false, skills: [] as string[] | '*', approve: [] as string[],
     tier: undefined as ModelTierName | undefined, maxTurns: 40,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -83,6 +83,7 @@ function parseArgs(argv: string[]) {
       case '--plan-only': o.planOnly = true; break;
       case '--allow-shell': o.allowShell = true; break;
       case '--trace': o.trace = true; break;
+      case '--trace-full': o.trace = true; o.traceFull = true; break;
       case '--verify': o.verify = true; break;
       case '--approve': o.approve.push(argv[++i] ?? ''); break;
       case '--skill': {
@@ -289,7 +290,13 @@ async function main(): Promise<ExitCode> {
         tool_calls: r.toolCalls.length,
         // --trace：把每次工具调用的名字/参数/输出长度也吐出来，用于事后归因
         // （不说"图更省"，要说清"省在哪一步"）
-        trace: o.trace ? r.toolCalls.map(c => ({ name: c.name, input: c.input, out_len: c.output.length, ms: c.ms })) : undefined,
+        // --trace 默认只给 out_len（省体积）；--trace-full 给全文。
+        // 为什么需要 full：48/49 章诊断时，只看到 out_len=28 就推断"是错误输出"，
+        // 结果完全推断错了（28 字符正是正常的压缩输出）。**看不到内容就没法归因。**
+        trace: o.trace ? r.toolCalls.map(c => ({
+          name: c.name, input: c.input, out_len: c.output.length, ms: c.ms,
+          ...(o.traceFull ? { output: c.output } : {}),
+        })) : undefined,
         // 独立验证结果（04 §7 G4）。漏掉这个字段会让所有下游评测读到 null，
         // 于是"验证到底跑没跑"无从判断。
         verify: r.verify,

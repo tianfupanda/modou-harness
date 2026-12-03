@@ -112,3 +112,22 @@ test('工作目录: 字符串拼接里的 /p- 不能误判成路径', async () =
   assert.deepEqual(outsidePaths(`node -e 'fs.mkdtempSync(os.tmpdir()+"/p-")'`, '/tmp/w'), [],
     '拼接痕迹不能被当成绝对路径');
 });
+
+// ── --trace-full：诊断必需的信息出口（50 章）────────────
+// 48 章只看到 out_len=28 就推断"是错误输出"，实际那是正常的压缩输出。
+// 看不到内容就没法归因，只能猜——三次错误归因里有两次是因为这个。
+
+test('诊断: CLI 必须提供 --trace-full（输出完整 tool output）', () => {
+  const cli = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
+  assert.match(cli, /--trace-full/, '要有这个选项');
+  assert.match(cli, /\.\.\.\(o\.traceFull \? \{ output: c\.output \} : \{\}\)/,
+    '--trace-full 时要带上完整 output，不只是长度');
+});
+
+test('诊断: 已归档的完整轨迹存在且可读', () => {
+  const t = readFileSync(new URL('../research/evidence/50-trace-full/engcfg-shared-dir.txt', import.meta.url), 'utf8');
+  assert.match(t, /turns=40/, '这份轨迹是那个稳定失败的 40 轮任务');
+  assert.match(t, /定位 rag-store worker SIGBUS 崩溃/, '要包含那条决定性证据');
+  // 必须有完整 output，不只是长度
+  assert.match(t, /--- output \(\d+ 字符\) ---/, '要含 output 全文标记');
+});

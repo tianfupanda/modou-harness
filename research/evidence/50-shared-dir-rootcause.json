@@ -1,0 +1,44 @@
+{
+  "schema": "modou/root-cause/v1",
+  "created_at": "2026-12-03",
+  "question": "为什么 engcfg-shared-dir 稳定打满 40 轮？",
+  "method": "新增 --trace-full 导出完整轨迹（含每步 output 全文），逐轮读 53 个工具调用",
+  "previous_wrong_attributions": [
+    {"chapter": 48, "claim": "缺基线——agent 分不清自己引入的失败与既有失败", "why_wrong": "观察对但归因不完整，它其实知道哪些是既有失败"},
+    {"chapter": 49, "claim": "越界——agent cd 出工作副本读到原始仓库", "why_wrong": "越界确实存在，但修好后该任务仍然 40 轮"}
+  ],
+  "actual_root_cause": {
+    "task_target_found": "第 50 步 task 清单显示 agent 已定位到「engine-config 的 4 个失败用例（.agent vs .agents）」——正是注入点",
+    "but_it_chased_environment_problems": "它同时发现 agora-workspace-store 的 1 个既有失败 + rag-store 的 SIGBUS 崩溃，然后去追这两个",
+    "sigbus_evidence": {
+      "command": "node -e 'require(\"@lancedb/lancedb\")'",
+      "output": "exit null sig SIGBUS",
+      "verified_externally": "vitest 跑 tests/rag-store.test.ts 报 'Timeout terminating forks worker'",
+      "nature": "环境不兼容（原生模块），agent 无法修复"
+    },
+    "task_list_at_step_50": [
+      {"status": "completed", "subject": "定位 engine-config 的 4 个失败用例（.agent vs .agents）"},
+      {"status": "completed", "subject": "定位 agora-workspace-store 的 1 个失败用例"},
+      {"status": "in_progress", "subject": "定位 rag-store worker SIGBUS 崩溃"},
+      {"status": "pending", "subject": "回归验证全量测试"}
+    ]
+  },
+  "chain": [
+    "第 1 步 cat package.json 输出 11386 字符，被截断成尾部 4000——agent 看不到 scripts",
+    "于是它靠 shell 一次次试跑测试，逐步发现 3 类失败：注入的 4 个 + 既有 1 个 + SIGBUS",
+    "它把 3 类当成一个整体问题去解决",
+    "追 SIGBUS（无法修复）耗尽剩余轮次",
+    "第 48 步才做第一次 file_edit，且改的是既有失败的文件而非注入点"
+  ],
+  "why_this_is_the_real_cause": "task 清单是 agent 自己的记录，显示它准确识别了目标，但选择先处理另外两类问题",
+  "fixable": {
+    "agent_side": "告诉 agent「只修你被要求修的那个失败」——但那要改 prompt，需验证",
+    "harness_side": "跑测试默认超出题范围（只跑目标测试），而不是全量——但那剥夺了发现回归的能力",
+    "none_verified": true
+  },
+  "caveats": [
+    "n=1 完整轨迹",
+    "truncate 到 4000 字符是否加重了问题未验证",
+    "rag-store SIGBUS 是这台机器的环境问题，换机器可能不复现"
+  ]
+}
