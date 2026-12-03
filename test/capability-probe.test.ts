@@ -56,3 +56,32 @@ test('边界实验: 多轮数据三臂齐全，且只有 B 稳定', () => {
   assert.equal(p.per_arm.A.passed, p.per_arm.A2.passed,
     'A 与 A2 通过率相同 —— 这正是 n=1 结论被推翻的依据');
 });
+
+// ── 机制开关（43 章的实验基础）────────────────────────────
+// 这两个开关只在实验里用，但它们改的是生产代码路径，
+// 所以必须有测试保证：默认关、开了要有醒目警告。
+
+test('机制开关: 默认不生效（生产路径不受影响）', () => {
+  const session = readFileSync(new URL('../src/session.ts', import.meta.url), 'utf8');
+  const longrun = readFileSync(new URL('../src/longrun.ts', import.meta.url), 'utf8');
+  // 两个开关都必须是"等于 1 才生效"，不能是"没设就当开"
+  assert.match(session, /MODOU_EXPERIMENT_NO_INJECTION === '1'/, '注入块开关必须是 ===1 才生效');
+  assert.match(longrun, /MODOU_EXPERIMENT_NO_GATE === '1'/, 'gate 开关必须是 ===1 才生效');
+});
+
+test('机制开关: 关掉 runGate 时必须有醒目警告（那会让假绿防护失效）', () => {
+  const longrun = readFileSync(new URL('../src/longrun.ts', import.meta.url), 'utf8');
+  // 关掉 runGate 会重新引入"空测试集也通过"这种假绿（12 §5.5 花整节防的东西）
+  // 所以必须同时：① stderr 警告 ② 写进事件日志
+  assert.match(longrun, /⚠ 实验模式：跳过 runGate/, '要写进事件日志，事后能看出来');
+  assert.match(longrun, /MODOU_EXPERIMENT_NO_GATE=1：本次不跑 runGate/, '要打到 stderr');
+});
+
+test('机制开关: 四臂工具确实按机制分派（B1/B2/B0）', () => {
+  assert.match(SRC, /arm === 'B1' \? runBWith\(root, task, \{ noGate: true \}\)/,
+    'B1 = 只留注入块（关 gate）');
+  assert.match(SRC, /arm === 'B2' \? runBWith\(root, task, \{ noInjection: true \}\)/,
+    'B2 = 只留 gate（关注入块）');
+  assert.match(SRC, /arm === 'B0' \? runBWith\(root, task, \{ noGate: true, noInjection: true \}\)/,
+    'B0 = 都关');
+});

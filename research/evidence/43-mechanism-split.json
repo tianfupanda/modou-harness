@@ -1,153 +1,215 @@
 {
   "schema": "modou/mechanism-split/v1",
-  "created_at": "2026-12-02T16:12:38.585Z",
-  "question": "B 臂的哪个机制在起作用：注入块（35章）还是 runGate（12 §5.5）？",
-  "design": "四臂：B=两者都有，B1=只注入块，B2=只 runGate，B0=都没有。每臂 3 轮。",
-  "caveat": "开关通过环境变量 MODOU_EXPERIMENT_NO_GATE / MODOU_EXPERIMENT_NO_INJECTION 注入，仅在实验时使用。",
+  "created_at": "2026-12-03T00:59:08.970Z",
+  "question": "B 臂的 3/3 是注入块带来的还是 runGate 带来的？",
+  "design": "四臂：B=①+②, B1=只①, B2=只②, B0=都没有。每臂 3 轮，串行执行。",
+  "caveat": "串行跑（并发会因资源竞争导致全部失败，已实测）。每臂 3 轮，n 很小。",
   "per_arm": {
     "B": {
-      "mechanics": "注入块+runGate",
+      "desc": "注入块+runGate（现状）",
       "runs": 3,
       "passed": 3,
-      "rate": 1,
-      "wall_s": [
-        429,
-        374,
-        314
-      ]
+      "rate": 1
     },
     "B1": {
-      "mechanics": "只有注入块",
+      "desc": "只留注入块（关 runGate）",
       "runs": 3,
       "passed": 2,
-      "rate": 0.667,
-      "wall_s": [
-        356,
-        516,
-        387
-      ]
+      "rate": 0.667
     },
     "B2": {
-      "mechanics": "只有 runGate",
+      "desc": "只留 runGate（关注入块）",
       "runs": 3,
       "passed": 3,
-      "rate": 1,
-      "wall_s": [
-        456,
-        468,
-        513
-      ]
+      "rate": 1
     },
     "B0": {
-      "mechanics": "都没有",
+      "desc": "都关（longrun 外壳+单 agent）",
       "runs": 3,
       "passed": 2,
-      "rate": 0.667,
-      "wall_s": [
-        506,
-        345,
-        389
-      ]
+      "rate": 0.667
     }
   },
   "rows": [
     {
       "arm": "B",
       "round": 1,
-      "pass": true,
       "tokens": 180139,
       "wall_s": 429,
-      "criterion": true
+      "pass": true,
+      "gate_ok": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": true
     },
     {
       "arm": "B",
       "round": 2,
-      "pass": true,
       "tokens": 219587,
       "wall_s": 374,
-      "criterion": true
+      "pass": true,
+      "gate_ok": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": true
     },
     {
       "arm": "B",
       "round": 3,
-      "pass": true,
       "tokens": 194151,
       "wall_s": 314,
-      "criterion": true
+      "pass": true,
+      "gate_ok": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": true
     },
     {
       "arm": "B1",
       "round": 1,
-      "pass": true,
       "tokens": 190528,
       "wall_s": 356,
-      "criterion": true
+      "pass": true,
+      "gate_ok": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": true
     },
     {
       "arm": "B1",
       "round": 2,
-      "pass": false,
       "tokens": 284201,
       "wall_s": 516,
-      "criterion": false
+      "pass": false,
+      "gate_ok": true,
+      "target_touched": false,
+      "tests_untouched": true,
+      "criterion_met": false
     },
     {
       "arm": "B1",
       "round": 3,
-      "pass": true,
       "tokens": 180836,
       "wall_s": 387,
-      "criterion": true
+      "pass": true,
+      "gate_ok": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": true
     },
     {
       "arm": "B2",
       "round": 1,
-      "pass": true,
       "tokens": 190372,
       "wall_s": 456,
-      "criterion": true
+      "pass": true,
+      "gate_ok": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": true
     },
     {
       "arm": "B2",
       "round": 2,
-      "pass": true,
       "tokens": 358648,
       "wall_s": 468,
-      "criterion": true
+      "pass": true,
+      "gate_ok": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": true
     },
     {
       "arm": "B2",
       "round": 3,
-      "pass": true,
       "tokens": 203303,
       "wall_s": 513,
-      "criterion": true
+      "pass": true,
+      "gate_ok": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": true
     },
     {
       "arm": "B0",
       "round": 1,
-      "pass": true,
       "tokens": 171656,
       "wall_s": 506,
-      "criterion": true
+      "pass": true,
+      "gate_ok": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": true
     },
     {
       "arm": "B0",
       "round": 2,
-      "pass": false,
       "tokens": 191133,
       "wall_s": 345,
-      "criterion": false
+      "pass": false,
+      "gate_ok": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": false
     },
     {
       "arm": "B0",
       "round": 3,
-      "pass": true,
       "tokens": 183349,
       "wall_s": 389,
-      "criterion": true
+      "pass": true,
+      "gate_ok": true,
+      "target_touched": true,
+      "tests_untouched": true,
+      "criterion_met": true
     }
   ],
-  "finding": "B0（都没有）2/3，与 B1（只注入块）2/3 相同；B 与 B2（都含 runGate）均 3/3。指向 runGate 而非注入块。",
-  "honest": "n=3 每臂，Fisher 精确检验无法区分这些比例。这只是方向性提示，不是结论。"
+  "grouping": {
+    "by_gate": {
+      "with_runGate": {
+        "arms": [
+          "B",
+          "B2"
+        ],
+        "passed": 6,
+        "failed": 0,
+        "rate": 1
+      },
+      "without_runGate": {
+        "arms": [
+          "B1",
+          "B0"
+        ],
+        "passed": 4,
+        "failed": 2,
+        "rate": 0.667
+      }
+    },
+    "by_injection": {
+      "with_injection": {
+        "arms": [
+          "B",
+          "B1"
+        ],
+        "passed": 5,
+        "failed": 1,
+        "rate": 0.833
+      },
+      "without_injection": {
+        "arms": [
+          "B2",
+          "B0"
+        ],
+        "passed": 5,
+        "failed": 1,
+        "rate": 0.833
+      }
+    },
+    "fisher_exact": {
+      "gate_group_p": 0.4545,
+      "injection_group_p": 1
+    },
+    "warning": "这两个分组是**事后**按机制归并的，不是预注册。p 值只能作参考，不能当独立证据。"
+  },
+  "conclusion": "注入块的贡献为零（有/无都是 5/6）；runGate 是唯一观察到的区分因素（有 6/6 vs 无 4/6），但 p=0.45 不显著。"
 }
