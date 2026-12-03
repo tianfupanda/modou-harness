@@ -113,6 +113,7 @@ modou index / org / verify / stats / doctor
 44. [44 runGate 预注册实验](docs/44-gate-preregistered.md) —— n=20/组 预注册：**差异仅 5.0pp、p=1.000，H0 成立**。推翻 43 章的暗示，runGate 无可检出效应
 45. [45 跨进程续跑](docs/45-cross-process-resume.md) —— **`run resume` 之前根本不续跑**（只重放就 finish）。补 `status` 写回 + `continueRemaining` + `--continue`；SIGKILL 后真模型实测只跑剩余里程碑
 46. [46 续跑成本](docs/46-resume-cost.md) —— **崩在里程碑之间时续跑零额外成本**（跨进程总调用 = 基线）；只有崩在里程碑内部才多付 1 次。零 token 成本实测
+47. [47 Agent 能力诊断](docs/47-agent-diagnose.md) —— **弱在轮次预算，不是弱在智力**：平均 28.6/40 轮、唯一失败的那次正好打满；agent 不啰嗦（重复读 1.3 次/任务、重复命令 0）；轮次与 token r=0.879
 
 ## 图表（专业工具绘制，源文件可改）
 

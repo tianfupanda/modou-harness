@@ -1,0 +1,160 @@
+{
+  "schema": "modou/agent-diagnose/v1",
+  "created_at": "2026-12-03T11:28:21.367Z",
+  "question": "agent 现在弱在哪？（不是\"成不成\"，是\"哪里不必要地费力\"）",
+  "metrics": {
+    "redundant_reads": "同一文件被读多次",
+    "repeated_shell": "同一 shell 命令跑多次",
+    "edit_churn": "同一文件被编辑 >2 次（来回改）",
+    "failed_tools": "工具调用失败次数",
+    "waste": "重复读+重复命令的额外次数 + 反复改的超额次数（越少越好）"
+  },
+  "aggregate": {
+    "tasks": 7,
+    "skipped": 0,
+    "ok_rate": 0.857,
+    "total_waste": 9,
+    "waste_per_task": 1.29,
+    "tasks_with_redundant_reads": 5,
+    "tasks_with_repeated_shell": 0,
+    "tasks_with_edit_churn": 0,
+    "avg_turns": 28.6
+  },
+  "rows": [
+    {
+      "task": "engcfg-skills-subdir",
+      "ok": true,
+      "turns": 19,
+      "tokens": 48461,
+      "wall_s": 67,
+      "tool_calls": 23,
+      "redundant_reads": [
+        {
+          "file": "tests/engine-config.test.ts",
+          "times": 2
+        },
+        {
+          "file": "src/lib/engines/engine-config.ts",
+          "times": 2
+        }
+      ],
+      "repeated_shell": [],
+      "edit_churn": [],
+      "failed_tools": 0,
+      "failed_rate": 0,
+      "waste": 2
+    },
+    {
+      "task": "engcfg-shared-dir",
+      "ok": false,
+      "turns": 40,
+      "tokens": 96704,
+      "wall_s": 360,
+      "tool_calls": 53,
+      "redundant_reads": [
+        {
+          "file": "tests/engine-config.test.ts",
+          "times": 2
+        },
+        {
+          "file": "tests/agora-workspace-store.test.ts",
+          "times": 2
+        },
+        {
+          "file": "src/lib/agora/workspace-store.ts",
+          "times": 3
+        }
+      ],
+      "repeated_shell": [],
+      "edit_churn": [],
+      "failed_tools": 0,
+      "failed_rate": 0,
+      "waste": 4
+    },
+    {
+      "task": "slash-sdk-strip",
+      "ok": true,
+      "turns": 21,
+      "tokens": 55085,
+      "wall_s": 86,
+      "tool_calls": 28,
+      "redundant_reads": [],
+      "repeated_shell": [],
+      "edit_churn": [],
+      "failed_tools": 0,
+      "failed_rate": 0,
+      "waste": 0
+    },
+    {
+      "task": "wfc-entry-bool",
+      "ok": true,
+      "turns": 27,
+      "tokens": 81013,
+      "wall_s": 155,
+      "tool_calls": 34,
+      "redundant_reads": [],
+      "repeated_shell": [],
+      "edit_churn": [],
+      "failed_tools": 0,
+      "failed_rate": 0,
+      "waste": 0
+    },
+    {
+      "task": "patchitem-validate",
+      "ok": true,
+      "turns": 25,
+      "tokens": 51541,
+      "wall_s": 171,
+      "tool_calls": 32,
+      "redundant_reads": [
+        {
+          "file": "tests/agora-workspace-store.test.ts",
+          "times": 2
+        }
+      ],
+      "repeated_shell": [],
+      "edit_churn": [],
+      "failed_tools": 0,
+      "failed_rate": 0,
+      "waste": 1
+    },
+    {
+      "task": "selfupd-at-shorthand",
+      "ok": true,
+      "turns": 29,
+      "tokens": 91179,
+      "wall_s": 175,
+      "tool_calls": 38,
+      "redundant_reads": [
+        {
+          "file": "src/lib/core/self-update.ts",
+          "times": 2
+        }
+      ],
+      "repeated_shell": [],
+      "edit_churn": [],
+      "failed_tools": 0,
+      "failed_rate": 0,
+      "waste": 1
+    },
+    {
+      "task": "selfupd-slice-offset",
+      "ok": true,
+      "turns": 39,
+      "tokens": 93358,
+      "wall_s": 262,
+      "tool_calls": 49,
+      "redundant_reads": [
+        {
+          "file": "tests/agora-workspace-store.test.ts",
+          "times": 2
+        }
+      ],
+      "repeated_shell": [],
+      "edit_churn": [],
+      "failed_tools": 0,
+      "failed_rate": 0,
+      "waste": 1
+    }
+  ]
+}
