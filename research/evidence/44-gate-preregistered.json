@@ -1,0 +1,279 @@
+{
+  "schema": "modou/gate-preregistered/v1",
+  "created_at": "2026-12-03T06:25:57.622Z",
+  "hypothesis": "有 runGate 的完成率 ≥ 无 runGate，差异 ≥20pp",
+  "design": {
+    "arms": [
+      "B2",
+      "B0"
+    ],
+    "n_per_arm": 20,
+    "serial": true
+  },
+  "result": {
+    "B2": {
+      "passed": 15,
+      "total": 20,
+      "rate": 0.75,
+      "ci95": [
+        0.531,
+        0.888
+      ]
+    },
+    "B0": {
+      "passed": 14,
+      "total": 20,
+      "rate": 0.7,
+      "ci95": [
+        0.481,
+        0.855
+      ]
+    },
+    "diff_pp": 5,
+    "fisher_p": 1
+  },
+  "verdict": "H0_UPHELD",
+  "note": "n=40 完成。B2 与 B0 通过率几乎相同，runGate 无可检出效应。",
+  "rows": [
+    {
+      "round": 1,
+      "pass": false,
+      "tokens": 199565,
+      "wall_s": 342
+    },
+    {
+      "round": 10,
+      "pass": true,
+      "tokens": 150127,
+      "wall_s": 382
+    },
+    {
+      "round": 11,
+      "pass": true,
+      "tokens": 144638,
+      "wall_s": 371
+    },
+    {
+      "round": 12,
+      "pass": true,
+      "tokens": 250153,
+      "wall_s": 427
+    },
+    {
+      "round": 13,
+      "pass": false,
+      "tokens": 158518,
+      "wall_s": 548
+    },
+    {
+      "round": 14,
+      "pass": false,
+      "tokens": 258341,
+      "wall_s": 396
+    },
+    {
+      "round": 15,
+      "pass": true,
+      "tokens": 200598,
+      "wall_s": 377
+    },
+    {
+      "round": 16,
+      "pass": true,
+      "tokens": 112942,
+      "wall_s": 273
+    },
+    {
+      "round": 17,
+      "pass": true,
+      "tokens": 195047,
+      "wall_s": 416
+    },
+    {
+      "round": 18,
+      "pass": true,
+      "tokens": 177145,
+      "wall_s": 527
+    },
+    {
+      "round": 19,
+      "pass": true,
+      "tokens": 163085,
+      "wall_s": 727
+    },
+    {
+      "round": 2,
+      "pass": true,
+      "tokens": 176191,
+      "wall_s": 347
+    },
+    {
+      "round": 20,
+      "pass": false,
+      "tokens": 249064,
+      "wall_s": 540
+    },
+    {
+      "round": 3,
+      "pass": true,
+      "tokens": 231670,
+      "wall_s": 488
+    },
+    {
+      "round": 4,
+      "pass": true,
+      "tokens": 235010,
+      "wall_s": 701
+    },
+    {
+      "round": 5,
+      "pass": true,
+      "tokens": 136994,
+      "wall_s": 384
+    },
+    {
+      "round": 6,
+      "pass": true,
+      "tokens": 193639,
+      "wall_s": 330
+    },
+    {
+      "round": 7,
+      "pass": true,
+      "tokens": 240211,
+      "wall_s": 473
+    },
+    {
+      "round": 8,
+      "pass": false,
+      "tokens": 178163,
+      "wall_s": 396
+    },
+    {
+      "round": 9,
+      "pass": true,
+      "tokens": 323973,
+      "wall_s": 352
+    },
+    {
+      "round": 1,
+      "pass": true,
+      "tokens": 253192,
+      "wall_s": 422
+    },
+    {
+      "round": 10,
+      "pass": false,
+      "tokens": 181529,
+      "wall_s": 325
+    },
+    {
+      "round": 11,
+      "pass": false,
+      "tokens": 149340,
+      "wall_s": 205
+    },
+    {
+      "round": 12,
+      "pass": true,
+      "tokens": 213230,
+      "wall_s": 586
+    },
+    {
+      "round": 13,
+      "pass": true,
+      "tokens": 171872,
+      "wall_s": 307
+    },
+    {
+      "round": 14,
+      "pass": true,
+      "tokens": 232780,
+      "wall_s": 360
+    },
+    {
+      "round": 15,
+      "pass": false,
+      "tokens": 242862,
+      "wall_s": 335
+    },
+    {
+      "round": 16,
+      "pass": true,
+      "tokens": 154535,
+      "wall_s": 593
+    },
+    {
+      "round": 17,
+      "pass": true,
+      "tokens": 160089,
+      "wall_s": 376
+    },
+    {
+      "round": 18,
+      "pass": false,
+      "tokens": 150340,
+      "wall_s": 859
+    },
+    {
+      "round": 19,
+      "pass": false,
+      "tokens": 245789,
+      "wall_s": 289
+    },
+    {
+      "round": 2,
+      "pass": true,
+      "tokens": 151555,
+      "wall_s": 463
+    },
+    {
+      "round": 20,
+      "pass": true,
+      "tokens": 175559,
+      "wall_s": 340
+    },
+    {
+      "round": 3,
+      "pass": true,
+      "tokens": 144306,
+      "wall_s": 475
+    },
+    {
+      "round": 4,
+      "pass": true,
+      "tokens": 160273,
+      "wall_s": 422
+    },
+    {
+      "round": 5,
+      "pass": true,
+      "tokens": 158335,
+      "wall_s": 321
+    },
+    {
+      "round": 6,
+      "pass": true,
+      "tokens": 152450,
+      "wall_s": 455
+    },
+    {
+      "round": 7,
+      "pass": true,
+      "tokens": 188807,
+      "wall_s": 491
+    },
+    {
+      "round": 8,
+      "pass": false,
+      "tokens": 179337,
+      "wall_s": 411
+    },
+    {
+      "round": 9,
+      "pass": true,
+      "tokens": 265522,
+      "wall_s": 432
+    }
+  ]
+}

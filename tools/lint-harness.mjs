@@ -215,7 +215,11 @@ check('README 章节索引按编号升序', () => {
   for (let i = 1; i < nums.length; i++) {
     if (nums[i] < nums[i - 1]) bad.push(`${nums[i - 1]} 后面是 ${nums[i]}`);
   }
-  return bad.length ? `顺序错乱：${bad.join(', ')}` : true;
+  // 重复编号：手工插入章节时忘了替换旧条目，会留下两条同号（已踩过）
+  const seen = new Set(); const dup = [];
+  for (const n of nums) { if (seen.has(n)) dup.push(n); seen.add(n); }
+  if (dup.length) bad.push(`重复编号：${[...new Set(dup)].join(', ')}`);
+  return bad.length ? bad.join(' | ') : true;
 });
 
 // 18) 通过率口径必须走 lib.mjs，不许各脚本自己写一份 Wilson / 裸比例

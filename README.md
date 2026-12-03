@@ -91,7 +91,6 @@ modou index / org / verify / stats / doctor
 21. [20 异构任务与任务数扫参](docs/20-task-count-sweep.md) —— N=8 墙钟 1.03×/1.13×，N≤4 明显更贵；**阈值应改为"独立任务数 ≥8"**
 22. [21 Skill 系统](docs/21-skill-system.md) —— 用真实上游格式验证；**05 章三条预算假设与真实生态不符**
 23. [22 真实仓库评测](docs/22-real-repo-eval.md) —— 7 任务跨 5 模块全过；**又抓到 3 个 harness bug，1/2→7/7 主要是修工具**
-23. [23 M5 发布准备](docs/23-m5-release.md) —— 启动 p95 90→25ms（.mjs 入口）、体积比分档、图正确性 1.000/0.977（**前两次测量都错了**）
 24. [24 SBOM 与低配验证](docs/24-sbom-lowspec.md) —— CycloneDX 交叉验证（官方工具丢 scope）、4C/8G cgroup 实测三项全过
 25. [25 功能核对](docs/25-feature-audit.md) —— 11 项声称逐项验证；发现 plan/run/resume 有库无 CLI 入口
 26. [26 实现状态口径](docs/26-implementation-status.md) —— **先读这一页**：三档状态定义 + 全局状态表
@@ -110,8 +109,8 @@ modou index / org / verify / stats / doctor
 39. [39 实测 longrun 的 sd](docs/39-sd-estimate.md) —— n=12 对真跑：**sd=0.444**（旧假设 1.087 的 2.44 倍偏大），阶段 1 的 n 从 164 降到 10–28；B 臂省 70% token 且两臂 12/12 全过
 40. [40 三臂实验](docs/40-arms-eval.md) —— 补 C 臂分离混杂：机制效应 B/C=0.263、措辞效应 C/A=5.859。**四臂并排对照证明：换个对照组，longrun 从「省 83%」变成「贵 47%」**——报告任何省 X% 必须说明对照组怎么实现。解开了 39 章「B 便宜 70%」的困惑；两次尝试 30–60 分钟任务：多堆里程碑无效（6.3min），单步就重有效但只到 10.7min
 42. [42 能力边界](docs/42-capability-probe.md) —— 3698 行模块改 138 处。**n=1 时我写「不是能力不足，是约束可见性」——n=3 推翻**：A 与 A2 都是 2/3，只有 B 3/3
-43. [43 机制拆分](docs/43-mechanism-split.md) —— 四臂拆开 B 的两种机制：**注入块贡献为零（有/无都是 5/6）**，runGate 是唯一区分因素（6/6 vs 4/6）但 p=0.45。修正 42 章「约束持续可见是关键」的说法
-43. [43 机制拆分](docs/43-mechanism-split.md) —— 四臂拆开 B 的两种机制：**有 runGate 的 3/3，没有的 2/3；注入块看不出贡献**。35 章的价值成为待验证假设（短任务测不出）
+43. [43 机制拆分](docs/43-mechanism-split.md) —— 四臂拆开 B 的两种机制：注入块贡献为零（5/6 vs 5/6）；runGate 看似是因素（6/6 vs 4/6）但 **44 章 n=20/组 重跑后也被推翻**
+44. [44 runGate 预注册实验](docs/44-gate-preregistered.md) —— n=20/组 预注册：**差异仅 5.0pp、p=1.000，H0 成立**。推翻 43 章的暗示，runGate 无可检出效应
 
 ## 图表（专业工具绘制，源文件可改）
 
