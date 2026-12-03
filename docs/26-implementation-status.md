@@ -89,7 +89,8 @@
 | 能力 | 状态 | 证据 |
 |---|---|---|
 | **Agent 能力诊断** | ✅ | 47 章 n=7：轮次 19–40（上限 40）、浪费 1.29 次/任务、轮次-token r=0.879 |
-| **基线缺口**（已知未修） | ❌ | 48 章：agent 分不清「自己引入的失败」与「仓库既有失败」；全仓 1428 例里 1 个既有失败会误导它 |
+| **基线缺口**（已知未修） | ❌ | 48 章发现；49 章修正归因——不是「缺基线」，是 **shell 不检查工作目录**，agent `cd` 出副本读到了既有失败 |
+| **沙箱边界（shell 路径）** | ❌ | 49 章：`assertInside` 只保护 file_read/edit/write；`shell` 的 `cd /任意路径` 放行 |
 
 ## 3. 端到端复跑命令（验证第三种状态）
 
@@ -102,7 +103,7 @@ modou run <plan.json>
 modou run resume <run-id>
 
 # 停机验证（无需模型）
-npm test                                   # 329 例，含真实 kill -9 / 判别力 8 例
+npm test                                   # 333 例，含真实 kill -9 / 判别力 8 例
 node tools/verify-mutants.mjs              # 变异筛选 8/8
 node tools/graph-correctness.mjs . --sample 60
 node tools/lowspec-bench.mjs               # 4C/8G cgroup

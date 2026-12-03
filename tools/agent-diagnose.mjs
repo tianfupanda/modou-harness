@@ -70,7 +70,7 @@ function prepare(task) {
 }
 
 /** 从轨迹机械计算四个浪费指标。全部基于 tool_calls，不看模型自述。 */
-function analyze(trace, result) {
+function analyze(trace, result, targetFile) {
   const reads = new Map();      // file → 次数
   const shells = new Map();     // cmd → 次数
   const edits = new Map();      // file → 次数
@@ -95,6 +95,12 @@ function analyze(trace, result) {
     if (String(c.output ?? '').startsWith('ERROR')) failed++;
   }
 
+  // **偏离度**（48 章的根因）：编辑了注入点之外的文件 = 被无关失败误导的直接证据。
+  // 为什么用它：48 章发现 agent 会去追"仓库既有的失败"，表现就是改错模块。
+  // 这个指标比"轮次数"更能说明问题——轮次多可能是任务难，改错文件则一定是走偏了。
+  const editedFiles = [...edits.keys()].filter(f => f && f !== targetFile);
+  const offTargetEdits = editedFiles.map(f => ({ file: f, times: edits.get(f) ?? 0 }));
+
   const redundantReads = [...reads.entries()].filter(([, n]) => n > 1);
   const repeatedShell = [...shells.entries()].filter(([, n]) => n > 1);
   const editChurn = [...edits.entries()].filter(([, n]) => n > 2);
@@ -107,6 +113,9 @@ function analyze(trace, result) {
     edit_churn: editChurn.map(([f, n]) => ({ file: f, times: n })),
     failed_tools: failed,
     failed_rate: total ? +(failed / total).toFixed(3) : null,
+    // 偏离度：是否编辑了目标之外的文件
+    off_target_edits: offTargetEdits,
+    on_target: editedFiles.length === 0,   // 只改了目标文件（或没改）
     // 浪费分：三个"重复"指标的加权计数（每个重复算一次浪费）
     waste: redundantReads.reduce((a, [, n]) => a + (n - 1), 0)
          + repeatedShell.reduce((a, [, n]) => a + (n - 1), 0)
@@ -144,7 +153,7 @@ for (const task of TASKS.slice(0, N)) {
       const pack = JSON.parse(readFileSync(latest, 'utf8'));
       toolCalls = (pack.results?.[0]?.tool_calls ?? []).map((c) => ({ output: c.output }));
     } catch { /* 拿不到就只算三个指标 */ }
-    const a = analyze(res.trace, { toolCalls });
+    const a = analyze(res.trace, { toolCalls }, task.file);
     rows.push({
       task: task.id, ok: res.ok, turns: res.turns,
       tokens: res.usage ? res.usage.input + res.usage.output : null,
@@ -170,6 +179,8 @@ const agg = {
   tasks_with_redundant_reads: valid.filter(r => r.redundant_reads?.length).length,
   tasks_with_repeated_shell: valid.filter(r => r.repeated_shell?.length).length,
   tasks_with_edit_churn: valid.filter(r => r.edit_churn?.length).length,
+  // 48 章的核心观察：有多少任务编辑了目标之外的文件
+  tasks_off_target: valid.filter(r => r.off_target_edits?.length > 0).length,
   avg_turns: valid.length ? +(valid.reduce((a, r) => a + (r.turns ?? 0), 0) / valid.length).toFixed(1) : null,
 };
 

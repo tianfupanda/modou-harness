@@ -1,0 +1,167 @@
+{
+  "schema": "modou/agent-diagnose/v1",
+  "created_at": "2026-12-03T15:06:19.713Z",
+  "question": "agent 现在弱在哪？（不是\"成不成\"，是\"哪里不必要地费力\"）",
+  "metrics": {
+    "redundant_reads": "同一文件被读多次",
+    "repeated_shell": "同一 shell 命令跑多次",
+    "edit_churn": "同一文件被编辑 >2 次（来回改）",
+    "failed_tools": "工具调用失败次数",
+    "waste": "重复读+重复命令的额外次数 + 反复改的超额次数（越少越好）"
+  },
+  "aggregate": {
+    "tasks": 5,
+    "skipped": 0,
+    "ok_rate": 0.8,
+    "total_waste": 10,
+    "waste_per_task": 2,
+    "tasks_with_redundant_reads": 4,
+    "tasks_with_repeated_shell": 0,
+    "tasks_with_edit_churn": 0,
+    "tasks_off_target": 0,
+    "avg_turns": 26.6
+  },
+  "rows": [
+    {
+      "task": "engcfg-skills-subdir",
+      "ok": true,
+      "turns": 14,
+      "tokens": 57300,
+      "wall_s": 55,
+      "tool_calls": 25,
+      "redundant_reads": [
+        {
+          "file": "tests/engine-config.test.ts",
+          "times": 2
+        },
+        {
+          "file": "src/lib/engines/engine-config.ts",
+          "times": 2
+        }
+      ],
+      "repeated_shell": [],
+      "edit_churn": [],
+      "failed_tools": 0,
+      "failed_rate": 0,
+      "off_target_edits": [],
+      "on_target": true,
+      "waste": 2
+    },
+    {
+      "task": "engcfg-shared-dir",
+      "ok": false,
+      "turns": 40,
+      "tokens": 106212,
+      "wall_s": 291,
+      "tool_calls": 61,
+      "redundant_reads": [
+        {
+          "file": "src/lib/rag/store.ts",
+          "times": 4
+        },
+        {
+          "file": "src/lib/core/app-paths.ts",
+          "times": 2
+        },
+        {
+          "file": "src/lib/agora/workspace-store.ts",
+          "times": 2
+        }
+      ],
+      "repeated_shell": [],
+      "edit_churn": [],
+      "failed_tools": 0,
+      "failed_rate": 0,
+      "off_target_edits": [],
+      "on_target": true,
+      "waste": 5
+    },
+    {
+      "task": "slash-sdk-strip",
+      "ok": true,
+      "turns": 28,
+      "tokens": 56392,
+      "wall_s": 194,
+      "tool_calls": 36,
+      "redundant_reads": [],
+      "repeated_shell": [],
+      "edit_churn": [],
+      "failed_tools": 0,
+      "failed_rate": 0,
+      "off_target_edits": [],
+      "on_target": true,
+      "waste": 0
+    },
+    {
+      "task": "wfc-entry-bool",
+      "ok": true,
+      "turns": 23,
+      "tokens": 35771,
+      "wall_s": 166,
+      "tool_calls": 29,
+      "redundant_reads": [
+        {
+          "file": "src/lib/chat/workflow-creator-entry.ts",
+          "times": 2
+        }
+      ],
+      "repeated_shell": [],
+      "edit_churn": [],
+      "failed_tools": 0,
+      "failed_rate": 0,
+      "off_target_edits": [],
+      "on_target": true,
+      "waste": 1
+    },
+    {
+      "task": "patchitem-validate",
+      "ok": true,
+      "turns": 28,
+      "tokens": 70868,
+      "wall_s": 175,
+      "tool_calls": 36,
+      "redundant_reads": [
+        {
+          "file": "tests/agora-workspace-store.test.ts",
+          "times": 3
+        }
+      ],
+      "repeated_shell": [],
+      "edit_churn": [],
+      "failed_tools": 0,
+      "failed_rate": 0,
+      "off_target_edits": [],
+      "on_target": true,
+      "waste": 2
+    }
+  ],
+  "findings": {
+    "off_target_is_rare": {
+      "tasks_checked": 5,
+      "tasks_off_target": 0,
+      "conclusion": "48 章的改错文件不普遍"
+    },
+    "reproducible_failure": {
+      "task": "engcfg-shared-dir",
+      "turns": [
+        40,
+        40
+      ],
+      "note": "两批都是 40 轮打满"
+    },
+    "escape_evidence": {
+      "step": 22,
+      "command": "cd /home/xiongyan/Projects/open-source/ACEHarness ...",
+      "workspace": "/tmp/shdtrace-XXXX（隔离副本）",
+      "conclusion": "agent 主动 cd 到原始仓库，读到了副本外的既有失败"
+    },
+    "root_cause": "shell 工具不检查工作目录：assertInside 只用在 file_read/file_edit/file_write，shell 完全不检查",
+    "relation_to_48": "48 章观察对（agent 去追既有失败），归因错（缺基线 → 实际缺沙箱边界）",
+    "caveats": [
+      "n=5 + 单条轨迹",
+      "越界是允许不是鼓励",
+      "修法未验证",
+      "我自己调试时也踩了配置缺失的坑"
+    ]
+  }
+}
