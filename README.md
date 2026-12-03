@@ -111,6 +111,7 @@ modou index / org / verify / stats / doctor
 42. [42 能力边界](docs/42-capability-probe.md) —— 3698 行模块改 138 处。**n=1 时我写「不是能力不足，是约束可见性」——n=3 推翻**：A 与 A2 都是 2/3，只有 B 3/3
 43. [43 机制拆分](docs/43-mechanism-split.md) —— 四臂拆开 B 的两种机制：注入块贡献为零（5/6 vs 5/6）；runGate 看似是因素（6/6 vs 4/6）但 **44 章 n=20/组 重跑后也被推翻**
 44. [44 runGate 预注册实验](docs/44-gate-preregistered.md) —— n=20/组 预注册：**差异仅 5.0pp、p=1.000，H0 成立**。推翻 43 章的暗示，runGate 无可检出效应
+45. [45 跨进程续跑](docs/45-cross-process-resume.md) —— **`run resume` 之前根本不续跑**（只重放就 finish）。补 `status` 写回 + `continueRemaining` + `--continue`；SIGKILL 后真模型实测只跑剩余里程碑
 
 ## 图表（专业工具绘制，源文件可改）
 

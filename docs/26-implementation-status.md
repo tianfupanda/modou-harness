@@ -52,6 +52,7 @@
 | 双 hash 幂等重放 | ✅ | ✅ 经 `run resume` | ✅ | 25 §5.1 |
 | 止损（同类 3 次） | ✅ | — | ✅ | `SAME_FAILURE_STREAK` |
 | `modou run resume <id>` | ✅ | ✅ | ✅ | 重放 1 步不重复 |
+| **跨进程续跑（`--continue`）** | ✅ | ✅ `run resume --continue` | ✅ | 45 章：SIGKILL 后只跑剩余里程碑；真模型实测 f3 只可能来自续跑 |
 | 检查点 / 影子 ref | ✅ | 经 `run step` 自动建 | ✅ | 36 章：48 次快照后 HEAD/暂存区/lock 副作用为零；确定性 SHA |
 | 授权门 capability（R2/R3） | ✅ | ✅ `--approve net:<host>` | ✅ | 27 章：按能力判定 + 一次性 capability；已接入长任务（27 §6.1） |
 | 压缩召回（20 事实 ≥95%） | ✅ | — | ✅ | 35 章：注入块 20/20 召回；预算砍到 150 字符时 goal 5/5 全保住。**但 43 章 n=3 显示短任务上注入块对成败无可观测贡献**（runGate 才是分界）——长任务上的价值仍是待验证假设 |
@@ -96,7 +97,7 @@ modou run <plan.json>
 modou run resume <run-id>
 
 # 停机验证（无需模型）
-npm test                                   # 305 例，含真实 kill -9 / 判别力 8 例
+npm test                                   # 311 例，含真实 kill -9 / 判别力 8 例
 node tools/verify-mutants.mjs              # 变异筛选 8/8
 node tools/graph-correctness.mjs . --sample 60
 node tools/lowspec-bench.mjs               # 4C/8G cgroup

@@ -196,6 +196,52 @@ export class LongRun {
 
   get runDir(): RunDir { return this.rd; }
 
+  /**
+   * 续跑剩余里程碑（跨进程断点续跑的实际执行部分）。
+   *
+   * 与 `resume()` 的分工：`resume()` 只做校验+重放，不花 token（诊断用）；
+   * `continueRemaining()` 才是真正"接着干活"。
+   *
+   * 四条设计规则（见 docs/45）：
+   *   1. 里程碑从 state.json 读，不从调用方传——续跑的定义就是"另一个进程从磁盘接着跑"
+   *   2. 只跑 status === 'pending' 的。done 跳过，failed 也不再跑（失败即停的语义）
+   *   3. 失败即停，不跳过。里程碑之间有真实依赖，跳过会产出级联失败且掩盖真问题
+   *   4. 每步之前重新读 state —— 万一进程在两步之间又崩了，下次 resume 能看到最新状态
+   */
+  async continueRemaining(executor?: MilestoneExecutor): Promise<{
+    ran: string[]; skipped: string[]; failed: string | null;
+  }> {
+    const ran: string[] = [];
+    const skipped: string[] = [];
+    if (executor) this.executor = executor;
+
+    // 每轮重新读 state：上一步可能刚改过 status
+    for (;;) {
+      const state = this.rd.readState();
+      const pending = state.milestones.filter(m => m.status === 'pending');
+      // 每轮**重算** skipped，不要累加 —— 累加会产生重复（实测 ["m1","m2","m1","m2","m3",...]）
+      skipped.length = 0;
+      for (const m of state.milestones) if (m.status !== 'pending') skipped.push(m.id);
+      if (!pending.length) return { ran, skipped, failed: null };
+
+      const next = pending[0];
+      // 有 failed 的里程碑时不继续：后续里程碑依赖前序状态（规则 3）
+      if (state.milestones.some(m => m.status === 'failed')) {
+        return { ran, skipped, failed: state.milestones.find(m => m.status === 'failed')!.id };
+      }
+      if (!next.intent) {
+        // 没有 intent 就无法执行（与 step() 的规则一致，不猜）
+        this.markMilestone(next.id, 'failed');
+        return { ran, skipped, failed: next.id };
+      }
+
+      const r = await this.step(next.id, `${next.id}:${next.intent}`, next.accept);
+      ran.push(next.id);
+      if (!r.ok) return { ran, skipped, failed: next.id };
+      this.markMilestone(next.id, 'done');
+    }
+  }
+
   /** 已执行完成的步骤数（含从日志重放出来的）。 */
   get completedSteps(): number { return this.done.size; }
 
@@ -302,6 +348,9 @@ export class LongRun {
       this.rd.append({ step_id: stepId, kind: 'result', input_hash: inputHash, env_hash: eHash,
         failure_class: fc, note: `exit=${failed.exitCode} cmd=${failed.cmd} reason=${failed.reason}` });
       this.checkStop(fc);
+      // 只有"验收不通过"才把里程碑标 failed。授权门拒绝/执行器异常不是
+      // 里程碑本身的失败——它们可以在修好环境后重试，标 failed 会让它永久不可续跑。
+      this.markMilestone(stepId, 'failed');
       return { ok: false, cached: false, code: failed.exitCode, error: `${failed.reason}\n${failed.stdoutTail.slice(-600)}` };
     }
 
@@ -327,7 +376,25 @@ export class LongRun {
       note: snapshotNote.trim() || undefined,
     });
     this.done.set(stepId, { inputHash, envHash: eHash });
+    // 把状态写回 state.json —— 跨进程续跑的唯一真相。
+    // 之前这里只 append 事件、从不更新 status，于是 state.json 里所有里程碑
+    // 永远是 pending，resume 无从知道哪些已完成（43/44 章的实验也因此
+    // 从未真正测到"续跑"这件事）。
+    this.markMilestone(stepId, 'done');
     return { ok: true, cached: false, code: 0 };
+  }
+
+  /** 更新某个里程碑的状态并原子写回 state.json。失败不抛：状态写不进去比崩溃更轻。 */
+  private markMilestone(stepId: string, status: 'done' | 'failed'): void {
+    try {
+      const st = this.rd.readState();
+      const m = st.milestones.find(x => x.id === stepId);
+      if (!m || m.status === status) return;
+      // failed 不复活（与 TaskGraph.refresh 同一条规则）：已经是 failed 的就保持
+      if (m.status === 'failed' && status === 'done') return;
+      m.status = status;
+      this.rd.writeStateAtomic({ ...st, updatedAt: new Date().toISOString() });
+    } catch { /* 状态回写失败不能拖垮执行；事件日志里已有记录 */ }
   }
 
   /**

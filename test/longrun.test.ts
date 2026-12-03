@@ -224,3 +224,108 @@ for (let i = 0; i < 8; i++) {
   assert.equal(done.cached, true, '已完成的步骤不能再执行一遍（重复副作用）');
   resumed.finish();
 });
+// ── 跨进程续跑（45 章）──────────────────────────────────
+// 45 章前 `run resume` 只重放事件然后 finish()，**不执行任何里程碑**。
+// 这组测的是"续跑真的能接着跑"。
+
+test('续跑: step 成功后必须把 status 写回 state.json（否则 resume 无从知道）', async () => {
+  const root = repo();
+  const lr = LongRun.start({
+    root, runId: 'sc1', goal: 'g',
+    milestones: [{ id: 'm1', intent: 'i1', accept: [ACCEPT] }, { id: 'm2', intent: 'i2', accept: [ACCEPT] }],
+    budget: { tokens: 1000, minutes: 10 },
+  });
+  await lr.step('m1', 'i1', [ACCEPT]);
+  const st = (await import('../src/journal.ts')).RunDir.at(root, 'sc1').readState();
+  assert.equal(st.milestones.find(m => m.id === 'm1')?.status, 'done',
+    'step 成功后 status 必须变成 done —— 之前这里永远是 pending，续跑无从下手');
+  assert.equal(st.milestones.find(m => m.id === 'm2')?.status, 'pending');
+  lr.finish();
+});
+
+test('续跑: continueRemaining 只跑 pending，跳过 done', async () => {
+  const root = repo();
+  const lr = LongRun.start({
+    root, runId: 'sc2', goal: 'g',
+    milestones: [{ id: 'm1', intent: 'i1', accept: [ACCEPT] }, { id: 'm2', intent: 'i2', accept: [ACCEPT] }],
+    budget: { tokens: 1000, minutes: 10 },
+  });
+  await lr.step('m1', 'i1', [ACCEPT]);   // m1 已完成
+  lr.finish();
+
+  const { run } = LongRun.resume(root, 'sc2');
+  const ran: string[] = [];
+  const r = await run.continueRemaining(async (a) => { ran.push(a.stepId); return { ok: true }; });
+  assert.deepEqual(ran, ['m2'], '只该执行 m2，不能重跑 m1');
+  assert.deepEqual(r.ran, ['m2']);
+  assert.ok(r.skipped.includes('m1'), 'm1 应被列为跳过');
+  run.finish();
+});
+
+test('续跑: 失败即停，不跳过继续跑后面的', async () => {
+  const root = repo();
+  const lr = LongRun.start({
+    root, runId: 'sc3', goal: 'g',
+    milestones: [
+      { id: 'm1', intent: 'i1', accept: [ACCEPT] },
+      { id: 'm2', intent: 'i2', accept: ['node -e "process.exit(1)"'] },   // 必失败
+      { id: 'm3', intent: 'i3', accept: [ACCEPT] },
+    ],
+    budget: { tokens: 1000, minutes: 10 },
+  });
+  const ran: string[] = [];
+  const r = await lr.continueRemaining(async (a) => { ran.push(a.stepId); return { ok: true }; });
+  assert.equal(r.failed, 'm2', 'm2 验收失败应被识别');
+  assert.ok(!ran.includes('m3'), 'm2 失败后不能继续跑 m3（里程碑有依赖）');
+  lr.finish();
+});
+
+test('续跑: 没有 intent 的里程碑直接标 failed，不猜', async () => {
+  const root = repo();
+  const lr = LongRun.start({
+    root, runId: 'sc4', goal: 'g',
+    milestones: [{ id: 'm1', accept: [ACCEPT] }],   // 无 intent
+    budget: { tokens: 1000, minutes: 10 },
+  });
+  const r = await lr.continueRemaining(async () => ({ ok: true }));
+  assert.equal(r.failed, 'm1');
+  lr.finish();
+});
+
+test('续跑: failed 的里程碑不能被后续 resume 复活', async () => {
+  const root = repo();
+  const lr = LongRun.start({
+    root, runId: 'sc5', goal: 'g',
+    milestones: [
+      { id: 'm1', intent: 'i1', accept: ['node -e "process.exit(1)"'] },
+      { id: 'm2', intent: 'i2', accept: [ACCEPT] },
+    ],
+    budget: { tokens: 1000, minutes: 10 },
+  });
+  await lr.continueRemaining(async () => ({ ok: true }));
+  lr.finish();
+  // 第二次 resume：m1 是 failed，不该再跑
+  const { run } = LongRun.resume(root, 'sc5');
+  const ran: string[] = [];
+  const r = await run.continueRemaining(async (a) => { ran.push(a.stepId); return { ok: true }; });
+  assert.deepEqual(ran, [], 'failed 的里程碑不该被重跑');
+  assert.equal(r.failed, 'm1', '应报告 m1 仍是失败状态');
+  run.finish();
+});
+
+test('续跑: skipped 不能有重复项（每轮重算而非累加）', async () => {
+  const root = repo();
+  const lr = LongRun.start({
+    root, runId: 'sc6', goal: 'g',
+    milestones: [
+      { id: 'm1', intent: 'i1', accept: [ACCEPT] },
+      { id: 'm2', intent: 'i2', accept: [ACCEPT] },
+      { id: 'm3', intent: 'i3', accept: [ACCEPT] },
+    ],
+    budget: { tokens: 1000, minutes: 10 },
+  });
+  const r = await lr.continueRemaining(async () => ({ ok: true }));
+  assert.equal(new Set(r.skipped).size, r.skipped.length,
+    `skipped 不该有重复：${JSON.stringify(r.skipped)}`);
+  lr.finish();
+});

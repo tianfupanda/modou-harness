@@ -28,7 +28,8 @@ const HELP = `墨斗 Modou ${VERSION} —— 以代码图谱定线的 CLI 编程
   modou plan "<goal>"       Lead 规划：把目标拆成可验收任务卡（输出 JSON）
   modou run <plan.json>     按任务卡组织执行（Lead/Implementer/Verifier）
   modou run long <task.json> 长任务：里程碑串行推进 + 幂等重放 + 止损 + 检查点
-  modou run resume <id>     从 .run/<id> 续跑长任务（幂等重放）
+  modou run resume <id>     从 .run/<id> 重放（只读，不花 token）
+  modou run resume <id> --continue  重放后继续跑完剩余里程碑（跨进程续跑）
 
 选项：
   -C, --cwd <dir>           工作目录（默认当前目录）
@@ -658,9 +659,37 @@ async function runCmd(cwd: string, argv: string[]): Promise<ExitCode> {
     const runId = positional[1];
     if (!runId) { process.stderr.write('用法：modou run resume <run-id>\n'); return 2; }
     const { LongRun } = await import('./longrun.ts');
+    const doContinue = argv.includes('--continue');
     try {
-      const { run, replayed } = LongRun.resume(cwd, runId);
+      // --continue 需要执行器（要真跑模型）。不给就退化成纯重放。
+      let executor;
+      if (doContinue) {
+        const { makeMilestoneExecutor } = await import('./orchestrate.ts');
+        const { readModelConfig } = await import('./model.ts');
+        const { GraphService } = await import('./graph.ts');
+        let cfg;
+        try { cfg = readModelConfig(); } catch (e) { process.stderr.write(`${(e as Error).message}\n`); return 3; }
+        let graph;
+        if (GraphService.isInitialized(cwd)) {
+          try { graph = await GraphService.open(cwd); } catch { /* 无图降级 */ }
+        }
+        executor = makeMilestoneExecutor(cfg, {
+          root: cwd, readOnly: false, tasks: [], onTasks: () => {},
+          allowShell: true, sandbox: process.env.MODOU_NO_SANDBOX !== '1', graph,
+        });
+      }
+      const { run, replayed } = LongRun.resume(cwd, runId, executor ? { executor } : {});
       process.stdout.write(`已续跑 run ${runId}：重放 ${replayed} 个已完成步骤（不重复执行）\n`);
+      if (doContinue) {
+        const r = await run.continueRemaining();
+        process.stdout.write(`执行 ${r.ran.length} 个里程碑${r.ran.length ? '：' + r.ran.join(', ') : ''}\n`);
+        if (r.skipped.length) process.stdout.write(`跳过 ${r.skipped.length} 个已完成：${r.skipped.join(', ')}\n`);
+        if (r.failed) {
+          process.stderr.write(`里程碑 ${r.failed} 失败，停止（后续里程碑依赖前序状态）\n`);
+          run.finish();
+          return 4;
+        }
+      }
       run.finish();
       return 0;
     } catch (e) {
