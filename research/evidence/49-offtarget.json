@@ -163,5 +163,37 @@
       "修法未验证",
       "我自己调试时也踩了配置缺失的坑"
     ]
+  },
+  "fix_verification": {
+    "change": "outsidePaths(): shell 命令里的绝对路径参数，不在 root 内就拒绝",
+    "why_not_just_cd": "实测 agent 用 ls /abs/repo、head /abs/repo/README.md、git -C /abs/repo log 绕过 cd 检查",
+    "preregistered_criteria": [
+      {
+        "id": "①",
+        "claim": "engcfg-shared-dir 从 40 降到 ≤30",
+        "actual": 40,
+        "met": false
+      },
+      {
+        "id": "②",
+        "claim": "tasks_off_target 保持 0",
+        "actual": 0,
+        "met": true
+      },
+      {
+        "id": "③",
+        "claim": "其他 4 个任务不变差",
+        "actual": "3 好 1 差（14→21）",
+        "met": false
+      }
+    ],
+    "summary": {
+      "avg_turns_before": 26.6,
+      "avg_turns_after": 20.8,
+      "ok_rate_before": 0.8,
+      "ok_rate_after": 0.8
+    },
+    "conclusion": "修复拦住了越界（②达成），但没解决那个任务（①未达成）——越界不是它失败的原因，我的归因又错了一次",
+    "metric_bug_found": "第一版用 f !== targetFile 比字符串，把绝对路径版本的目标文件误判成偏离；改成 endsWith 后真偏离=0"
   }
 }

@@ -98,7 +98,14 @@ function analyze(trace, result, targetFile) {
   // **偏离度**（48 章的根因）：编辑了注入点之外的文件 = 被无关失败误导的直接证据。
   // 为什么用它：48 章发现 agent 会去追"仓库既有的失败"，表现就是改错模块。
   // 这个指标比"轮次数"更能说明问题——轮次多可能是任务难，改错文件则一定是走偏了。
-  const editedFiles = [...edits.keys()].filter(f => f && f !== targetFile);
+  // **必须按"是否指向同一个文件"判，不能比字符串**：
+  // agent 可能用绝对路径（/tmp/xxx/src/lib/.../f.ts）也可能用相对路径（src/lib/.../f.ts），
+  // 那是同一个文件。第一版直接比字符串，把绝对路径版本误判成"偏离"（实测踩到）。
+  const sameFile = (a, b) => {
+    if (!a || !b) return false;
+    return a === b || a.endsWith('/' + b) || b.endsWith('/' + a);
+  };
+  const editedFiles = [...edits.keys()].filter(f => f && !sameFile(f, targetFile));
   const offTargetEdits = editedFiles.map(f => ({ file: f, times: edits.get(f) ?? 0 }));
 
   const redundantReads = [...reads.entries()].filter(([, n]) => n > 1);

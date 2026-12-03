@@ -47,7 +47,7 @@ jobs:
       - name: 类型检查
         run: npm run typecheck
 
-      - name: 单元测试（333 例，含真实 kill -9 / 沙箱属性）
+      - name: 单元测试（339 例，含真实 kill -9 / 沙箱属性）
         run: npm test
 
       # lint-harness 的 19 条规则对应"会让人得出错误结论"的 bug 类别，

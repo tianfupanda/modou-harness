@@ -1,0 +1,126 @@
+{
+  "schema": "modou/agent-diagnose/v1",
+  "created_at": "2026-12-03T15:59:55.237Z",
+  "question": "agent 现在弱在哪？（不是\"成不成\"，是\"哪里不必要地费力\"）",
+  "metrics": {
+    "redundant_reads": "同一文件被读多次",
+    "repeated_shell": "同一 shell 命令跑多次",
+    "edit_churn": "同一文件被编辑 >2 次（来回改）",
+    "failed_tools": "工具调用失败次数",
+    "waste": "重复读+重复命令的额外次数 + 反复改的超额次数（越少越好）"
+  },
+  "aggregate": {
+    "tasks": 5,
+    "skipped": 0,
+    "ok_rate": 0.8,
+    "total_waste": 5,
+    "waste_per_task": 1,
+    "tasks_with_redundant_reads": 3,
+    "tasks_with_repeated_shell": 0,
+    "tasks_with_edit_churn": 0,
+    "tasks_off_target": 1,
+    "avg_turns": 20.8
+  },
+  "rows": [
+    {
+      "task": "engcfg-skills-subdir",
+      "ok": true,
+      "turns": 21,
+      "tokens": 38886,
+      "wall_s": 143,
+      "tool_calls": 24,
+      "redundant_reads": [
+        {
+          "file": "tests/engine-config.test.ts",
+          "times": 2
+        }
+      ],
+      "repeated_shell": [],
+      "edit_churn": [],
+      "failed_tools": 0,
+      "failed_rate": 0,
+      "off_target_edits": [],
+      "on_target": true,
+      "waste": 1
+    },
+    {
+      "task": "engcfg-shared-dir",
+      "ok": false,
+      "turns": 40,
+      "tokens": 99698,
+      "wall_s": 270,
+      "tool_calls": 64,
+      "redundant_reads": [
+        {
+          "file": "src/lib/rag/store.ts",
+          "times": 4
+        }
+      ],
+      "repeated_shell": [],
+      "edit_churn": [],
+      "failed_tools": 0,
+      "failed_rate": 0,
+      "off_target_edits": [],
+      "on_target": true,
+      "waste": 3
+    },
+    {
+      "task": "slash-sdk-strip",
+      "ok": true,
+      "turns": 19,
+      "tokens": 39244,
+      "wall_s": 64,
+      "tool_calls": 26,
+      "redundant_reads": [],
+      "repeated_shell": [],
+      "edit_churn": [],
+      "failed_tools": 0,
+      "failed_rate": 0,
+      "off_target_edits": [],
+      "on_target": true,
+      "waste": 0
+    },
+    {
+      "task": "wfc-entry-bool",
+      "ok": true,
+      "turns": 14,
+      "tokens": 22558,
+      "wall_s": 73,
+      "tool_calls": 20,
+      "redundant_reads": [
+        {
+          "file": "/tmp/agent-diag/wfc-entry-bool-00pgwZ/src/lib/chat/workflow-creator-entry.ts",
+          "times": 2
+        }
+      ],
+      "repeated_shell": [],
+      "edit_churn": [],
+      "failed_tools": 0,
+      "failed_rate": 0,
+      "off_target_edits": [
+        {
+          "file": "/tmp/agent-diag/wfc-entry-bool-00pgwZ/src/lib/chat/workflow-creator-entry.ts",
+          "times": 1
+        }
+      ],
+      "on_target": false,
+      "waste": 1
+    },
+    {
+      "task": "patchitem-validate",
+      "ok": true,
+      "turns": 10,
+      "tokens": 13228,
+      "wall_s": 111,
+      "tool_calls": 16,
+      "redundant_reads": [],
+      "repeated_shell": [],
+      "edit_churn": [],
+      "failed_tools": 0,
+      "failed_rate": 0,
+      "off_target_edits": [],
+      "on_target": true,
+      "waste": 0
+    }
+  ]
+}

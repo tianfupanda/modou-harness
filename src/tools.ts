@@ -346,6 +346,51 @@ export function summarizeTestOutput(raw: string): string {
 // 差点据此误判"已经修好了"——污染源必须挡在读路径上，不能只靠 .gitignore。
 const HARNESS_DIRS = ['.modou', '.codegraph', '.git'];
 
+/**
+ * 扫一条 shell 命令里指向工作目录之外的**绝对路径**（49 章）。
+ *
+ * 为什么需要它：`cd` 检查拦不住绝对路径参数。实测 agent 用
+ * `ls /abs/repo`、`head /abs/repo/README.md`、`git -C /abs/repo log`
+ * 读遍了隔离副本之外的整个原始仓库，于是读到了副本外的既有失败。
+ *
+ * 判据刻意保守——**只认以 / 开头且不在 root 内的路径**：
+ *   - 相对路径本来就限定在 cwd 里，不用查
+ *   - `/dev/null`、`/tmp`（沙箱临时目录）这类常见系统路径要放行
+ * 误报比漏报更难排查（agent 会以为工具坏了），所以白名单宁可宽一点。
+ */
+// 注意：**不能**把整个 /tmp 加白名单——工作副本本身就在 /tmp/<xxx> 下，
+// 放行 /tmp 等于让 agent 读得到别人的临时副本（实测确实能读到 /tmp/other-repo）。
+// 只放行设备文件与系统目录，临时目录靠"root 内"这条规则天然覆盖。
+const SAFE_ABS = ['/dev/null', '/dev/stdin', '/dev/stdout', '/dev/stderr', '/dev/tty',
+  '/usr', '/bin', '/sbin', '/lib', '/lib64', '/etc/hosts', '/proc/self', '/sys/devices'];
+
+export function outsidePaths(command: string, root: string): string[] {
+  const out: string[] = [];
+  // 逐个找 `/`，向右吃路径字符，再检查边界。
+  // 不用一个大正则：`$` 在 matchAll 里的语义、以及「后面必须是什么」的先行断言
+  // 都容易写错（实测写过两版，一版漏报一版误报）。
+  // `-` 也是路径字符（other-repo 这种目录名很常见）——但**结尾是 -** 仍视为拼接（见下）
+  const isPathChar = (c: string) => /[\w./@+-]/.test(c);
+  const isBoundary = (c: string | undefined) => c === undefined || /[\s'"`);|&>,]/.test(c);
+  for (let i = 0; i < command.length; i++) {
+    if (command[i] !== '/') continue;
+    // 前面必须是边界（不然是 URL 里的 // 或字符串拼接）
+    const prev = command[i - 1];
+    if (prev !== undefined && !/[\s'"`=(]/.test(prev)) continue;
+    let j = i;
+    while (j < command.length && isPathChar(command[j])) j++;
+    const p = command.slice(i, j);
+    i = j - 1;
+    if (!p || p === '/' || p.endsWith('-') || p.endsWith('.')) continue;
+    if (!isBoundary(command[j])) continue;      // 后面紧跟字母数字 = 拼接，不是路径
+    if (SAFE_ABS.some(s => p === s || p.startsWith(s + '/'))) continue;
+    const rel = relative(root, p);
+    if (!rel.startsWith('..') && !rel.split(sep).includes('..')) continue;
+    out.push(p);
+  }
+  return [...new Set(out)];
+}
+
 export function assertInside(root: string, p: string): string {
   const abs = resolve(root, p);
   const rel = relative(root, abs);
@@ -473,6 +518,18 @@ export async function dispatch(name: string, input: Record<string, any>, ctx: To
       // 与其让模型试错，不如直接告诉它真相（M1 实测里模型为 cd 白烧了一轮）。
       if (/^cd\s/.test(input.command)) {
         throw new ToolError(`不需要 cd：每条命令已经在仓库根 ${ctx.root} 执行。去掉 "cd ... &&" 再试。`, 'USER');
+      }
+      // 工作目录边界（49 章）：绝对路径参数能绕过 cd 检查——
+      // 实测 agent 会用 `ls /abs/path`、`head /abs/path/README.md`、
+      // `git -C /abs/path log` 读遍工作副本之外的整个仓库。
+      // 后果：读到副本外的既有失败，去修无关模块，40 轮耗尽。
+      const escaped = outsidePaths(String(input.command), ctx.root);
+      if (escaped.length) {
+        throw new ToolError(
+          `路径越界：${escaped[0]} 不在工作目录 ${ctx.root} 内。`
+          + '所有命令只能操作当前仓库副本；要看别的路径请先说明理由。',
+          'USER',
+        );
       }
       const { cmd, args, warn, env } = shellArgs(input.command, ctx);
       const timeout = Math.min(input.timeout_ms ?? 120_000, 600_000);
