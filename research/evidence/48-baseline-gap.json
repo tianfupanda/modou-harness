@@ -1,0 +1,50 @@
+{
+  "schema": "modou/baseline-gap/v1",
+  "created_at": "2026-12-03",
+  "question": "agent 为什么会去修一个无关模块？",
+  "method": "读完整 53 步轨迹 + 逐条复现 test 工具行为 + 跑仓库基线",
+  "findings": {
+    "trajectory": {
+      "source": "ACEHarness + 注入 engine-config.ts 变异",
+      "tool_calls": 53,
+      "turns": "打到上限",
+      "agent_edited": ["src/lib/engines/engine-config.ts", "src/lib/agora/workspace-store.ts"],
+      "wrong_target": "src/lib/agora/workspace-store.ts（与注入无关）"
+    },
+    "test_tool_actually_works": {
+      "claim_i_made_first": "test 工具不支持 glob",
+      "reality": "支持——shell 会展开 glob",
+      "evidence": {
+        "tests/a*.test.ts*": "exit=1 pass=247 fail=1",
+        "tests/a[g-o]*.test.ts*": "exit=1 pass=44 fail=1",
+        "tests/agora-*.test.ts*": "exit=1 pass=21 fail=1"
+      },
+      "why_i_was_wrong": "从 out_len=28-30 推断是错误输出，实际 28-31 字符正是正常压缩输出"
+    },
+    "pre_existing_failure": {
+      "file": "tests/agora-workspace-store.test.ts",
+      "test": "never stages pre-existing user content when initializing a plain directory",
+      "status": "1 failed | 18 passed",
+      "relation_to_task": "无关——注入点在 engine-config.ts"
+    },
+    "task_target_is_clean": {
+      "file": "tests/engine-config.test.ts",
+      "status": "17 passed"
+    },
+    "repo_baseline": {
+      "status": "1 failed | 1422 passed (1428)",
+      "conclusion": "全仓库恰有 1 个既有失败，agent 去追了它"
+    }
+  },
+  "root_cause": "agent 无法区分「我引入的失败」与「仓库既有的失败」——tools.ts 里没有基线概念",
+  "existing_capability_gap": {
+    "have": "verify.ts 的 captureBaseline() 抓测试文件内容快照（防篡改）",
+    "missing": "「任务开始前哪些测试是红的」",
+    "consequence": "agent 全量跑测试看到 1 个失败，无法判断来源，去修了无关模块"
+  },
+  "caveats": [
+    "n=1 单条轨迹，现象是否普遍未验证",
+    "没验证加基线提示后轮次是否真的下降（那需要改代码+配对实验）",
+    "本章产出是经过验证的根因，不是修好的 bug"
+  ]
+}

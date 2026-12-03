@@ -269,7 +269,8 @@ check('当前状态文档里的用例数与实测一致', () => {
   for (const doc of CURRENT_STATE_DOCS) {
     let text;
     try { text = read(doc); } catch { continue; }
-    for (const m of text.matchAll(/(\d{3})\s*(?:例|个用例)/g)) {
+    // 前后不能紧邻数字：否则 1428 例里的 428 会被当成一个独立的用例数（已踩过）
+    for (const m of text.matchAll(/(?<!\d)(\d{3})\s*(?:例|个用例)/g)) {
       const claimed = Number(m[1]);
       if (claimed >= 100 && Math.abs(claimed - actual) > 1) {
         hits.push(`${doc}: 写 ${claimed}，实测 ${actual}`);
