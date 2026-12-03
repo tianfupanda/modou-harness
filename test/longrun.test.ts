@@ -329,3 +329,80 @@ test('续跑: skipped 不能有重复项（每轮重算而非累加）', async (
     `skipped 不该有重复：${JSON.stringify(r.skipped)}`);
   lr.finish();
 });
+
+test('续跑: status 落后时只修正状态，不重跑（防重复副作用）', async () => {
+  // 场景：markMilestone 写回失败会被 catch 掉（磁盘满/权限），
+  // 于是事件日志说完成过、但 state.json 的 status 还是 pending。
+  // 这时续跑必须靠双 hash 缓存识别出来，只修状态，不能重跑。
+  const root = repo();
+  const lr = LongRun.start({
+    root, runId: 'sc7', goal: 'g',
+    milestones: [{ id: 'm1', intent: 'i1', accept: [ACCEPT] }, { id: 'm2', intent: 'i2', accept: [ACCEPT] }],
+    budget: { tokens: 1000, minutes: 10 },
+  });
+  // 用与 continueRemaining 相同的 input 规则
+  await lr.step('m1', 'm1:i1', [ACCEPT]);
+  lr.finish();
+
+  // 人为把 status 改回 pending
+  const rd = (await import('../src/journal.ts')).RunDir.at(root, 'sc7');
+  const st = rd.readState();
+  st.milestones[0].status = 'pending';
+  rd.writeStateAtomic(st);
+
+  const { run } = LongRun.resume(root, 'sc7');
+  const ran: string[] = [];
+  const r = await run.continueRemaining(async (a) => { ran.push(a.stepId); return { ok: true }; });
+  assert.ok(r.corrected.includes('m1'), 'm1 应被识别为"状态落后"，只修正不重跑');
+  assert.ok(!ran.includes('m1'), 'm1 绝不能被重跑（那是重复副作用）');
+  assert.deepEqual(ran, ['m2'], '只该执行 m2');
+  const after = rd.readState();
+  assert.equal(after.milestones.find(m => m.id === 'm1')?.status, 'done', '状态要被修正成 done');
+  run.finish();
+});
+
+test('预算: token 耗尽即停，不继续烧后面的里程碑', async () => {
+  const root = repo();
+  const lr = LongRun.start({
+    root, runId: 'bd1', goal: 'g',
+    milestones: [
+      { id: 'm1', intent: 'i1', accept: [ACCEPT] },
+      { id: 'm2', intent: 'i2', accept: [ACCEPT] },
+      { id: 'm3', intent: 'i3', accept: [ACCEPT] },
+    ],
+    budget: { tokens: 100, minutes: 60 },   // 预算 100，每次执行报 200
+  });
+  const ran: string[] = [];
+  const r = await lr.continueRemaining(async (a) => { ran.push(a.stepId); return { ok: true, tokens: 200 }; });
+  assert.deepEqual(ran, ['m1'], '第一步就超预算，不该继续跑 m2/m3');
+  assert.equal(r.failed, '__BUDGET_TOKENS__', '失败原因要能区分"预算耗尽"与"里程碑失败"');
+  assert.ok(r.budget, '要返回当前用量，否则用户不知道花了多少');
+  assert.equal(r.budget!.tokens, 200);
+  lr.finish();
+});
+
+test('预算: 0 表示不限，不能当成"立刻耗尽"', async () => {
+  const root = repo();
+  const lr = LongRun.start({
+    root, runId: 'bd2', goal: 'g',
+    milestones: [{ id: 'm1', intent: 'i1', accept: [ACCEPT] }],
+    budget: { tokens: 0, minutes: 0 },
+  });
+  const r = await lr.continueRemaining(async () => ({ ok: true, tokens: 999999 }));
+  assert.equal(r.failed, null, 'budget=0 是不限，不该停');
+  assert.deepEqual(r.ran, ['m1']);
+  lr.finish();
+});
+
+test('预算: 墙钟耗尽也要停', async () => {
+  const root = repo();
+  const lr = LongRun.start({
+    root, runId: 'bd3', goal: 'g',
+    milestones: [{ id: 'm1', intent: 'i1', accept: [ACCEPT] }],
+    budget: { tokens: 0, minutes: 0.001 },   // 约 0.06 秒，几乎立刻耗尽
+  });
+  await new Promise(r => setTimeout(r, 120));   // 等超过预算
+  const r = await lr.continueRemaining(async () => ({ ok: true }));
+  assert.equal(r.failed, '__BUDGET_MINUTES__', '墙钟超了也要停');
+  lr.finish();
+});

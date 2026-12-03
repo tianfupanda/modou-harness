@@ -209,10 +209,13 @@ export class LongRun {
    *   4. 每步之前重新读 state —— 万一进程在两步之间又崩了，下次 resume 能看到最新状态
    */
   async continueRemaining(executor?: MilestoneExecutor): Promise<{
-    ran: string[]; skipped: string[]; failed: string | null;
+    ran: string[]; skipped: string[]; corrected: string[]; failed: string | null;
+    budget?: { tokens: number; minutes: number; budgetTokens: number; budgetMinutes: number };
   }> {
     const ran: string[] = [];
     const skipped: string[] = [];
+    // corrected：事件日志说完成过、但 state.json 的 status 落后，本次只修状态不重跑
+    const corrected: string[] = [];
     if (executor) this.executor = executor;
 
     // 每轮重新读 state：上一步可能刚改过 status
@@ -222,22 +225,40 @@ export class LongRun {
       // 每轮**重算** skipped，不要累加 —— 累加会产生重复（实测 ["m1","m2","m1","m2","m3",...]）
       skipped.length = 0;
       for (const m of state.milestones) if (m.status !== 'pending') skipped.push(m.id);
-      if (!pending.length) return { ran, skipped, failed: null };
+      if (!pending.length) return { ran, skipped, corrected, failed: null };
 
       const next = pending[0];
+      // 预算硬顶（12 §5.7）：任一档触发即停，不继续烧
+      const over = this.budgetExhausted();
+      if (over) {
+        const u = this.budgetUsage();
+        const detail = over === 'tokens'
+          ? `token 已用 ${u.tokens}/${u.budgetTokens}`
+          : `墙钟已用 ${u.minutes}/${u.budgetMinutes} 分钟`;
+        this.rd.append({ step_id: 'budget', kind: 'stop', note: `预算耗尽（${over}）：${detail}` });
+        return { ran, skipped, corrected, failed: `__BUDGET_${over.toUpperCase()}__`, budget: u };
+      }
       // 有 failed 的里程碑时不继续：后续里程碑依赖前序状态（规则 3）
       if (state.milestones.some(m => m.status === 'failed')) {
-        return { ran, skipped, failed: state.milestones.find(m => m.status === 'failed')!.id };
+        return { ran, skipped, corrected, failed: state.milestones.find(m => m.status === 'failed')!.id };
       }
       if (!next.intent) {
         // 没有 intent 就无法执行（与 step() 的规则一致，不猜）
         this.markMilestone(next.id, 'failed');
-        return { ran, skipped, failed: next.id };
+        return { ran, skipped, corrected, failed: next.id };
       }
 
       const r = await this.step(next.id, `${next.id}:${next.intent}`, next.accept);
+      // 缓存命中的情况：事件日志说它完成过，但 state.json 的 status 落后了
+      // （markMilestone 写回失败会被 catch 掉，见 §8.4）。这时**不能算作"又跑了一次"**，
+      // 但必须把状态修正过来，否则每次续跑都会重复走这个分支。
+      if (r.cached) {
+        corrected.push(next.id);
+        this.markMilestone(next.id, 'done');
+        continue;
+      }
       ran.push(next.id);
-      if (!r.ok) return { ran, skipped, failed: next.id };
+      if (!r.ok) return { ran, skipped, corrected, failed: next.id };
       this.markMilestone(next.id, 'done');
     }
   }
@@ -382,6 +403,45 @@ export class LongRun {
     // 从未真正测到"续跑"这件事）。
     this.markMilestone(stepId, 'done');
     return { ok: true, cached: false, code: 0 };
+  }
+
+  /**
+   * 预算使用情况（12 §5.7）。
+   *
+   * 从事件日志累计：`usage` 事件的 tokens + 从 `start` 到现在的墙钟。
+   * **不做 60/30/10 三分配额**——那需要完整的执行阶段划分，现在的 step()
+   * 没有"修复/收尾"的概念，硬造配额只会得到假数字。
+   */
+  budgetUsage(): { tokens: number; minutes: number; budgetTokens: number; budgetMinutes: number } {
+    const st = this.rd.readState();
+    let tokens = 0;
+    for (const ev of this.rd.readEvents()) {
+      if (ev.kind === 'usage') {
+        const m = /tokens=(\d+)/.exec(ev.note ?? '');
+        if (m) tokens += Number(m[1]);
+      }
+    }
+    const started = this.rd.readEvents().find(e => e.step_id === 'start')?.ts;
+    const minutes = started ? (Date.now() - Date.parse(started)) / 60000 : 0;
+    // **必须保留足够精度**：early 版本用 toFixed(1)，把 0.06 秒（0.001 分钟）舍成 0.0，
+    // 于是 `0 >= 0.001` 为假 → 极短预算永远不会触发。实测发现的。
+    return {
+      tokens,
+      minutes: +minutes.toFixed(4),
+      budgetTokens: st.budget.tokens,
+      budgetMinutes: st.budget.minutes,
+    };
+  }
+
+  /**
+   * 预算是否已耗尽（12 §5.7：任一触发即停）。null 表示还有余量。
+   * 0 表示"不限"——任务卡里常写 0，不该被当成"立刻耗尽"。
+   */
+  private budgetExhausted(): 'tokens' | 'minutes' | null {
+    const u = this.budgetUsage();
+    if (u.budgetTokens > 0 && u.tokens >= u.budgetTokens) return 'tokens';
+    if (u.budgetMinutes > 0 && u.minutes >= u.budgetMinutes) return 'minutes';
+    return null;
   }
 
   /** 更新某个里程碑的状态并原子写回 state.json。失败不抛：状态写不进去比崩溃更轻。 */

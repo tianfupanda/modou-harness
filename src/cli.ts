@@ -684,10 +684,18 @@ async function runCmd(cwd: string, argv: string[]): Promise<ExitCode> {
         const r = await run.continueRemaining();
         process.stdout.write(`执行 ${r.ran.length} 个里程碑${r.ran.length ? '：' + r.ran.join(', ') : ''}\n`);
         if (r.skipped.length) process.stdout.write(`跳过 ${r.skipped.length} 个已完成：${r.skipped.join(', ')}\n`);
+        // corrected：事件日志说完成过、state.json 的 status 落后，本次只修状态没重跑
+        if (r.corrected.length) process.stdout.write(`修正 ${r.corrected.length} 个落后状态（未重跑）：${r.corrected.join(', ')}\n`);
+        // 预算用量每轮都打（r.budget 只在耗尽时返回，正常情况从 run 上取）
+        const u = r.budget ?? run.budgetUsage();
+        process.stdout.write(`预算：token ${u.tokens}${u.budgetTokens ? '/' + u.budgetTokens : '（不限）'} · 墙钟 ${u.minutes}${u.budgetMinutes ? '/' + u.budgetMinutes : '（不限）'} 分钟\n`);
         if (r.failed) {
-          process.stderr.write(`里程碑 ${r.failed} 失败，停止（后续里程碑依赖前序状态）\n`);
+          const isBudget = r.failed.startsWith('__BUDGET_');
+          process.stderr.write(isBudget
+            ? `预算耗尽（${r.failed.replace('__BUDGET_', '').replace('__', '').toLowerCase()}），停止\n`
+            : `里程碑 ${r.failed} 失败，停止（后续里程碑依赖前序状态）\n`);
           run.finish();
-          return 4;
+          return isBudget ? 5 : 4;
         }
       }
       run.finish();
