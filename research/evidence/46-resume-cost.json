@@ -1,0 +1,56 @@
+{
+  "schema": "modou/resume-cost/v1",
+  "created_at": "2026-12-03T10:29:27.324Z",
+  "question": "崩溃后续跑要多花多少 executor 调用？",
+  "design": "用计数执行器代替真模型——成本就是执行次数，可精确测量、零方差",
+  "milestones": 5,
+  "crash_at": 3,
+  "results": [
+    {
+      "arm": "baseline",
+      "desc": "一次跑完",
+      "executor_calls": 5,
+      "calls": [
+        "m1",
+        "m2",
+        "m3",
+        "m4",
+        "m5"
+      ],
+      "expected": 5
+    },
+    {
+      "arm": "between",
+      "desc": "跑完 3 个后崩，续跑",
+      "executor_calls": 2,
+      "calls": [
+        "m4",
+        "m5"
+      ],
+      "expected": 2,
+      "total_across_processes": 5,
+      "note": ""
+    },
+    {
+      "arm": "intra",
+      "desc": "第 3 个执行完但未落盘就崩，续跑",
+      "executor_calls": 3,
+      "calls": [
+        "m3",
+        "m4",
+        "m5"
+      ],
+      "expected": 3,
+      "total_across_processes": 6,
+      "note": ""
+    }
+  ],
+  "summary": {
+    "baseline_calls": 5,
+    "between_total": 5,
+    "intra_total": 6,
+    "between_extra": 0,
+    "intra_extra": 1,
+    "verdict": "NO_WASTE_BETWEEN_MILESTONES_REPLAY_ONE_INSIDE"
+  }
+}

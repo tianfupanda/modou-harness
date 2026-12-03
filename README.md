@@ -112,6 +112,7 @@ modou index / org / verify / stats / doctor
 43. [43 机制拆分](docs/43-mechanism-split.md) —— 四臂拆开 B 的两种机制：注入块贡献为零（5/6 vs 5/6）；runGate 看似是因素（6/6 vs 4/6）但 **44 章 n=20/组 重跑后也被推翻**
 44. [44 runGate 预注册实验](docs/44-gate-preregistered.md) —— n=20/组 预注册：**差异仅 5.0pp、p=1.000，H0 成立**。推翻 43 章的暗示，runGate 无可检出效应
 45. [45 跨进程续跑](docs/45-cross-process-resume.md) —— **`run resume` 之前根本不续跑**（只重放就 finish）。补 `status` 写回 + `continueRemaining` + `--continue`；SIGKILL 后真模型实测只跑剩余里程碑
+46. [46 续跑成本](docs/46-resume-cost.md) —— **崩在里程碑之间时续跑零额外成本**（跨进程总调用 = 基线）；只有崩在里程碑内部才多付 1 次。零 token 成本实测
 
 ## 图表（专业工具绘制，源文件可改）
 
