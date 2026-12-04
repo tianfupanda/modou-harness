@@ -187,3 +187,17 @@ test('62: 工具行配色对齐官网（⏺绿 / 路径琥珀 / 计数着色）'
   // 那个死代码（${ok ? '' : ''}）必须清掉
   assert.ok(!/\$\{ok \? '' : ''\}/.test(CLI_SRC), '残留的死代码要清掉');
 });
+
+test('62: 交互模式跑完一轮后必须清空输入行（否则与占位提示叠加）', () => {
+  // 实测 bug：任务跑完后输入行还留着上一句，与「输入你的任务…」叠在一起。
+  const cli = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
+  const loop = cli.slice(cli.indexOf('for await (const line of rl)'));
+  assert.match(loop.slice(0, 900), /tui\.setInput\(''\)/, '任务结束后必须清空输入');
+});
+
+test('62: 交互模式也必须写证据包（出口不能只开在 -p 路径）', () => {
+  // 「出口缺失」第 4 次复发：53 章证据包 / 58 章 stats / 59 章 --json / 这次交互模式。
+  const cli = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
+  const loop = cli.slice(cli.indexOf('for await (const line of rl)'));
+  assert.match(loop.slice(0, 1400), /writeEvidence\(/, '交互模式也要落证据包');
+});

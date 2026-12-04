@@ -317,8 +317,23 @@ async function main(): Promise<ExitCode> {
       for await (const line of rl) {
         if (!line.trim()) continue;
         if (line.trim() === '/exit' || line.trim() === '/quit') break;
+        // 先展示用户这句（输入行位置），跑完再清空回占位提示。
+        // **不清空是个真 bug**：实测任务跑完后输入行还留着上一句，
+        // 与「输入你的任务…」占位提示叠在一起（占位只在 input 为空时显示）。
         tui.setInput(line);
-        results.push(await runOnce(line));
+        const r = await runOnce(line);
+        results.push(r);
+        tui.setInput('');
+        // 交互模式也写证据包（62 章）。原先只有 -p 路径写——
+        // 实测交互跑完任务后 .modou/runs/ 是空的，"做过什么"无从复核。
+        // 这是「出口缺失」的第 4 次复发（53 章证据包 / 58 章 stats /
+        // 59 章 --json / 这次交互模式）。规律：加指标就要把所有出口数一遍。
+        try {
+          const { buildEvidence, writeEvidence } = await import('./evidence.ts');
+          writeEvidence(o.cwd, buildEvidence(o.cwd, model, line, r));
+        } catch (e) {
+          process.stderr.write(`证据包写入失败：${(e as Error).message}\n`);
+        }
       }
       rl.close();
     }
