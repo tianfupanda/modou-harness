@@ -81,6 +81,7 @@
 | CI（GitHub Actions） | ✅ **真实跑通** | 3 次 run 全 success，最新 [#3] (`4129301`)；默认分支已切 `master`（29 §10） |
 | CI（AtomGit） | 🔶 配置已就位 | AtomGit 流水线需内测开通，未跑起来过 |
 | 双远端推送 | ✅ | AtomGit + GitHub 均已同步至 `4129301`；`npm run push:all`（29 章） |
+| **真实需求评测** | ✅ | 52 章 n=3：任务来自 127 个未测试模块；**变异测试全过**（注入 bug 后测试变红） |
 | **npm 安装（本地）** | ✅ | 51 章：`npm pack` + `npm i -g` 后 `doctor` 全绿、真实需求跑通。**修复前安装后直接崩**（类型剥离不支持 node_modules） |
 | npm publish + provenance | ❌ | 需要账号与 2FA |
 | 第三方复跑 | ❌ | 需要独立执行者 |
@@ -104,7 +105,7 @@ modou run <plan.json>
 modou run resume <run-id>
 
 # 停机验证（无需模型）
-npm test                                   # 343 例，含真实 kill -9 / 判别力 8 例
+npm test                                   # 349 例，含真实 kill -9 / 判别力 8 例
 node tools/verify-mutants.mjs              # 变异筛选 8/8
 node tools/graph-correctness.mjs . --sample 60
 node tools/lowspec-bench.mjs               # 4C/8G cgroup

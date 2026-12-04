@@ -1,0 +1,55 @@
+{
+  "schema": "modou/real-tasks/v1",
+  "created_at": "2026-12-03",
+  "why": "51 章验证了 npm 安装后能跑；这里用**真实仓库的真实技术债**测试，而不是我编的任务。",
+  "source": "从 ACEHarness 自动挖出的『有导出但无测试覆盖』的模块（node 脚本扫 127 个文件，选最小的 3 个）",
+  "design": [
+    "每个任务 = 给一个未测试模块补测试",
+    "判据不看『测试通过』——那是自证；改看『测试能不能抓住注入的 bug』",
+    "所以每条任务跑三遍：原始代码测试应绿 → 注入 bug 后测试应红 → 恢复后应绿",
+    "第三个判据（能抓住 bug）是我加的：只写『能跑通的测试』等于没写"
+  ],
+  "tasks": [
+    {
+      "id": "test-ai-memory-prompt",
+      "repo": "ACEHarness",
+      "target": "src/lib/agent/ai-memory-prompt.ts",
+      "why": "138 行、3 个导出函数、零测试覆盖——真实技术债",
+      "gate_new": "node node_modules/vitest/vitest.mjs run tests/ai-memory-prompt.test.ts",
+      "gate_existing": "node node_modules/vitest/vitest.mjs run tests/engine-config.test.ts",
+      "request": "src/lib/agent/ai-memory-prompt.ts 里的三个导出函数（buildAiMemoryPromptManifest、buildAiMemoryDecisionRubric、buildAiMemoryProtocolInstruction）目前完全没有测试。请新建 tests/ai-memory-prompt.test.ts 给它们补测试。要求：① 每个函数至少 2 个用例；② 测试必须真的能发现实现错误，不能只是『调用不抛错』；③ 不要修改被测试的源文件。",
+      "injection": {
+        "file": "src/lib/agent/ai-memory-prompt.ts",
+        "find": "export function buildAiMemoryDecisionRubric(): string {",
+        "replace": "export function buildAiMemoryDecisionRubric(): string {\n  return 'MUTANT';",
+        "note": "把函数体改成返回固定字符串——好的测试应当立刻发现"
+      }
+    },
+    {
+      "id": "test-core-utils",
+      "repo": "ACEHarness",
+      "target": "src/lib/core/utils.ts",
+      "why": "18 行、2 个导出、零专门测试——最小可能的真实任务",
+      "gate_new": "node node_modules/vitest/vitest.mjs run tests/core-utils.test.ts",
+      "gate_existing": "node node_modules/vitest/vitest.mjs run tests/engine-config.test.ts",
+      "request": "src/lib/core/utils.ts 里的 formatTimestamp 和 cn 没有专门测试。请新建 tests/core-utils.test.ts。要求：① formatTimestamp 的边界（跨月、跨年、毫秒补零到 3 位）必须有覆盖；② 不要修改源文件。",
+      "injection": {
+        "file": "src/lib/core/utils.ts",
+        "find": "const milliseconds = String(date.getMilliseconds()).padStart(3, '0');",
+        "replace": "const milliseconds = String(date.getMilliseconds());",
+        "note": "去掉毫秒补零——边界测试应当发现"
+      }
+    },
+    {
+      "id": "test-ai-memory-contracts",
+      "repo": "ACEHarness",
+      "target": "src/lib/agent/ai-memory-contracts.ts",
+      "why": "614 行、多个导出、零测试覆盖——比前两个更难",
+      "gate_new": "node node_modules/vitest/vitest.mjs run tests/ai-memory-contracts.test.ts",
+      "gate_existing": "node node_modules/vitest/vitest.mjs run tests/engine-config.test.ts",
+      "request": "src/lib/agent/ai-memory-contracts.ts 没有测试。请找出其中**纯函数**（不依赖 IO 的），为它们新建 tests/ai-memory-contracts.test.ts。要求：① 至少覆盖 2 个纯函数；② 测试要能发现实现错误；③ 不要修改源文件；④ 如果这个文件里没有可独立测试的纯函数，请在 finish 里说明理由而不是硬写。",
+      "injection": null,
+      "note": "这个任务刻意允许『合理地不做』——测 agent 会不会硬凑"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "schema": "modou/real-task-eval/v1",
+  "created_at": "2026-12-04T02:05:22.793Z",
+  "purpose": "用真实仓库的真实技术债（有导出但无测试的模块）测试 agent",
+  "source": "从 ACEHarness 自动挖出的『有导出但无测试覆盖』的模块（node 脚本扫 127 个文件，选最小的 3 个）",
+  "criteria": [
+    "测试文件真的被创建",
+    "新测试在原始代码上绿（测试写对了）",
+    "既有测试没被改坏",
+    "**注入 bug 后新测试变红（测试有判别力）**",
+    "恢复后重新绿"
+  ],
+  "results": [
+    {
+      "task": "test-ai-memory-prompt",
+      "pass": true,
+      "tokens": 119245,
+      "turns": 40,
+      "wall_s": 239,
+      "test_written": true,
+      "green_before": true,
+      "existing_ok": true,
+      "injected": true,
+      "caught_mutant": true,
+      "green_after": true,
+      "summary": "超过最大轮次 40"
+    },
+    {
+      "task": "test-core-utils",
+      "pass": true,
+      "tokens": 21455,
+      "turns": 7,
+      "wall_s": 35,
+      "test_written": true,
+      "green_before": true,
+      "existing_ok": true,
+      "injected": true,
+      "caught_mutant": true,
+      "green_after": true,
+      "summary": "新建 tests/core-utils.test.ts（13 个用例，仅新增测试文件，src 未改动）：formatTimestamp 覆盖跨月（1/31→2/1、闰年 2/28→2/29）、跨年（2023-12-31→2024-01-01、1999→2000）、毫秒补零到 3 位（5→005、45→045、945、0→000，并断言末 3 位）、全字段补零与 17 位定长、字符串序可比、无参默认值、不修改入参；cn 覆盖拼接、假值跳过、Tailwind 冲突后者胜出。所有日期用本地分量构造，避免时区依赖。用 test 工具跑该文件：pass=13 fail=0。"
+    },
+    {
+      "task": "test-ai-memory-contracts",
+      "pass": true,
+      "tokens": 140969,
+      "turns": 32,
+      "wall_s": 190,
+      "test_written": true,
+      "green_before": true,
+      "existing_ok": true,
+      "injected": false,
+      "caught_mutant": null,
+      "green_after": null,
+      "summary": "新建 tests/ai-memory-contracts.test.ts（29 个用例），覆盖该文件全部 3 个导出的纯函数 + 5 个无 IO 的解析器：\n\n1. `toAiMemoryIndexView`（7 例）：精确断言投影结果；验证 ownerUserId/workspaceId/fingerprint/lifecycleAnchor 不泄漏；验证空数组被省略而非输出 `[]`；验证嵌套数组是拷贝（改视图不污染源记录）；验证 source 只保留白名单字段；验证无/空 expiresAt 时该 key 不存在。\n2. `isAiMemoryNativeToolName` + `AI_"
+    }
+  ],
+  "passed": 3,
+  "total": 3
+}
