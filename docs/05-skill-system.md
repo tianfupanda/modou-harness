@@ -46,7 +46,7 @@ allowed-tools: [file_read, file_edit, shell, test]
 字段规则：
 - `name` 全局唯一，小写连字符；
 - `description` 必须写"何时用/何时不用"，否则模型无法正确触发；
-- `allowed-tools` 缺省继承角色工具集；skill 不能提权；
+- `allowed-tools` 是**预授权**（官方 spec 原文 pre-approved to run），不是限制；skill 既不能提权也不能降权（只放宽、不收窄）。见 [57 章](57-allowed-tools.md)；
 - `license` 与 `metadata.source/commit` 强制，用于合规与复现；
 - 未知字段保留（向前兼容），但校验器只警告不阻断。
 

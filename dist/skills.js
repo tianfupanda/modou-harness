@@ -10,6 +10,19 @@
 // 不是一句话摘要。所以这里不做关键词匹配——那需要维护词表，且上游生态没这个约定。
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+/**
+ * 已知工具名（57 章）。
+ *
+ * 与 tools.ts 的 TOOLS 保持一致——有测试断言两边不漂移。
+ * 这里**故意静态列出**而不是 import 过来：skills.ts 是加载层，
+ * 让它依赖 tools.ts 会把"解析一个 SKILL.md"变成"加载整个工具面"。
+ */
+export const KNOWN_TOOLS = new Set([
+    'modou_query', 'modou_node', 'modou_callers', 'modou_explore', 'modou_impact',
+    'modou_trace', 'modou_read', 'modou_search',
+    'file_read', 'file_search', 'file_edit', 'file_write',
+    'shell', 'test', 'task', 'skill_use', 'finish',
+]);
 export class SkillError extends Error {
     code;
     constructor(code, message) { super(message); this.code = code; }
@@ -93,8 +106,29 @@ export function validateMeta(meta) {
         issues.push({ level: 'warn', message: 'metadata.source 缺失（无法追溯来源）' });
     if (!md?.commit)
         issues.push({ level: 'warn', message: 'metadata.commit 缺失（无法复现）' });
-    if (meta['allowed-tools'] !== undefined && !Array.isArray(meta['allowed-tools'])) {
-        issues.push({ level: 'error', message: 'allowed-tools 必须是数组' });
+    if (meta['allowed-tools'] !== undefined) {
+        if (!Array.isArray(meta['allowed-tools'])) {
+            issues.push({ level: 'error', message: 'allowed-tools 必须是数组' });
+        }
+        else {
+            // 名字必须真的存在（57 章）。拼错工具名是最容易发生也最难发现的一种：
+            // 校验器只看类型的话，`allowed-tools: [file-read]`（连字符 vs 下划线）
+            // 会静默通过，然后在运行时被当成"未知工具"忽略掉——防护形同虚设。
+            // 空数组也算错：它的语义是"这个 skill 预授权不了任何工具"，
+            // 几乎总是写错的产物，不是有意的声明。
+            if (meta['allowed-tools'].length === 0) {
+                issues.push({ level: 'error', message: 'allowed-tools 是空数组（要么不写，要么至少给一个工具名）' });
+            }
+            for (const t of meta['allowed-tools']) {
+                if (typeof t !== 'string' || !KNOWN_TOOLS.has(t)) {
+                    issues.push({
+                        level: 'error',
+                        message: `allowed-tools 里的 "${String(t)}" 不是已知工具名`
+                            + `（可用：${[...KNOWN_TOOLS].join(', ')}）`,
+                    });
+                }
+            }
+        }
     }
     return issues;
 }

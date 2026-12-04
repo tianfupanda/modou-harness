@@ -123,6 +123,7 @@ modou index / org / verify / stats / doctor
 54. [54 第一次整工程评估](docs/54-engineering-audit.md) —— **两个 P0**：npm 安装拿到过期 dist（用户拿不到修好的代码）；`engines>=22.18` 但 Node 22 的 TAP reporter 让验收门全坏。另有 `git diff HEAD` 泄漏、`ToolContext` 缺 approval 静默放行 R2；cli.ts 拆分至 595 行。**每条都做了红绿双向验证**
 55. [55 默认集成的 skill](docs/55-skills-not-shipped.md) —— **机制真生效，产品是空的**：三条通路（骨架进 prompt / `--skill` 激活正文 / 默认按需自读）都用真模型验过，但内置 `skills/` 目录从未存在，**装完默认 0 个**。另发现 `allowed-tools` 是装饰性字段（写了不生效）
 56. [56 vendor 内置 skill](docs/56-vendor-skills.md) —— 从上游真实取 15 个（MIT，pin commit `22f0b46`），补三个合规字段后全部可加载，5 个默认开启（骨架 599/600）。新增 `skill_use` 工具让"是否触发"可复核。**触发率实测只有 1/3**（n=3），明确只到第二档
+57. [57 allowed-tools 预授权](docs/57-allowed-tools.md) —— 从"装饰性字段"变成真预授权。一手规范（`spec/skill-authoring.md`）说它是 **pre-approved to run**（放宽），而 05 章原写"不能提权"（方向相反）。三臂实测：无 skill 拦 / 声明 shell 放行 / 声明 file_read 不传染
 
 ## 图表（专业工具绘制，源文件可改）
 

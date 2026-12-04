@@ -316,6 +316,24 @@ async function main() {
                 defaultEnabled: DEFAULT_ENABLED,
             });
             skillSection = buildSkillSection(plan.skeleton, plan.bodies);
+            // 预授权只从**真正激活了正文**的 skill 汇总：没激活就等于没采用，
+            // 不能让随便放进目录的 SKILL.md 悄悄改工具面。
+            if (plan.bodies.size) {
+                const { preApprovedTools } = await import("./tools.js");
+                const active = found.skills
+                    .filter(s => plan.bodies.has(s.meta.name))
+                    .map(s => s.meta['allowed-tools']);
+                const set = preApprovedTools(active);
+                if (set.size) {
+                    // **必须回填到 ctx**：ctx 是对象字面量，构造时就拷贝了当时的值。
+                    // 只赋值给一个局部变量，shell 分支读到的仍是 undefined——
+                    // 实测症状：预授权报告打印了，但命令照样被白名单拦。
+                    ctx.preApproved = set;
+                    if (o.plain && !o.json) {
+                        process.stderr.write(`skill 预授权工具：${[...set].join(', ')}\n`);
+                    }
+                }
+            }
             if (o.plain && !o.json) {
                 process.stderr.write(`skill: 发现 ${found.skills.length} 个，骨架 ${plan.usage.skeleton} token，正文 ${plan.bodies.size} 个（${plan.usage.bodies} token）\n`);
             }

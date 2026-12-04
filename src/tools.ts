@@ -52,6 +52,12 @@ export interface ToolContext {
    * 供证据包落盘——"skill 是否触发"必须可复核，不能靠猜。
    */
   skillsUsed?: string[];
+  /**
+   * 已激活 skill 的预授权工具名（57 章）。由 CLI 从 planLoad 的 bodies 里汇总。
+   * 语义是**放宽**（官方 spec: pre-approved to run），不是收窄。
+   * 缺省 = 没有任何预授权，行为与 56 章之前一致。
+   */
+  preApproved?: Set<string>;
 }
 
 /**
@@ -109,6 +115,28 @@ export const TOOLS: ToolDef[] = [
  * 依据：M1 实测中无索引时暴露 8 个图工具，模型每次调用都拿到 FATAL，
  * 花了 3 个额外轮次才自己推断"modou 工具坏了"——说谎的工具面比缺失的工具面更贵。
  */
+/**
+ * 生效中被激活 skill 的预授权工具名（57 章）。
+ *
+ * 语义严格按官方 spec（spec/skill-authoring.md）：
+ *   `allowed-tools` = "A list of tools that are **pre-approved to run**"
+ * 也就是**放宽**，不是**收窄**。两条硬规则：
+ *
+ *   1. **只能放宽，不能收窄。** 某个 skill 声明只预授权 file_read，
+ *      不代表它能让 agent 失去 shell——那会让"装一个 skill"变成提权/降权操作。
+ *   2. **只有被激活（正文装载）的 skill 才算数。** 否则任何放进目录的
+ *      SKILL.md 都能悄悄改工具面，而用户根本没让它生效。
+ *
+ * 副作用范围：只有两个消费点——shell 白名单豁免（与 `--approve` 同语义）、
+ * 受保护路径写（与 `--approve path` 同语义）。**不会**让 skill 拿到
+ * 被 planOnly / 无图 裁掉的工具。
+ */
+export function preApprovedTools(activeToolSets: Array<string[] | undefined>): Set<string> {
+  const out = new Set<string>();
+  for (const s of activeToolSets) for (const t of s ?? []) out.add(t);
+  return out;
+}
+
 export function toolsFor(ctx: Pick<ToolContext, 'graph' | 'readOnly'>): ToolDef[] {
   if (ctx.graph) return TOOLS;
   // 无图：去掉全部 modou_* 图工具，换成 file_read / file_search。
@@ -298,6 +326,13 @@ function guardWrite(ctx: ToolContext, path: string): void {
 function guardPath(ctx: ToolContext, path: string): void {
   const v = classifyPath(path);
   if (v.level !== 'R2') return;
+  // 已激活 skill 的 `allowed-tools: [file_edit]` 等价于对该工具的一次预授权（57 章）。
+  // 官方 spec 的语义就是"pre-approved to run"，与 --approve 同源。
+  //
+  // 注意这里是**写路径**的预授权，与 shell 白名单豁免是两件事：
+  // 声明了 file_edit 不等于可以跑任意命令，反之亦然。
+  const tool = ctx.readOnly ? '' : 'file_edit';
+  if (tool && ctx.preApproved?.has(tool)) return;
   if (!ctx.approval) {
     throw new ToolError(`受保护路径：${v.reason}。需要 --approve 才能改。`, 'USER');
   }
@@ -526,7 +561,13 @@ export async function dispatch(name: string, input: Record<string, any>, ctx: To
     }
     case 'shell': {
       const bin = input.command.trim().split(/\s+/)[0];
-      if (!ctx.allowShell && !SHELL_ALLOW.has(bin)) {
+      // 已激活 skill 的预授权也算（57 章）。语义与 --allow-shell **完全等价**：
+      // 白名单挡的是"脚本执行与任意二进制"，而 `allowed-tools: [shell]`
+      // 在官方 spec 里的意思就是"这一项预授权放行"。不做更细的按二进制名授权——
+      // 那需要一套 allowed-tools 里没有表达能力的语法，属于自造方言。
+      // **只放宽，不收窄**——见 preApprovedTools 的说明。
+      const preApprovedShell = ctx.preApproved?.has('shell');
+      if (!ctx.allowShell && !SHELL_ALLOW.has(bin) && !preApprovedShell) {
         throw new ToolError(`命令 "${bin}" 不在白名单（${[...SHELL_ALLOW].join(', ')}）。需要时用 --allow-shell 启动。`, 'USER');
       }
       // 授权门：按能力判定出网（不按二进制名）。默认拒绝。

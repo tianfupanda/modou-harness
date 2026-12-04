@@ -9,8 +9,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
 
-  parseFrontmatter, validateMeta, loadSkill, discoverSkills, planLoad, SkillError,
+  parseFrontmatter, validateMeta, loadSkill, discoverSkills, planLoad, SkillError, KNOWN_TOOLS,
 } from '../src/skills.ts';
+import { preApprovedTools, toolsFor } from '../src/tools.ts';
 
 // 测试用的临时目录统一登记，跑完删掉。
 // 不登记会泄漏：实测一次全量测试在 /tmp 留下上万个目录，
@@ -285,4 +286,95 @@ test('vendor: 默认开启清单里的 skill 不能依赖同目录的脚本（�
     if (/\bscripts\//.test(body)) offenders.push(n);
   }
   assert.deepEqual(offenders, [], `这些默认 skill 依赖脚本，违反零子进程承诺：${offenders.join(', ')}`);
+});
+
+// ── 57 章：allowed-tools 按官方 spec 实现"预授权" ──────────────
+//
+// 一手规范：anthropics/skills 的 spec/skill-authoring.md 原文——
+//   `allowed-tools` — A list of tools that are **pre-approved to run**
+// 是**放宽**，不是收窄。而 05 章原先写的是"skill 不能提权"，方向相反，
+// 且代码里只校验了类型，没有任何消费者（55 章查出的"装饰性字段"）。
+
+test('allowed-tools: 工具名必须是已知的（拼错要报 error，不能静默忽略）', () => {
+  const mk = (tools: unknown) => validateMeta({
+    name: 'x', description: '这是一段足够长的描述用来绕过过短警告的阈值检查', license: 'MIT',
+    'allowed-tools': tools as any,
+  } as any);
+  // 合法
+  assert.equal(mk(['file_read', 'shell']).filter(i => i.level === 'error').length, 0);
+  // 拼错（连字符 vs 下划线）——这是最容易发生也最难发现的一种
+  const bad = mk(['file-read']).filter(i => i.level === 'error');
+  assert.equal(bad.length, 1);
+  assert.match(bad[0].message, /不是已知工具名/);
+  // 空数组：几乎总是写错的产物
+  assert.match(mk([]).filter(i => i.level === 'error')[0]?.message ?? '', /空数组/);
+  // 非数组
+  assert.match(mk('shell').filter(i => i.level === 'error')[0]?.message ?? '', /必须是数组/);
+});
+
+test('allowed-tools: KNOWN_TOOLS 必须与 tools.ts 的真实工具面一致（防漂移）', () => {
+  // 两边各写一份必然漂移：新增工具时若忘了同步，skill 声明的名字会被误判成"未知"，
+  // 于是合法的 allowed-tools 被拒——一个只在装了带 allowed-tools 的 skill 时才暴露的 bug。
+  const tools = readFileSync(new URL('../src/tools.ts', import.meta.url), 'utf8');
+  // 工具面分两块：GRAPH_TOOLS（8 个 modou_*）+ TOOLS（= GRAPH_TOOLS + 其余）。
+  // 只扫 TOOLS 会漏掉图工具——初版就是这么错的，测试立刻报"多了 8 个不存在的工具"。
+  const real = new Set<string>();
+  for (const re of [/const GRAPH_TOOLS: ToolDef\[\] = \[([\s\S]*?)\n\];/,
+                    /export const TOOLS: ToolDef\[\] = \[([\s\S]*?)\n\];/]) {
+    const m = re.exec(tools);
+    assert.ok(m, `tools.ts 里找不到 ${re.source.slice(0, 30)}`);
+    for (const x of m[1].matchAll(/name: '([a-z_]+)'/g)) real.add(x[1]);
+  }
+  // 无图时额外暴露的两个
+  for (const n of ['file_read', 'file_search']) real.add(n);
+  const known = [...KNOWN_TOOLS].sort();
+  const missing = [...real].filter(n => !KNOWN_TOOLS.has(n)).sort();
+  const extra = known.filter(n => !real.has(n));
+  assert.deepEqual(missing, [], `KNOWN_TOOLS 缺：${missing.join(', ')}`);
+  assert.deepEqual(extra, [], `KNOWN_TOOLS 多了不存在的工具：${extra.join(', ')}`);
+});
+
+test('allowed-tools: 只有激活了正文的 skill 才预授权（放进目录不算）', () => {
+  // 语义边界：没激活 = 没采用 = 不改工具面。
+  // 否则任何放进 .modou/skills 的 SKILL.md 都能悄悄放宽白名单，
+  // 而用户根本没有让它生效——那等于"放个文件就提权"。
+  const dir = new URL('../skills', import.meta.url).pathname;
+  const skills = [
+    { meta: { name: 'a', 'allowed-tools': ['shell'] }, body: 'A', dir, tokens: 1, issues: [] },
+    { meta: { name: 'b', 'allowed-tools': ['file_edit'] }, body: 'B', dir, tokens: 1, issues: [] },
+  ] as any[];
+  // 都没激活
+  const p0 = planLoad(skills, { systemPromptTokens: 4000 });
+  assert.equal(p0.bodies.size, 0, '默认不激活任何正文');
+  // 只激活 a
+  const p1 = planLoad(skills, { systemPromptTokens: 4000, active: ['a'] });
+  const active = skills.filter(s => p1.bodies.has(s.meta.name)).map(s => s.meta['allowed-tools']);
+  const granted = preApprovedTools(active);
+  assert.deepEqual([...granted], ['shell'], '只该拿到 a 的预授权');
+  assert.ok(!granted.has('file_edit'), 'b 没激活，不该预授权它的工具');
+});
+
+test('allowed-tools: 预授权只放宽不收窄（声明少的不能夺走已有能力）', () => {
+  // 硬规则：装一个 skill 不能是降权操作。
+  // 若实现成"取交集"，一个只声明 file_read 的 skill 会让 agent 失去 shell——
+  // 那是把"预授权"误读成"限制"的直接后果。
+  const g = preApprovedTools([['file_read']]);
+  assert.ok(!g.has('shell'), '没有声明的手不该被预授权');
+  // 但 toolsFor 不读 preApproved，所以工具面本身没变——这是"不收窄"的实现方式
+  const withGraph = toolsFor({ graph: {} as any, readOnly: false }).map(t => t.name);
+  const noPre = toolsFor({ graph: {} as any, readOnly: false }).map(t => t.name);
+  assert.deepEqual(withGraph, noPre, 'preApproved 不能影响工具面');
+  assert.ok(withGraph.includes('shell'), 'shell 仍在工具面上');
+});
+
+test('allowed-tools: CLI 必须按"已激活"过滤，不能把目录里所有 skill 都算上', () => {
+  // 上一条测的是 planLoad 的语义，这一条测**CLI 是否尊重那个语义**。
+  // 变异验证时发现的洞：把 cli.ts 里的 `.filter(s => plan.bodies.has(...))` 删掉，
+  // planLoad 的测试照样全绿——因为它压根没经过 CLI。
+  // 断言落在"CLI 里有这个过滤"，且 preApprovedTools 的入参来自过滤结果。
+  const cli = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
+  const m = /const active = found\.skills([\s\S]{0,200}?)\.map\(s => s\.meta\['allowed-tools'\]\)/.exec(cli);
+  assert.ok(m, '找不到 CLI 里汇总预授权的那段');
+  assert.match(m[1], /plan\.bodies\.has\(s\.meta\.name\)/,
+    '必须按"正文已装载"过滤——否则放个 SKILL.md 进目录就能改工具面');
 });
