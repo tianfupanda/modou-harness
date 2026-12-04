@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>墨斗 Modou —— 以代码图谱定线、以角色组织施工的 CLI 编程 harness</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html">墨斗 <span>Modou</span></a>
+  <nav>
+    <a href="index.html">首页</a>
+    <a href="docs.html">文档索引</a>
+    <a href="../README.md">README</a>
+  </nav>
+</header>
+
+<main>
+
+<section class="hero">
+  <h1>以代码图谱定线、以角色组织施工的 CLI 编程 harness</h1>
+  <p class="lead">
+    先把「看懂代码」做成默认能力，再把「多人协作」做成有写域租约与独立验证的流程，
+    最后用第三方可复跑的证据证明它更好。
+  </p>
+  <p class="status">
+    状态：M0 + M1 已实现并实测（2026-11-29）。<code>src/</code> 是可运行的 CLI：
+    真实流式、工具回环、双栏 TUI、图谱接入、证据包。
+  </p>
+  <p class="src">出处：<a href="../README.md">README.md</a> 开头状态段 · <a href="../docs/13-m1-implementation.md">docs/13 M1 实现与实测</a></p>
+</section>
+
+<section>
+  <h2>一句话结论</h2>
+  <blockquote>
+    先把「看懂代码」做成默认能力（代码图谱替代 grep 猜测），再把「多人协作」做成有写域租约与独立验证的流程，
+    最后用第三方可复跑的证据证明它更好——而不是先做一个更大的 agent 框架。
+  </blockquote>
+  <p class="src">出处：<a href="../docs/00-executive-summary.md">docs/00 执行摘要</a></p>
+</section>
+
+<section>
+  <h2>为什么值得做（三条反证）</h2>
+  <ol class="counter">
+    <li>
+      <strong>现状是"边 grep 边猜"</strong>：检索靠文本匹配、调用链靠模型脑补，读得多、token 贵、改错文件。
+    </li>
+    <li>
+      <strong>多 agent 不是免费午餐</strong>：公开数据约 15× token 换研究类提升，编程类并行收益有限；
+      token 量解释约 80% 的得分方差。所以必须设启用阈值、写域隔离、成本熔断。
+    </li>
+    <li>
+      <strong>图谱工具已成熟但接入很浅</strong>：codegraph 有 79,006★、1270+ 测试、A/B 原始矩阵；
+      但上游自己也承认 residual context +80%、Read-deny 方案失败、trace 采用率仅 3/37。
+      本方案的核心工作就是把这些坑逐条吸收。
+    </li>
+  </ol>
+  <p class="src">
+    出处：<a href="../docs/01-requirements-and-boundaries.md">docs/01 需求与边界</a> ·
+    <a href="../docs/03-code-graph-integration.md">docs/03 代码图谱深度集成</a> ·
+    <a href="../docs/09-risks-and-open-questions.md">docs/09 风险与未决问题</a>
+  </p>
+</section>
+
+<section>
+  <h2>方案骨架（四层，每层可验证）</h2>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>层</th><th>做什么</th><th>关键设计</th><th>验证方式</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>代码图谱（弹线）</td>
+        <td>用符号/调用链/blast radius 替代文件检索</td>
+        <td>8 个图谱检索工具、6 条不变式、残余上下文账本</td>
+        <td>图 precision/recall、A/B 工具调用与 token、coverage 缺口</td>
+      </tr>
+      <tr>
+        <td>组织（施工）</td>
+        <td>六角色 + 写域租约 + 7 道门禁</td>
+        <td>任务卡/交接 schema/独立 Verifier/成本熔断</td>
+        <td>org 任务集、一次通过率、写冲突、成本与墙钟</td>
+      </tr>
+      <tr>
+        <td>长任务（续跑）</td>
+        <td>8–32h 任务跨进程续跑</td>
+        <td>磁盘状态 + 幂等重放 + 里程碑验收 + 止损 + 授权门；600 行</td>
+        <td><code>kill -9</code> ×10 逐字节一致、压缩召回、同类失败止损；<strong>阶段 2 未跑</strong></td>
+      </tr>
+      <tr>
+        <td>Skill（方法）</td>
+        <td>vendor 顶级方法论，不重写角色 prompt</td>
+        <td>三层常驻预算、按角色装载、逐项 A/B</td>
+        <td>触发准确率、遵循率、增益 ≥10pp 才保留</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="src">
+    出处：<a href="../docs/02-architecture.md">docs/02 总体架构</a> ·
+    <a href="../docs/04-multi-agent-org.md">docs/04 多智能体组织</a> ·
+    <a href="../docs/12-long-horizon-tasks.md">docs/12 长任务执行能力</a> ·
+    <a href="../docs/05-skill-system.md">docs/05 Skill 体系</a>
+  </p>
+</section>
+
+<section>
+  <h2>实现状态口径</h2>
+  <p>
+    本仓库区分三档状态：<strong>库已实现 / CLI 已接入 / 端到端验证过</strong>。
+    只有第三档才意味着"能用"。逐项状态见
+    <a href="../docs/26-implementation-status.md">26 实现状态口径</a>。
+  </p>
+  <pre><code>modou                       # 交互（双栏 TUI）
+modou -p "&lt;task&gt;"           # 单任务
+modou plan "&lt;goal&gt;"         # Lead 规划 → 任务卡 JSON
+modou run &lt;plan.json&gt;       # 组织执行（Lead/Implementer/Verifier）
+modou run resume &lt;run-id&gt;   # 长任务续跑
+modou index / org / verify / stats / doctor</code></pre>
+  <p class="note">
+    未实现：Architect / Reviewer / Integrator；多 Implementer 并行已实现但默认串行
+    （实测并行墙钟 6.1×）。组织与长任务两层的目标数字仍是目标值，不是承诺。
+  </p>
+  <p class="src">
+    出处：<a href="../docs/26-implementation-status.md">docs/26 实现状态口径</a> ·
+    <a href="../docs/19-parallel-and-lead.md">docs/19 并行与 Lead 规划</a> ·
+    <a href="../docs/52-real-tasks.md">docs/52 真实需求</a>
+  </p>
+</section>
+
+<section>
+  <h2>怎么验证</h2>
+  <ul class="checks">
+    <li>官方 harness 本地复算：SWE-bench Verified、Terminal-Bench 2.0、Aider polyglot，不自研评分器。</li>
+    <li>隐藏测试 + 真实 PR：modou-bench 的测试不进入上下文，任务来自已合并 PR。</li>
+    <li>公开 CI artifact 与供应链证明（npm provenance / SLSA / cosign）；反例入库。</li>
+  </ul>
+  <p class="src">
+    出处：<a href="../docs/07-verification-and-eval.md">docs/07 验证与评测</a> ·
+    <a href="../docs/29-ci-landing.md">docs/29 CI 落地</a>
+  </p>
+</section>
+
+<section>
+  <h2>先读哪几章</h2>
+  <ul class="index">
+    <li><span class="n">00</span><a href="../docs/00-executive-summary.md">执行摘要：墨斗 Modou —— 以代码图谱定线、以角色组织施工的 CLI 编程 harness</a></li>
+    <li><span class="n">01</span><a href="../docs/01-requirements-and-boundaries.md">需求、边界与验收契约</a></li>
+    <li><span class="n">02</span><a href="../docs/02-architecture.md">总体架构</a></li>
+    <li><span class="n">26</span><a href="../docs/26-implementation-status.md">实现状态口径（先读这一页，再看 13–25 章）</a></li>
+    <li><span class="n">37</span><a href="../docs/37-milestone-executor.md">里程碑执行器：让 LongRun 真的能跑任务</a></li>
+    <li><span class="n">52</span><a href="../docs/52-real-tasks.md">真实需求：3/3 完成，且测试都能抓住 bug</a></li>
+  </ul>
+  <p class="more"><a href="docs.html">全部文档索引 →</a></p>
+</section>
+
+<section id="sources">
+  <h2>出处</h2>
+  <p>本页所有论断均摘自仓库内文档，未新增任何卖点。逐块对应关系：</p>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>本页内容</th><th>出处</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>状态与快速开始</td><td><a href="../README.md">README.md</a> · <a href="../docs/13-m1-implementation.md">13 M1 实现与实测</a></td></tr>
+      <tr><td>一句话结论</td><td><a href="../docs/00-executive-summary.md">00 执行摘要</a></td></tr>
+      <tr><td>三条反证</td><td><a href="../docs/01-requirements-and-boundaries.md">01 需求与边界</a> · <a href="../docs/09-risks-and-open-questions.md">09 风险</a></td></tr>
+      <tr><td>方案骨架</td><td><a href="../docs/02-architecture.md">02 总体架构</a> · <a href="../docs/04-multi-agent-org.md">04 组织</a> · <a href="../docs/12-long-horizon-tasks.md">12 长任务</a></td></tr>
+      <tr><td>实现状态口径</td><td><a href="../docs/26-implementation-status.md">26 实现状态口径</a></td></tr>
+      <tr><td>验证方式</td><td><a href="../docs/07-verification-and-eval.md">07 验证与评测</a></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <p>墨斗 Modou · CLI 编程 harness · 文档为中文，代码/标识符/JSON 字段为英文</p>
+  <p><a href="docs.html">文档索引</a> · <a href="../README.md">README</a></p>
+</footer>
+</body>
+</html>
