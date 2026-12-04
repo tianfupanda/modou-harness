@@ -1,0 +1,113 @@
+{
+  "ts": "2026-12-04T08:29:48.573Z",
+  "n_per_group": 10,
+  "task": "add.test.js 挂了，修好它",
+  "groups": {
+    "en-weak": {
+      "n": 10,
+      "fired": 2,
+      "rate": 0.2,
+      "ci95": [
+        0.057,
+        0.51
+      ],
+      "errors": 0,
+      "per_run": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        true,
+        false
+      ]
+    },
+    "en-strong": {
+      "n": 10,
+      "fired": 10,
+      "rate": 1,
+      "ci95": [
+        0.722,
+        1
+      ],
+      "errors": 0,
+      "per_run": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    "zh-weak": {
+      "n": 10,
+      "fired": 2,
+      "rate": 0.2,
+      "ci95": [
+        0.057,
+        0.51
+      ],
+      "errors": 0,
+      "per_run": [
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        true,
+        false,
+        false
+      ]
+    },
+    "zh-strong": {
+      "n": 10,
+      "fired": 9,
+      "rate": 0.9,
+      "ci95": [
+        0.596,
+        0.982
+      ],
+      "errors": 0,
+      "per_run": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false
+      ]
+    }
+  },
+  "verdicts": [
+    {
+      "hypothesis": "H1 语言不匹配",
+      "deltas": {
+        "zh-en@weak": 0,
+        "zh-en@strong": -0.1
+      },
+      "verdict": "REJECTED"
+    },
+    {
+      "hypothesis": "H2 指示太弱",
+      "deltas": {
+        "strong-weak@en": 0.8,
+        "strong-weak@zh": 0.7
+      },
+      "verdict": "SUPPORTED"
+    }
+  ]
+}

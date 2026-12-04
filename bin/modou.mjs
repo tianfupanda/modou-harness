@@ -38,6 +38,7 @@ const HELP = `墨斗 Modou ${VERSION} —— 以代码图谱定线的 CLI 编程
       --approve <net:host|path>
                             签发一次性 capability：允许出网到 host 或写受保护路径
       --skill <a,b|*>       激活指定 skill 的正文
+      --skill-strict        强制匹配时必须先声明用哪个 skill（触发 20%→100%，但 token +75%）
       --tier <t>            haiku|sonnet|opus|reasoning
       --max-turns <n>       最大轮次（默认 40）
       --trace               --json 时附工具调用明细

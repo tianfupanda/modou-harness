@@ -125,6 +125,7 @@ modou index / org / verify / stats / doctor
 56. [56 vendor 内置 skill](docs/56-vendor-skills.md) —— 从上游真实取 15 个（MIT，pin commit `22f0b46`），补三个合规字段后全部可加载，5 个默认开启（骨架 599/600）。新增 `skill_use` 工具让"是否触发"可复核。**触发率实测只有 1/3**（n=3），明确只到第二档
 57. [57 allowed-tools 预授权](docs/57-allowed-tools.md) —— 从"装饰性字段"变成真预授权。一手规范（`spec/skill-authoring.md`）说它是 **pre-approved to run**（放宽），而 05 章原写"不能提权"（方向相反）。三臂实测：无 skill 拦 / 声明 shell 放行 / 声明 file_read 不传染
 58. [58 收口 54–57 的遗留](docs/58-close-open-items.md) —— 先更正我自己一个错误判断（包体积的指标用错了）。真问题：**skill 在 `run long`/续跑/组织臂三条路径里根本不存在**（连骨架都没装载），抽 `skill-load.ts` 统一；包去掉冗余 `src/`（1015→732 KB）；skill 触发补上 stats 出口；`file_edit` 预授权端到端 A/B 验证
+59. [59 skill 触发率根因](docs/59-skill-trigger-rootcause.md) —— 预注册后跑真实验（n=10/组）。**我上轮的猜测是错的**：语言无差异（中文 20% vs 英文 20%）、复杂度无单调关系，**只有指示强度是根因**（弱 20% → 强 100%，+80pp）。但代价是 token +75% 而成功率零提升（都是 6/6），所以默认保持弱指示，强指示做成 `--skill-strict`。顺带查出 `--json` 漏了 `skills_used`（出口缺失第三次复发，差点让我得出"触发率 0%"的错误结论）
 
 ## 图表（专业工具绘制，源文件可改）
 

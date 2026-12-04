@@ -39,6 +39,11 @@ export interface LoadSkillsOptions {
   activate?: string[] | '*';
   /** 诊断输出（stderr）。不给则不打印 */
   log?: (msg: string) => void;
+  /**
+   * 强指示（`--skill-strict`）。默认 false——理由见 buildSkillSection 的注释：
+   * 实测触发率 20%→100% 但 token +75% 且成功率不变。
+   */
+  strict?: boolean;
 }
 
 export interface LoadedSkills {
@@ -81,7 +86,7 @@ export function loadSkillsInto(ctx: ToolContext, opts: LoadSkillsOptions): Loade
       systemPromptTokens: 4000,
       defaultEnabled: DEFAULT_ENABLED,
     });
-    out.section = buildSkillSection(plan.skeleton, plan.bodies);
+    out.section = buildSkillSection(plan.skeleton, plan.bodies, { strict: opts.strict });
     out.skeletonTokens = plan.usage.skeleton;
     out.bodyCount = plan.bodies.size;
     out.bodyTokens = plan.usage.bodies;

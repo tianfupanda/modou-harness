@@ -32,16 +32,15 @@ ${hasGraph
 
 完成后调用 finish，summary 用一两句说清改了什么、怎么验证的。${skillSection}${injectionBlock}`;
 }
-/**
- * 生成 skill 段。放在系统提示**末尾**：skill 是按会话装的，
- * 放前面会破坏稳定前缀、打掉 prompt cache（06 §3.6）。
- */
-export function buildSkillSection(skeleton, bodies) {
+export function buildSkillSection(skeleton, bodies, opts = {}) {
     if (!skeleton && bodies.size === 0)
         return '';
     const parts = ['', '', '# 可用方法论（skill）', ''];
     if (skeleton) {
-        parts.push('以下 skill 有专门的方法论。判断当前任务是否匹配它的 description；匹配就按它做。');
+        parts.push(opts.strict
+            ? '以下 skill 有专门的方法论。**只要当前任务匹配某个 skill 的 description，'
+                + '你必须先调用 skill_use 声明采用它，再开始干活。**不匹配则不要调用。'
+            : '以下 skill 有专门的方法论。判断当前任务是否匹配它的 description；匹配就按它做。');
         parts.push('');
         parts.push(skeleton);
     }

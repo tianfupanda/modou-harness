@@ -474,3 +474,37 @@ test('58: systemPrompt 必须真的把 skillSection 拼进系统提示（纯函�
   assert.match(both, /BODY_MARK_42/);
   assert.match(both, /MARK_99/);
 });
+
+// ── 59 章：指示强度是实测出来的变量，不是拍脑袋 ──────────────
+//
+// 主实验（n=10/组，预注册于 docs/59）：
+//   弱指示 20% 触发 / 强指示 100% / 中文 description 无差异 / 复杂度无单调关系
+//   代价：token 中位 2889→5054（+75%），成功率两档都是 6/6
+// 所以默认**保持弱**，强指示做成 --skill-strict 显式开启。
+test('59: buildSkillSection 默认弱指示，strict 才强制声明', () => {
+  const sk = '- test-driven-development: Use when implementing';
+  const weak = buildSkillSection(sk, new Map());
+  const strict = buildSkillSection(sk, new Map(), { strict: true });
+
+  // 弱：建议式措辞，不含"必须"
+  assert.match(weak, /判断当前任务是否匹配/);
+  assert.ok(!/你必须先调用 skill_use/.test(weak), '默认不能是强制措辞——那会让 token +75%');
+
+  // 强：明确要求先声明
+  assert.match(strict, /你必须先调用 skill_use/);
+  assert.match(strict, /不匹配则不要调用/, '强指示也必须留"不匹配就别调"的出口，防误触发');
+
+  // 两者都含骨架，差异只在引导语
+  for (const s of [weak, strict]) assert.match(s, /test-driven-development/);
+});
+
+test('59: --skill-strict 必须真的接到装载器与 CLI（不能只加了个选项）', () => {
+  const cli = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
+  assert.match(cli, /case '--skill-strict':/, 'CLI 必须解析这个选项');
+  assert.match(cli, /strict: o\.skillStrict/, '必须传给装载器');
+  const loader = readFileSync(new URL('../src/skill-load.ts', import.meta.url), 'utf8');
+  assert.match(loader, /strict: opts\.strict/, '装载器必须传给 buildSkillSection');
+  // run long 也要支持（58 章刚把 skill 接到长任务，别再漏一次）
+  const rl = readFileSync(new URL('../src/run-long.ts', import.meta.url), 'utf8');
+  assert.match(rl, /argv\.includes\('--skill-strict'\)/, 'run long 也要认这个选项');
+});

@@ -23,6 +23,16 @@ export interface GateResult {
   baselineTests: number | null;
   /** 测试文件在 run 期间被改动过 */
   tampered: boolean;
+  /**
+   * 这条命令实际跑了几遍（1 或 2）。
+   *
+   * 为什么需要暴露：`flakyPolicy` 的语义就是"红的时候多跑一遍"，
+   * 而"跑了几遍"此前完全不可观测——测试只能靠墙钟推断，
+   * 于是 CI 负载一抖就偶发失败（实测 Node 22 上 4 轮里红 1 轮：
+   * `always(308ms) 应显著慢于 auto(248ms)`）。用墙钟当代理指标是错的，
+   * 直接观测次数才是真相。
+   */
+  runs: number;
   ok: boolean;
   reason: string;
   stdoutTail: string;
@@ -413,7 +423,9 @@ export function runGate(
         (policy === 'auto' && first.code !== c.expect_exit);
       let isFlaky = false;
       let secondCode: number | null = null;
+      let runs = 1;
       if (shouldRerun) {
+        runs = 2;
         const second = execClean(iso, c.cmd, opts);
         secondCode = second.code;
         isFlaky = first.code !== second.code;
@@ -436,7 +448,7 @@ export function runGate(
       else { ok = true; reason = `${counts.pass} 个用例通过`; }
 
       gates.push({
-        cmd: c.cmd, exitCode: first.code, tests: counts, baselineTests: null, tampered: tamperedAny,
+        cmd: c.cmd, exitCode: first.code, tests: counts, baselineTests: null, tampered: tamperedAny, runs,
         ok, reason, stdoutTail: first.out.slice(-2000), artifactHash: sha(first.out), ms: 0,
       });
     }

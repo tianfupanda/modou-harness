@@ -59,7 +59,7 @@ export function loadSkillsInto(ctx, opts) {
             systemPromptTokens: 4000,
             defaultEnabled: DEFAULT_ENABLED,
         });
-        out.section = buildSkillSection(plan.skeleton, plan.bodies);
+        out.section = buildSkillSection(plan.skeleton, plan.bodies, { strict: opts.strict });
         out.skeletonTokens = plan.usage.skeleton;
         out.bodyCount = plan.bodies.size;
         out.bodyTokens = plan.usage.bodies;

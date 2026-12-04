@@ -93,11 +93,29 @@ ${hasGraph
  * 生成 skill 段。放在系统提示**末尾**：skill 是按会话装的，
  * 放前面会破坏稳定前缀、打掉 prompt cache（06 §3.6）。
  */
-export function buildSkillSection(skeleton: string, bodies: Map<string, string>): string {
+export interface SkillSectionOptions {
+  /**
+   * 强指示（`--skill-strict`）：要求模型匹配时必须先声明。
+   *
+   * 默认弱（建议式）。**这个默认值是实测出来的，不是拍脑袋**（59 章）：
+   *   弱 20% 触发 vs 强 100% 触发（n=10/组，+80pp）；
+   *   但强指示的 token 中位 2889→5054（+75%），而任务成功率两档都是 6/6。
+   * 触发率提升没有转化为成功率提升 —— 简单任务本来就能做对。
+   * 所以默认保持省 token 的弱指示，需要高遵循度的场景显式开 --skill-strict。
+   */
+  strict?: boolean;
+}
+
+export function buildSkillSection(
+  skeleton: string, bodies: Map<string, string>, opts: SkillSectionOptions = {},
+): string {
   if (!skeleton && bodies.size === 0) return '';
   const parts: string[] = ['', '', '# 可用方法论（skill）', ''];
   if (skeleton) {
-    parts.push('以下 skill 有专门的方法论。判断当前任务是否匹配它的 description；匹配就按它做。');
+    parts.push(opts.strict
+      ? '以下 skill 有专门的方法论。**只要当前任务匹配某个 skill 的 description，'
+        + '你必须先调用 skill_use 声明采用它，再开始干活。**不匹配则不要调用。'
+      : '以下 skill 有专门的方法论。判断当前任务是否匹配它的 description；匹配就按它做。');
     parts.push('');
     parts.push(skeleton);
   }

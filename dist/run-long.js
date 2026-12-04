@@ -97,6 +97,7 @@ positional) {
                 : (argv[argv.indexOf('--skill') + 1] ?? '').split(',').filter(Boolean))
             : undefined,
         log: m => process.stderr.write(m + '\n'),
+        strict: argv.includes('--skill-strict'),
     });
     let lr;
     try {
@@ -200,6 +201,7 @@ positional) {
                         : (argv[argv.indexOf('--skill') + 1] ?? '').split(',').filter(Boolean))
                     : undefined,
                 log: m => process.stderr.write(m + '\n'),
+                strict: argv.includes('--skill-strict'),
             });
             executor = makeMilestoneExecutor(cfg, rctx, undefined, { store: resumeStore, evidenceLabel: runId, skillSection: rSkill.section });
         }

@@ -354,7 +354,9 @@ export function runGate(root, commands, baseline, opts = {}) {
                 (policy === 'auto' && first.code !== c.expect_exit);
             let isFlaky = false;
             let secondCode = null;
+            let runs = 1;
             if (shouldRerun) {
+                runs = 2;
                 const second = execClean(iso, c.cmd, opts);
                 secondCode = second.code;
                 isFlaky = first.code !== second.code;
@@ -399,7 +401,7 @@ export function runGate(root, commands, baseline, opts = {}) {
                 reason = `${counts.pass} 个用例通过`;
             }
             gates.push({
-                cmd: c.cmd, exitCode: first.code, tests: counts, baselineTests: null, tampered: tamperedAny,
+                cmd: c.cmd, exitCode: first.code, tests: counts, baselineTests: null, tampered: tamperedAny, runs,
                 ok, reason, stdoutTail: first.out.slice(-2000), artifactHash: sha(first.out), ms: 0,
             });
         }

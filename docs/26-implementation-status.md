@@ -70,7 +70,8 @@
 | skill 触发可观测 | ✅ `skill_use` | ✅ 自动 | ✅ | 56 章：`skills_used` 落证据包，可复核 |
 | `allowed-tools` 预授权 | ✅ | ✅ 全部路径 | ✅ | 57/58 章：只放宽不收窄；shell 三臂 + R2 路径 A/B 全部 A/B 验证过 |
 | skill 在长任务里可用 | ✅ | ✅ `run long`/续跑/组织臂 | ✅ | 58 章：58 之前三条路径 skill 连骨架都没装载；抽 `skill-load.ts` 统一，实测模型能复述 11 个名字 |
-| skill 触发可查 | ✅ | ✅ `modou stats` | ✅ | 58 章：`skill_uses` 表 + stats 显示，闭环 工具→证据包→库→stats |
+| skill 触发可查 | ✅ | ✅ `modou stats` / `--json` | ✅ | 58/59 章：`skill_uses` 表 + stats + `--json.skills_used`（59 章补，之前漏了这条出口） |
+| skill 触发率根因 | ✅ | ✅ `--skill-strict` | 🔶 触发 20%→100%，但成功率无提升 | 59 章：预注册实验否定语言与复杂度假设，**指示强度是唯一因素**；代价 token +75%，故默认关闭 |
 | 远程 registry | ❌ | — | — | Q5 默认关 |
 
 ### 2.5 平台能力（M5）
@@ -110,7 +111,7 @@ modou run <plan.json>
 modou run resume <run-id>
 
 # 停机验证（无需模型）
-npm test                                   # 372 例，含真实 kill -9 / 判别力 8 例
+npm test                                   # 374 例，含真实 kill -9 / 判别力 8 例
 node tools/verify-mutants.mjs              # 变异筛选 8/8
 node tools/graph-correctness.mjs . --sample 60
 node tools/lowspec-bench.mjs               # 4C/8G cgroup

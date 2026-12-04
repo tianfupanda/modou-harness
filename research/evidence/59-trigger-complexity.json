@@ -1,0 +1,44 @@
+{
+  "ts": "2026-12-04T08:39:35.306Z",
+  "n_per_tier": 5,
+  "tiers": {
+    "simple": {
+      "n": 5,
+      "fired": 1,
+      "rate": 0.2,
+      "ci95": [
+        0.036,
+        0.624
+      ],
+      "avg_turns": 5.6
+    },
+    "medium": {
+      "n": 5,
+      "fired": 2,
+      "rate": 0.4,
+      "ci95": [
+        0.118,
+        0.769
+      ],
+      "avg_turns": 8
+    },
+    "complex": {
+      "n": 5,
+      "fired": 1,
+      "rate": 0.2,
+      "ci95": [
+        0.036,
+        0.624
+      ],
+      "avg_turns": 7.8
+    }
+  },
+  "verdicts": [
+    {
+      "hypothesis": "H3 任务太简单（不触发是正确行为）",
+      "delta_complex_simple": 0,
+      "monotonic": false,
+      "verdict": "REJECTED"
+    }
+  ]
+}

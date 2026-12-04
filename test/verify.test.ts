@@ -180,14 +180,15 @@ test('verify: 同命令两次结果不一致判 flaky（不许重试掩盖）', 
 // ── flaky 策略：按证据复跑，不无条件翻倍 ────────────────────
 test('flakyPolicy: auto 在绿的时候只跑一遍（省掉一倍机器时间）', () => {
   const root = repo({ 'test/a.test.ts': GOOD });
-  const t = Date.now();
-  runGate(root, [PASS_CMD], captureBaseline(root, []), { sandbox: false, flakyPolicy: 'auto' });
-  const autoMs = Date.now() - t;
-  const t2 = Date.now();
-  runGate(root, [PASS_CMD], captureBaseline(root, []), { sandbox: false, flakyPolicy: 'always' });
-  const alwaysMs = Date.now() - t2;
-  // always 必然比 auto 多跑一遍；用"是否额外跑"来判断比用墙钟阈值稳健
-  assert.ok(alwaysMs > autoMs * 1.3, `always(${alwaysMs}ms) 应显著慢于 auto(${autoMs}ms)`);
+  // **不能用墙钟判**。注释本来就写着"用'是否额外跑'判断比用墙钟阈值稳健"，
+  // 但代码用的是 `alwaysMs > autoMs * 1.3`——CI 负载一抖就偶发失败。
+  // 实测：Node 22 上 4 轮里红 1 轮（always 308ms vs auto 248ms，比值 1.24 < 1.3）。
+  // 现在 GateResult 直接暴露 runs，判据落在真实行为上。
+  const auto = runGate(root, [PASS_CMD], captureBaseline(root, []), { sandbox: false, flakyPolicy: 'auto' });
+  const always = runGate(root, [PASS_CMD], captureBaseline(root, []), { sandbox: false, flakyPolicy: 'always' });
+  assert.equal(auto.gates[0].runs, 1, 'auto 在绿的时候不该复跑');
+  assert.equal(always.gates[0].runs, 2, 'always 必须复跑');
+  assert.ok(always.gates[0].runs > auto.gates[0].runs, 'always 必然比 auto 多跑一遍');
 });
 
 test('flakyPolicy: auto 在红的时候会复跑并识别出 flaky', () => {

@@ -44,6 +44,8 @@ const HELP = `墨斗 Modou ${VERSION} —— 以代码图谱定线的 CLI 编程
       --approve <net:host|path>
                             签发一次性 capability：允许出网到 host 或写受保护路径
       --skill <a,b|*>       激活指定 skill 的正文（默认只出骨架，不装正文）
+      --skill-strict        强制模型匹配时必须先声明用哪个 skill（触发率 20%→100%，
+                            但实测 token +75% 且成功率不变，默认关闭）
       --trace               --json 时附每次工具调用的名字/参数/输出长度
       --tier <t>            haiku|sonnet|opus|reasoning 选择模型档
       --max-turns <n>       最大轮次（默认 40）
@@ -58,6 +60,8 @@ const HELP = `墨斗 Modou ${VERSION} —— 以代码图谱定线的 CLI 编程
 
 function parseArgs(argv: string[]) {
   const o = {
+    /** --skill-strict：要求模型匹配时必须先声明（59 章实测：触发 20%→100%，但 token +75%） */
+    skillStrict: false,
     cmd: 'interactive' as 'interactive' | 'doctor' | 'index' | 'org' | 'verify' | 'stats' | 'run' | 'plan' | 'help' | 'version',
     print: undefined as string | undefined,
     stepsFile: undefined as string | undefined,
@@ -88,6 +92,9 @@ function parseArgs(argv: string[]) {
       case '--trace-full': o.trace = true; o.traceFull = true; break;
       case '--verify': o.verify = true; break;
       case '--approve': o.approve.push(argv[++i] ?? ''); break;
+      case '--skill-strict':
+        o.skillStrict = true;
+        break;
       case '--skill': {
         const v = argv[++i] ?? '';
         o.skills = v === '*' ? '*' : v.split(',').map(x => x.trim()).filter(Boolean);
@@ -212,6 +219,7 @@ async function main(): Promise<ExitCode> {
     const { loadSkillsInto } = await import('./skill-load.ts');
     const loaded = loadSkillsInto(ctx, {
       cwd: o.cwd,
+      strict: o.skillStrict,
       activate: o.skills === '*' ? '*' : (Array.isArray(o.skills) && o.skills.length ? o.skills : undefined),
       log: (o.plain && !o.json) ? (m: string) => process.stderr.write(m + '\n') : undefined,
     });
@@ -330,6 +338,11 @@ async function main(): Promise<ExitCode> {
         // 独立验证结果（04 §7 G4）。漏掉这个字段会让所有下游评测读到 null，
         // 于是"验证到底跑没跑"无从判断。
         verify: r.verify,
+        // skill 触发（59 章）。**必须进 --json**：56 章只补了证据包字段，
+        // 58 章补了 stats 表，但 `--json` 这条出口漏了——
+        // 实测 59 章的实验脚本读不到 skills_used，4 组全部记成"未触发"，
+        // 差点得出"触发率 0%"的错误结论。这是 53 章问题二（出口缺失）的第三次复发。
+        skills_used: r.skillsUsed ?? [],
         // 残余上下文治理与反模式的实测记账（03 §7 度量项）。
         // 漏掉这个字段会让下游读到 null，无法判断去重/R2 到底有没有生效。
         ledger: session.ledgerStats(),
