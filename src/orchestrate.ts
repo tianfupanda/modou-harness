@@ -10,7 +10,8 @@
 // 那些只有在核心三链路被证明有价值之后才值得写；现在写就是"假装高级的抽象"。
 import type { Usage } from './model.ts';
 import { TaskGraph, OrgError, shouldUseOrg, scopeOverlap, type TaskCard } from './org.ts';
-import { Session, type SessionEvents, type VerifyConfig } from './session.ts';
+import { Session, type SessionEvents, type VerifyConfig, type RunResult } from './session.ts';
+import { buildEvidence, writeEvidence } from './evidence.ts';
 import type { MilestoneExecutor } from './longrun.ts';
 import type { ToolContext } from './tools.ts';
 import type { ModelConfig } from './model.ts';
@@ -358,10 +359,27 @@ export async function runOrg(opts: OrgRunOptions): Promise<OrgResult> {
  *   - 不让组织层参与（里程碑是串行的，并行是 M3 的事，混进来两组变量一起动）
  *   - 不在执行器里跑验收（验收由 LongRun.step 统一走 runGate，那是唯一"通过"来源）
  */
+export interface ExecutorOptions {
+  /**
+   * 落库（53 章问题二）。不给则 tool_calls / turns / coverage_gaps 全丢，
+   * `modou stats` 对长任务失明——实测：120528 token 的 run 一条数据都没落库。
+   */
+  store?: import('./store.ts').Store;
+  /**
+   * 证据包标签（53 章问题一）。给了就为每个里程碑写
+   * `.modou/runs/<label>-<stepId>.json`，26 章"第三档"才有证据可查。
+   *
+   * 用 label 而不是随机 id：同一个 run 的多个里程碑要能按名字找到，
+   * 也是重跑时覆盖同一份文件的依据。
+   */
+  evidenceLabel?: string;
+}
+
 export function makeMilestoneExecutor(
   cfg: ModelConfig,
   ctx: ToolContext,
   events?: SessionEvents,
+  opts: ExecutorOptions = {},
 ): MilestoneExecutor {
   return async ({ stepId, intent, accept, goal }) => {
     const prompt = [
@@ -380,12 +398,28 @@ export function makeMilestoneExecutor(
       `改完调用 finish，summary 说清改了什么。`,
     ].join('\n');
 
-    const session = new Session(cfg, ctx, events ?? {});
+    const session = new Session(cfg, ctx, events ?? {}, undefined, undefined, '', opts.store);
     try {
       const r = await session.run(prompt);
+      if (opts.evidenceLabel) writeRunEvidence(ctx.root, cfg.model, `${opts.evidenceLabel}-${stepId}`, prompt, r);
       return { ok: r.ok, summary: r.summary, tokens: r.usage.input + r.usage.output };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
   };
+}
+
+/**
+ * 写一份里程碑证据包（53 章问题一）。
+ *
+ * **失败不能拖垮执行**：证据包是可回溯性增强，不是验收的一部分；
+ * 但必须说出来，否则"为什么这次没有证据"事后无从查。
+ */
+function writeRunEvidence(root: string, model: string, runId: string, task: string, r: RunResult): void {
+  try {
+    const pack = { ...buildEvidence(root, model, task, r), run_id: runId };
+    writeEvidence(root, pack);
+  } catch (e) {
+    process.stderr.write(`证据包写入失败（不影响里程碑）：${(e as Error).message}\n`);
+  }
 }

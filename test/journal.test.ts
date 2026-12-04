@@ -192,3 +192,29 @@ for (let i = 0; i < 500; i++) {
   const next = rd.append({ step_id: 'after-resume', kind: 'intent' });
   assert.equal(next.seq, evs.length + 1, 'resume 后 seq 必须接着走，不能重放');
 });
+// ── 53 章问题三：同名 runId 必须拒绝，不能静默覆盖 ──────────────
+// 实测事故：同一个 runId 跑了三次（10:53 失败 / 11:03 失败 / 11:19 成功），
+// 最后 .run/<id>/ 里只剩最后一次，前两次的失败轨迹、检查点、时间线全没了。
+// 而"失败轨迹"恰恰是最值钱的诊断信息——成功可以重跑，失败的证据丢了就没了。
+test('journal: 同名 runId 默认拒绝，且不破坏已有 state', () => {
+  const r = root();
+  const rd1 = mk(r);
+  rd1.writeStateAtomic({ ...rd1.readState(), goal: '第一次的目标' });
+  const before = readFileSync(join(r, '.run/run1/state.json'), 'utf8');
+
+  const c = code(() => RunDir.create(r, 'run1', '第二次的目标',
+    [{ id: 'm2', accept: ['true'], status: 'pending' }], { tokens: 1, minutes: 1 }));
+  assert.equal(c, 'RUN_EXISTS', '同名 runId 必须抛 RUN_EXISTS，不能静默覆盖');
+
+  const after = readFileSync(join(r, '.run/run1/state.json'), 'utf8');
+  assert.equal(after, before, '被拒绝时磁盘上的旧 state 必须一字不动');
+});
+
+test('journal: allowReuse 显式要求时才覆盖（--reuse 的底层语义）', () => {
+  const r = root();
+  mk(r);
+  const rd2 = RunDir.create(r, 'run1', '新目标',
+    [{ id: 'm2', accept: ['true'], status: 'pending' }], { tokens: 1, minutes: 1 }, { allowReuse: true });
+  assert.equal(rd2.readState().goal, '新目标', '显式 allowReuse 才写新 state');
+  assert.deepEqual(rd2.readState().milestones.map(m => m.id), ['m2']);
+});

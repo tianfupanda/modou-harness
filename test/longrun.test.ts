@@ -406,3 +406,44 @@ test('预算: 墙钟耗尽也要停', async () => {
   assert.equal(r.failed, '__BUDGET_MINUTES__', '墙钟超了也要停');
   lr.finish();
 });
+
+// ── 53 章问题一：失败记录不能被 resume 当成"已完成" ───────────
+// 实测事故：失败的结果事件也带 input_hash/env_hash（见 step() 里带
+// failure_class 的那条 append）。resume 只按"有 hash"重建 done 表，
+// 于是失败的里程碑被 cached 跳过并返回 ok=true —— 失败被伪装成成功。
+test('续跑: resume 不能把带 failure_class 的结果当成已完成', async () => {
+  const root = repo();
+  const lr = LongRun.start({
+    root, runId: 'fc1', goal: 'g',
+    milestones: [{ id: 'm1', intent: 'i1', accept: ['node -e "process.exit(1)"'] }],
+    budget: { tokens: 1000, minutes: 10 },
+  });
+  const r1 = await lr.step('m1', 'm1:i1', ['node -e "process.exit(1)"']);
+  assert.equal(r1.ok, false, '前提：这一步必须真的失败');
+  lr.finish();
+
+  const { run, replayed } = LongRun.resume(root, 'fc1', {});
+  assert.equal(replayed, 0, '失败记录不该进重放表——进了就会被当成已完成');
+  // 换一个"同样会失败"的验收，确认它是真的又跑了一次，而不是缓存命中
+  const r2 = await run.step('m1', 'm1:i1', ['node -e "process.exit(1)"']);
+  assert.equal(r2.cached, false, '不能是缓存命中');
+  assert.equal(r2.ok, false, '重跑仍然失败——失败不能被洗白');
+  run.finish();
+});
+
+// ── 53 章问题四：非测试类 accept 必须给出可操作提示 ────────────
+// 实测：第一条任务卡的 accept 是 `test -f site/index.html`，报
+// "无法解析用例计数"。信息没错，但没告诉用户"你的命令格式不对"。
+test('验收: 无法解析用例计数时，提示要指向 node --test', async () => {
+  const root = repo();
+  const lr = LongRun.start({
+    root, runId: 'hint1', goal: 'g',
+    milestones: [{ id: 'm1', accept: ['test -f package.json'] }],
+    budget: { tokens: 1000, minutes: 10 },
+  });
+  const r = await lr.step('m1', 'm1:x', ['test -f package.json']);
+  assert.equal(r.ok, false);
+  assert.match(r.error ?? '', /无法解析用例计数/, '要保留原始判定原因');
+  assert.match(r.error ?? '', /node --test/, '必须告诉用户正确的写法');
+  lr.finish();
+});

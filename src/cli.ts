@@ -28,6 +28,8 @@ const HELP = `墨斗 Modou ${VERSION} —— 以代码图谱定线的 CLI 编程
   modou plan "<goal>"       Lead 规划：把目标拆成可验收任务卡（输出 JSON）
   modou run <plan.json>     按任务卡组织执行（Lead/Implementer/Verifier）
   modou run long <task.json> 长任务：里程碑串行推进 + 幂等重放 + 止损 + 检查点
+      --reuse               覆盖同名 run（默认拒绝：静默覆盖会丢上一次的失败轨迹）
+      --approve net:<host>  签发一次性出网许可（长任务的验收命令也会出网）
   modou run resume <id>     从 .run/<id> 重放（只读，不花 token）
   modou run resume <id> --continue  重放后继续跑完剩余里程碑（跨进程续跑）
 
@@ -588,7 +590,8 @@ async function planCmd(cwd: string, argv: string[]): Promise<ExitCode> {
 async function runCmd(cwd: string, argv: string[]): Promise<ExitCode> {
   // 过滤掉带值的选项，否则 `-C /tmp/p2` 的 /tmp/p2 会被当成 plan 路径
   // （实测：报 EISDIR: illegal operation on a directory）。
-  const VALUE_OPTS = new Set(['-C', '--cwd', '--tier', '--max-turns', '--skill', '--cmd', '--parallel']);
+  // --approve 也必须在这里：它的值（net:host）不以 - 开头，会被当成位置参数。
+  const VALUE_OPTS = new Set(['-C', '--cwd', '--tier', '--max-turns', '--skill', '--cmd', '--parallel', '--approve']);
   const positional: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     if (VALUE_OPTS.has(argv[i])) { i++; continue; }
@@ -626,20 +629,52 @@ async function runCmd(cwd: string, argv: string[]): Promise<ExitCode> {
     if (GraphService.isInitialized(cwd)) {
       try { graph = await GraphService.open(cwd); } catch { /* 无图降级 */ }
     }
-    const ctx = {
+    // approval：从 run long 自己的 --approve 参数建（顶层 o.approve 在子命令里拿不到）。
+    const { ApprovalGate: LongGate } = await import('./approval.ts');
+    const approveArgs: string[] = [];
+    for (let i = 0; i < argv.length; i++) {
+      if (argv[i] === '--approve' && argv[i + 1]) approveArgs.push(argv[++i]);
+    }
+    const gate = approveArgs.length ? new LongGate() : undefined;
+    if (gate) for (const a of approveArgs) {
+      if (a.startsWith('net:')) gate.grant(a.slice(4), task.runId ?? 'long', '');
+    }
+
+    // store：52 章之前这里漏了，导致 tool_calls / turns / coverage_gaps 全不落库，
+    // `modou stats` 对长任务完全失明（53 章问题二）。
+    let longStore: import('./store.ts').Store | undefined;
+    try {
+      const { Store } = await import('./store.ts');
+      longStore = Store.open(join(cwd, '.modou', 'modou.db'));
+    } catch (e) {
+      process.stderr.write(`store 打开失败（不落库，功能不受影响）：${(e as Error).message}\n`);
+    }
+    const ctx: import('./tools.ts').ToolContext = {
       root: cwd, readOnly: false, tasks: [], onTasks: () => {},
       allowShell: true, sandbox: process.env.MODOU_NO_SANDBOX !== '1', graph,
       facts: task.facts,
+      // approval：-p 路径有、run long 之前没有——那意味着 R2/R3 出网判定在这条路径上缺失。
+      approval: gate,
     };
-    const lr = LongRun.start({
-      root: cwd, runId: task.runId ?? `long-${Date.now().toString(36)}`,
-      goal: task.goal, milestones: task.milestones,
-      budget: task.budget ?? { tokens: 2_000_000, minutes: 480 },
-      executor: makeMilestoneExecutor(cfg, ctx, {
-        onText: (t: string) => process.stderr.write(t),
-        onToolStart: (id, name) => process.stderr.write(`\n[${name}] `),
-      }),
-    });
+    let lr;
+    try {
+      lr = LongRun.start({
+        root: cwd, runId: task.runId ?? `long-${Date.now().toString(36)}`,
+        goal: task.goal, milestones: task.milestones,
+        budget: task.budget ?? { tokens: 2_000_000, minutes: 480 },
+        approval: gate,
+        // --reuse 才允许覆盖同名 run（53 章问题三：默认拒绝，静默覆盖会丢失败轨迹）
+        allowReuse: argv.includes('--reuse'),
+        executor: makeMilestoneExecutor(cfg, ctx, {
+          onText: (t: string) => process.stderr.write(t),
+          onToolStart: (id, name) => process.stderr.write(`\n[${name}] `),
+        }, { store: longStore, evidenceLabel: task.runId ?? 'long' }),
+      });
+    } catch (e) {
+      // RUN_EXISTS：runId 冲突（53 章问题三）。拒绝而不是静默覆盖。
+      process.stderr.write(`${(e as Error).message}\n`);
+      return 6 as ExitCode;
+    }
     let ok = 0;
     try {
       for (const m of task.milestones) {
@@ -680,10 +715,19 @@ async function runCmd(cwd: string, argv: string[]): Promise<ExitCode> {
         if (GraphService.isInitialized(cwd)) {
           try { graph = await GraphService.open(cwd); } catch { /* 无图降级 */ }
         }
+        // 与 run long 同一条接线（53 章问题一、二）：续跑出来的里程碑同样要
+        // 落库 + 留证据包，否则"崩了再续"的任务在 stats 和证据里都是空白。
+        let resumeStore: import('./store.ts').Store | undefined;
+        try {
+          const { Store } = await import('./store.ts');
+          resumeStore = Store.open(join(cwd, '.modou', 'modou.db'));
+        } catch (e) {
+          process.stderr.write(`store 打开失败（不落库，功能不受影响）：${(e as Error).message}\n`);
+        }
         executor = makeMilestoneExecutor(cfg, {
           root: cwd, readOnly: false, tasks: [], onTasks: () => {},
           allowShell: true, sandbox: process.env.MODOU_NO_SANDBOX !== '1', graph,
-        });
+        }, undefined, { store: resumeStore, evidenceLabel: runId });
       }
       const { run, replayed } = LongRun.resume(cwd, runId, executor ? { executor } : {});
       process.stdout.write(`已续跑 run ${runId}：重放 ${replayed} 个已完成步骤（不重复执行）\n`);

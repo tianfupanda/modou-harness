@@ -56,6 +56,11 @@ export interface LongRunOptions {
    * 根本没有"跑任务"这一步，配对无从谈起。
    */
   executor?: MilestoneExecutor;
+  /**
+   * 允许覆盖同名 run（53 章问题三）。默认 false：静默覆盖会把上一次的
+   * 失败轨迹从 state.json 里抹掉，而那正是最值钱的诊断信息。
+   */
+  allowReuse?: boolean;
 }
 
 /**
@@ -159,7 +164,8 @@ export class LongRun {
   }
 
   static start(opts: LongRunOptions): LongRun {
-    const rd = RunDir.create(opts.root, opts.runId, opts.goal, opts.milestones as any, opts.budget);
+    const rd = RunDir.create(opts.root, opts.runId, opts.goal, opts.milestones as any, opts.budget,
+      { allowReuse: opts.allowReuse });
     rd.acquireLock();
     const lr = new LongRun(opts.root, opts.runId, rd, opts.stop ?? DEFAULT_STOP, opts.approval, opts.executor);
     lr.rd.append({ step_id: 'start', kind: 'intent', note: opts.goal });
@@ -179,10 +185,15 @@ export class LongRun {
     const state = rd.readState();
     const lr = new LongRun(root, runId, rd, opts.stop ?? DEFAULT_STOP, opts.approval, opts.executor);
 
-    // 重放已完成步骤：从事件日志重建 done 表
+    // 重放已完成步骤：从事件日志重建 done 表。
+    //
+    // **必须排除失败记录**：失败的结果事件也带 input_hash/env_hash
+    // （见 step() 里 `failure_class: fc` 那条 append），只按"有 hash"判会把
+    // 失败的步骤当成已完成。实测后果：一个 failed 的里程碑在 resume 后
+    // 被 cached 跳过并返回 ok=true——失败被伪装成成功。
     let replayed = 0;
     for (const ev of rd.readEvents()) {
-      if (ev.kind === 'result' && ev.input_hash && ev.env_hash) {
+      if (ev.kind === 'result' && ev.input_hash && ev.env_hash && !ev.failure_class) {
         lr.done.set(ev.step_id, { inputHash: ev.input_hash, envHash: ev.env_hash });
         replayed++;
       }
@@ -372,7 +383,14 @@ export class LongRun {
       // 只有"验收不通过"才把里程碑标 failed。授权门拒绝/执行器异常不是
       // 里程碑本身的失败——它们可以在修好环境后重试，标 failed 会让它永久不可续跑。
       this.markMilestone(stepId, 'failed');
-      return { ok: false, cached: false, code: failed.exitCode, error: `${failed.reason}\n${failed.stdoutTail.slice(-600)}` };
+      // 验收格式限制要**说清怎么改**（53 章问题四）：只说"无法解析用例计数"，
+      // 用户不知道是自己的 accept 命令不是测试，会以为是 harness 坏了。
+      const hint = failed.reason.startsWith('无法解析用例计数')
+        ? '\n提示：run long 的 accept 必须是能产出用例计数的测试命令（node --test / npm test）。'
+          + '`test -f x` 这类存在性检查请改写成一个真的测试文件——'
+          + '否则"空测试集算通过"的假绿会回来（12 §5.5）。'
+        : '';
+      return { ok: false, cached: false, code: failed.exitCode, error: `${failed.reason}${hint}\n${failed.stdoutTail.slice(-600)}` };
     }
 
     // 检查点（12 §5.2）：每步成功后在影子 ref 上留一份代码快照。

@@ -1,6 +1,7 @@
 # 53 用 modou 开发 modou 官网：四个真问题
 
-> 状态：**已定位，均未修**（2026-12-03）。
+> 状态：**四个问题全部修复**（2026-12-04）。每条都做了红绿双向验证：
+> 改坏 → 检查变红；改回 → 变绿。见 §10。
 > 场景：用 `modou run long` 给 modou 自己建官网（`site/`，748 行，2 个里程碑全过）。
 > 这是本仓库第一次**拿自己当工具用**，也就是 dogfooding。
 
@@ -187,8 +188,7 @@ static create(root, runId, goal, milestones, budget): RunDir {
    没验证「渲染是否正常、视觉是否可接受」。
 3. **问题四的判定可能有争议**：我最后选择了「写测试」而不是「改 runGate」，
    那是我的判断，不是唯一解。
-4. **我没修任何一个**。本文只做定位——按 43/44 章的教训，
-   改行为前应该先证明改动有效。
+4. ~~我没修任何一个~~ → 已于 §10 全部修复并验证。
 
 ## 9. 复跑
 
@@ -205,3 +205,138 @@ head -1 .run/<id>/events.jsonl      # seq 又回到 1
 # 复现问题四
 # 把 accept 改成 ["test -f site/index.html"]，会报"无法解析用例计数"
 ```
+
+## 10. 修复与验证（2026-12-04 补）
+
+### 10.1 五处改动
+
+| # | 文件 | 改了什么 | 对应问题 |
+|---|---|---|---|
+| 1 | `src/longrun.ts:195` | resume 重放要求 `!ev.failure_class` | 失败被伪装成成功（问题三的连带 bug） |
+| 2 | `src/journal.ts:88` | `RunDir.create()` 已存在时抛 `RUN_EXISTS`，除非 `allowReuse` | 问题三 |
+| 3 | `src/cli.ts:665` + `--reuse` + 帮助 | 长任务路径接上 `allowReuse` | 问题三 |
+| 4 | `src/orchestrate.ts:361` | `makeMilestoneExecutor` 增加 `{store, evidenceLabel}`，Session 拿 store，每步写证据包 | 问题一、二 |
+| 4b | `src/cli.ts:714` | `run resume --continue` 走同一条接线（续跑出来的里程碑也要有证据） | 问题一、二 |
+| 5 | `src/longrun.ts:386` | 无法解析用例计数时给出"改写成一个真测试"的提示 | 问题四 |
+
+顺带修的两处**必须修的**（同一分支）：
+
+- `run long` 的 `ctx` 之前**没有 `approval`**（`-p` 路径有）——R2/R3 出网判定在这条路径上缺失。
+  现在 `--approve net:<host>` 对它生效。
+- `run long` 的 `--approve` 值不以 `-` 开头，会被当成位置参数（和 119 行记录过的
+  `run long` 被当成 plan 路径是同一个坑）——已加进 `VALUE_OPTS`。
+
+### 10.2 每条都做了红绿双向验证
+
+这是原则 8 的要求：**检查本身也要验证它能失败**。
+
+实验脚本 `/tmp/ch53/exp.mjs`（离线，不起模型，用 `node --experimental-strip-types`
+直接 import `src/longrun.ts`），三个实验 A/B/C 分别对应改动 1/2/5：
+
+```
+$ node /tmp/ch53/exp.mjs
+还原后          A=PASS B=PASS C=PASS
+变异1（撤 1）   A=FAIL B=PASS C=PASS
+变异2（撤 2）   A=PASS B=FAIL C=PASS
+变异3（撤 5）   A=PASS B=PASS C=FAIL
+```
+
+实验 A 的具体判据（最坏情形：**用完全相同的 input 重跑**）：
+
+```json
+{"first_ok": false, "state_status_after_fail": "failed",
+ "replayed_count": 0, "resume_step_ok": false, "resume_step_cached": false}
+```
+
+`replayed_count: 0` 是关键——修复前那条失败记录会被重放表收进去，
+于是 `resume_step_ok: true, cached: true`，"失败"变成"完成"。
+
+### 10.3 端到端：真模型 + npm 路径
+
+改动 4（store + 证据包）只能靠真实运行验证。在 `/tmp/ch53/live` 造了个
+真仓库（`add(a,b)` 故意写成 `a-b`，测试是对的）：
+
+```bash
+$ modou run long /tmp/ch53/task.json
+[file_read] [file_read] [file_edit] [test] [finish]
+→ 通过
+完成 1/1 个里程碑
+
+$ git diff --stat
+ add.js | 2 +-                       # 只有目标那一行
+
+$ ls .modou/runs/
+live-53-m1-fix.json
+
+$ cat .modou/runs/live-53-m1-fix.json | head
+run_id: live-53-m1-fix | ok: True | turns: 4
+usage: {'input': 3950, 'output': 330}
+tool_calls: ['file_read','file_read','file_edit','test','finish']
+
+$ sqlite3 .modou/modou.db "select count(*) from tool_calls"  → 5
+                              "select count(*) from turns"      → 4
+```
+
+**变异验证**：把 `makeMilestoneExecutor` 的 store/evidence 接线撤掉，同一任务重跑：
+
+| | 接线在 | 接线撤掉 |
+|---|---|---|
+| `.modou/runs/*.json` | 1 个 | **0 个（目录都不存在）** |
+| `tool_calls` 行数 | 5 | **0** |
+| `turns` 行数 | 4 | **0** |
+
+`run resume --continue`（改动 4b）也真跑过——把 state.json 的 m1 手工改回 `pending`
+模拟"崩在中间"，然后续跑：
+
+```
+$ modou run resume live-resume --continue
+执行 1 个里程碑：m1-fix
+预算：token 5768/400000 · 墙钟 0.3992/20 分钟
+
+$ ls .modou/runs/       → live-resume-m1-fix.json
+$ sqlite3: tool_calls=6  turns=5
+```
+
+（`重放 1 个已完成步骤` 与 `执行 1 个` 同时出现是对的：重放表来自事件日志，
+手工改 state.json 正是 45 章 `corrected` 分支覆盖的情形。）
+
+CLI 层的 runId 冲突（改动 3）也真跑过：
+
+```
+$ modou run long /tmp/ch53/task.json          # 第二次，同 runId
+run live-53-fixed-fixed 已存在（.../state.json）。要重跑请换一个 runId，或加 --reuse 明确覆盖。
+rc=6
+state 未变: YES                                # 旧 state 一字不动
+
+$ modou run long /tmp/ch53/task.json --reuse
+完成 1/1 个里程碑  rc=0
+```
+
+### 10.4 落成回归测试（4 例，共 353 例）
+
+| 测试 | 覆盖 |
+|---|---|
+| `journal: 同名 runId 默认拒绝，且不破坏已有 state` | 改动 2 |
+| `journal: allowReuse 显式要求时才覆盖` | 改动 2/3 的底层语义 |
+| `续跑: resume 不能把带 failure_class 的结果当成已完成` | 改动 1 |
+| `验收: 无法解析用例计数时，提示要指向 node --test` | 改动 5 |
+
+四条都做了变异验证（改坏源码 → 该文件 1 例红）：
+
+```
+变异 A（撤改动 1）  test/longrun.test.ts: pass 27 fail 1
+变异 B（撤改动 2）  test/journal.test.ts: pass 15 fail 1
+变异 C（撤改动 5）  test/longrun.test.ts: pass 27 fail 1
+还原后              44/44 pass
+```
+
+### 10.5 诚实的局限
+
+1. **问题四只是"提示更清楚"，不是"支持非测试验收"**。`run long` 仍然要求
+   验收命令能产出用例计数。这是 12 §5.5 的刻意设计（防假绿），
+   我不打算为"文件存在性检查"开一个后门——那会把假绿放回来。
+2. **n=1 的真实运行**。只有一个里程碑、一次成功。多里程碑 / 失败续跑
+   是用离线脚本验证的，没在真模型上跑过"失败→续跑"的完整闭环。
+3. **证据包的 `run_id` 用了 `<label>-<stepId>`**，同一里程碑重跑会覆盖同名文件。
+   这对"看最新一次"够用，但没法保留历史。要历史得改成带时间戳——
+   那会让文件数无限增长，我选择不加。

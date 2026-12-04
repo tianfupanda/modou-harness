@@ -12,7 +12,7 @@ export interface ToolDef {
   input_schema: Record<string, unknown>;
 }
 
-export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5;
+export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface TaskItem {
   id: string;

@@ -115,6 +115,11 @@ modou index / org / verify / stats / doctor
 46. [46 续跑成本](docs/46-resume-cost.md) —— **崩在里程碑之间时续跑零额外成本**（跨进程总调用 = 基线）；只有崩在里程碑内部才多付 1 次。零 token 成本实测
 47. [47 Agent 能力诊断](docs/47-agent-diagnose.md) —— **弱在轮次预算，不是弱在智力**：平均 28.6/40 轮、唯一失败的那次正好打满；agent 不啰嗦（重复读 1.3 次/任务、重复命令 0）；轮次与 token r=0.879
 48. [48 轮次花在哪](docs/48-turn-composition.md) —— **我第一版结论全错**（说 test 不支持 glob，实测支持）；真根因：agent 分不清「我引入的失败」与「仓库既有失败」，全仓 1428 测试里恰有 1 个既有失败，它去追了
+49. [49 agent 跳出工作目录](docs/49-agent-escapes-workspace.md) —— 偏离度指标证明 agent 会用绝对路径改**别的仓库**；补 `outsidePaths` 越界拦截
+50. [50 追了三次才找到真根因](docs/50-shared-dir-rootcause.md) —— 前两次归因（缺基线 / 工作区逃逸）都错；读完整 53 步轨迹才发现真因是 `@lancedb` 原生模块 SIGBUS
+51. [51 npm 安装](docs/51-npm-install.md) —— **这个包从来没能在安装后运行**：`bin` 直接 `import('../src/cli.ts')`，而 Node 的类型剥离不覆盖 `node_modules`。改用 `dist/` + `rewriteRelativeImportExtensions`
+52. [52 真实需求](docs/52-real-tasks.md) —— 3/3 真实任务完成，且**注入 bug 后测试都变红**（不是"跑完了"，是"改错了会被抓住"）
+53. [53 dogfooding 的四个真问题](docs/53-dogfooding-findings.md) —— 用 modou 建自己的官网，暴露 4 个受控测试测不到的问题（证据包缺失 / 不落库 / runId 静默覆盖 / 验收格式限制）；**全部修复并逐条做了红绿双向验证**
 
 ## 图表（专业工具绘制，源文件可改）
 
