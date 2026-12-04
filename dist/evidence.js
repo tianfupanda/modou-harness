@@ -6,12 +6,18 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 function sha(s) { return createHash('sha256').update(s).digest('hex').slice(0, 16); }
 function gitInfo(root) {
+    // **stderr 必须吞掉**（59 章）。execFileSync 默认 stderr 是 'inherit'，
+    // 于是在一个还没有 commit 的仓库里跑 `-p`，用户终端会凭空出现：
+    //   致命错误：有歧义的参数 'HEAD'：未知的版本或路径不存在于工作区中。
+    // 我们本来就用 try/catch 处理了"新仓库无 HEAD"这种情况——但 git 已经先把
+    // 这句话打到用户脸上了。这类"已预期失败"的辅助命令不该污染主输出。
+    const quiet = { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] };
     try {
-        const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
-        const status = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' });
+        const head = execFileSync('git', ['rev-parse', 'HEAD'], quiet).trim();
+        const status = execFileSync('git', ['status', '--porcelain'], quiet);
         let diff = '';
         try {
-            diff = execFileSync('git', ['diff', 'HEAD'], { cwd: root, encoding: 'utf8', maxBuffer: 16 << 20 });
+            diff = execFileSync('git', ['diff', 'HEAD'], { ...quiet, maxBuffer: 16 << 20 });
         }
         catch { /* 新仓库无 HEAD */ }
         return { head, dirty: status.trim().length > 0, diff_hash: diff ? sha(diff) : null };

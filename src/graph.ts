@@ -224,7 +224,10 @@ export class GraphService {
     try {
       const args = ['grep', '-n', '--no-color', '-I', '-E', pattern];
       if (glob) args.push('--', glob);
-      out = execFileSync('git', args, { cwd: this.root, encoding: 'utf8', maxBuffer: 4 << 20 });
+      // stderr 吞掉："无命中"时 git grep 退出码是 1、并可能往 stderr 写原因。
+      // 下面已经有分支处理无命中，不该把 git 的报错打到用户终端（59 章）。
+      out = execFileSync('git', args,
+        { cwd: this.root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 4 << 20 });
     } catch (e: any) {
       out = String(e.stdout ?? '');
       if (!out) return this.envelope('search', `无命中：${pattern}。注意 R2：不允许用 search 复核图结果。`);

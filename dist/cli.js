@@ -23,6 +23,8 @@ const HELP = `墨斗 Modou ${VERSION} —— 以代码图谱定线的 CLI 编程
   modou plan "<goal>"       Lead 规划：把目标拆成可验收任务卡（输出 JSON）
   modou run <plan.json>     按任务卡组织执行（Lead/Implementer/Verifier）
   modou run long <task.json> 长任务：里程碑串行推进 + 幂等重放 + 止损 + 检查点
+      --reuse               覆盖同名 run（默认拒绝：静默覆盖会丢上一次的失败轨迹）
+      --approve net:<host>  签发一次性出网许可（长任务的验收命令也会出网）
   modou run resume <id>     从 .run/<id> 重放（只读，不花 token）
   modou run resume <id> --continue  重放后继续跑完剩余里程碑（跨进程续跑）
 
@@ -154,6 +156,44 @@ function parseArgs(argv) {
     }
     return o;
 }
+/**
+ * 取子命令**之后**的参数。
+ *
+ * 为什么不能 `slice(3)`：`-C /tmp/x` 占两个位置，硬编码偏移会把路径当成子命令。
+ * 这个 bug 在 25 章记过一次（`run` 被当成 plan 路径 → ENOENT），这次以 EISDIR 复发。
+ * 按名字定位而不是按位置，才不会再犯。
+ */
+function afterSubcommand(argv, sub) {
+    const i = argv.indexOf(sub);
+    return i >= 0 ? argv.slice(i + 1) : [];
+}
+/**
+ * 带值选项表。抽出常量的理由：run / org / plan / verify 四条命令都要过滤它，
+ * 各写一份必然会漂移（`--approve` 就只在 run 里加过，别处漏了）。
+ */
+const VALUE_OPTS = new Set(['-C', '--cwd', '--tier', '--max-turns', '--skill', '--cmd', '--parallel', '--approve']);
+/**
+ * 只取位置参数，丢掉选项**及其值**。
+ *
+ * 为什么不能只 `slice(子命令之后)`：`-C /tmp/e2` 的值不以 `-` 开头，
+ * 会被当成第一个位置参数。实测两个不同的症状：
+ *   run  → 把 /tmp/e2 当 plan 路径 → EISDIR
+ *   org  → 把 `-C` 当 plan 路径   → ENOENT: open '-C'
+ * 同一个根因（位置 vs 名字混淆）复发过两次，所以收敛成一个函数。
+ */
+function positionalArgs(argv) {
+    const out = [];
+    for (let i = 0; i < argv.length; i++) {
+        if (VALUE_OPTS.has(argv[i])) {
+            i++;
+            continue;
+        }
+        if (argv[i].startsWith('-'))
+            continue;
+        out.push(argv[i]);
+    }
+    return out;
+}
 async function main() {
     const o = parseArgs(process.argv.slice(2));
     if (o.cmd === 'help') {
@@ -166,16 +206,26 @@ async function main() {
     }
     if (o.cmd === 'doctor')
         return await doctor(o.cwd);
-    if (o.cmd === 'index')
+    // 纯离线命令在 cmds.ts（62 章）：它们不碰 TUI / store / 长任务状态
+    if (o.cmd === 'index') {
+        const { indexCmd } = await import("./cmds.js");
         return await indexCmd(o.cwd);
-    if (o.cmd === 'org')
-        return await orgCmd(o.cwd, process.argv.slice(3));
+    }
+    // **不能写死 slice(3)**：`-C /tmp/x` 占两个位置，slice(3) 会从 /tmp/x 开始。
+    // 25 章记过一次（run 被当成 plan 路径），59 章以 `org -C dir` 把 `-C` 当路径复发。
+    // afterSubcommand 就是为这个写的。
+    if (o.cmd === 'org') {
+        const { orgCmd } = await import("./cmds.js");
+        return await orgCmd(o.cwd, positionalArgs(afterSubcommand(process.argv.slice(2), 'org')));
+    }
     if (o.cmd === 'verify')
-        return await verifyCmd(o.cwd, process.argv.slice(3));
+        return await verifyCmd(o.cwd, afterSubcommand(process.argv.slice(2), 'verify'));
     if (o.cmd === 'stats')
         return await statsCmd(o.cwd);
-    if (o.cmd === 'plan')
-        return await planCmd(o.cwd, process.argv.slice(3));
+    if (o.cmd === 'plan') {
+        const { planCmd } = await import("./cmds.js");
+        return await planCmd(o.cwd, positionalArgs(afterSubcommand(process.argv.slice(2), 'plan')));
+    }
     // 子命令之后的参数：**不能硬编码 slice(3)**。
     // `-C /tmp/x` 占两个位置，`slice(3)` 会从 /tmp/x 开始，
     // 于是 positional[0] 变成路径而不是子命令（实测：run long 被当成 plan 路径，报 EISDIR）。
@@ -268,6 +318,7 @@ async function main() {
         process.stderr.write(`skill 加载异常（不影响主流程）：${e.message}\n`);
     }
     // 独立验证：显式 --verify 或存在 .modou/accept.json 时启用。
+    const { loadAcceptance } = await import("./cmds.js");
     const verifyCommands = o.verify ? await loadAcceptance(o.cwd, process.argv.slice(2)) : [];
     if (o.verify && !verifyCommands.length) {
         process.stderr.write('--verify 需要验收命令：用 --cmd "npm test" 或写 .modou/accept.json\n');
@@ -460,109 +511,13 @@ async function doctor(cwd) {
     process.stdout.write(lines.join('\n') + '\n');
     return 0;
 }
-async function indexCmd(cwd) {
-    const { GraphService } = await import("./graph.js");
-    try {
-        const g = await GraphService.open(cwd);
-        const t0 = performance.now();
-        const r = await g.index();
-        const s = g.stats();
-        process.stdout.write(`索引完成：${r.files} 文件 / ${r.nodes} 节点 / ${(performance.now() - t0).toFixed(0)}ms\n`);
-        // 库体积必须报出来：预算 ≤10× 源码字节，但该预算只在「自然代码」上成立。
-        // 实测同一 10 万行，真实仓库 7.7×、高符号密度合成仓库 15.0×——沉默地超预算
-        // 比超预算本身更糟，所以这里主动算并告警。
-        const { execSync } = await import('node:child_process');
-        let srcBytes = 0;
-        try {
-            srcBytes = Number(execSync(`find . \\( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.jsx' -o -name '*.py' -o -name '*.go' -o -name '*.rs' \\) -type f -not -path './node_modules/*' -print0 | du -cb --files0-from=- | tail -1 | cut -f1`, { cwd, encoding: 'utf8', shell: '/bin/bash' }).trim()) || 0;
-        }
-        catch { /* 没有 du/find 的平台只是不报比例 */ }
-        const ratio = srcBytes ? s.dbSizeBytes / srcBytes : null;
-        // 比例只在样本足够大时有意义：SQLite 有固定开销（一个 2 文件小仓库也会出 0.2MB 库，
-        // 算出来 420×）。实测中位数：小仓库 <1MB 源码时该比值无判别力，所以不报、也不告警。
-        const MEANINGFUL_MIN_BYTES = 1_000_000;
-        const ratioShown = ratio !== null && srcBytes >= MEANINGFUL_MIN_BYTES ? ratio : null;
-        process.stdout.write(`${s.nodeCount} 节点 / ${s.edgeCount} 边 / 库 ${(s.dbSizeBytes / 1e6).toFixed(1)}MB` +
-            (ratioShown
-                // 分档（22 §5 实测支撑）：
-                //   真实仓库 7.6×（ACEHarness 12.7MB 源码 / 32,894 节点）
-                //   合成高密度 15.0×（每 75 字节一个符号，真实代码是每 380 字节）
-                // 所以 10× 只在「自然代码」上成立；超过 15× 提示密度异常，而不是判失败。
-                ? ` / ${ratioShown.toFixed(2)}× 源码字节${ratioShown > 15
-                    ? '  ⚠ 符号密度异常（>15×），常见于生成代码/大量导出；非缺陷，仅供评估'
-                    : ratioShown > 10
-                        ? '  （高符号密度仓库，06 §3.3 的 10× 基准面向自然代码）'
-                        : ''}`
-                : `（源码 ${(srcBytes / 1e3).toFixed(0)}KB，样本过小不计算体积比）`) + '\n');
-        g.close();
-        return 0;
-    }
-    catch (e) {
-        process.stderr.write(`索引失败：${e.message}\n`);
-        return 3;
-    }
-}
-/**
- * 验收命令来源：--cmd 显式给 > .modou/accept.json。
- */
-async function loadAcceptance(cwd, argv = []) {
-    const i = argv.indexOf('--cmd');
-    if (i >= 0 && argv[i + 1])
-        return [{ cmd: argv[i + 1], expect_exit: 0 }];
-    const { readFileSync } = await import('node:fs');
-    try {
-        const spec = JSON.parse(readFileSync(join(cwd, '.modou', 'accept.json'), 'utf8'));
-        if (Array.isArray(spec.commands) && spec.commands.length)
-            return spec.commands;
-    }
-    catch { /* 没有就返回空 */ }
-    return [];
-}
-/**
- * 组织层 CLI：只做确定性的部分（建图、看就绪、看租约）。
- * 不触发任何模型调用——04 §1.1 的阈值判定和 04 §5 的租约可以离线验证。
- */
-async function orgCmd(cwd, argv) {
-    const { readFileSync } = await import('node:fs');
-    const { TaskGraph, shouldUseOrg } = await import("./org.js");
-    const planPath = argv[0];
-    if (!planPath) {
-        process.stderr.write('用法：modou org <plan.json>\n');
-        return 2;
-    }
-    let plan;
-    try {
-        plan = JSON.parse(readFileSync(planPath, 'utf8'));
-    }
-    catch (e) {
-        process.stderr.write(`读取 plan 失败：${e.message}\n`);
-        return 3;
-    }
-    try {
-        const g = TaskGraph.from(plan.tasks ?? []);
-        process.stdout.write(`任务图：${g.all().length} 个任务\n`);
-        for (const t of g.all())
-            process.stdout.write(`  ${t.status.padEnd(8)} ${t.id.padEnd(12)} ${t.goal.slice(0, 50)}\n`);
-        const ready = g.ready();
-        process.stdout.write(`就绪：${ready.length ? ready.map(t => t.id).join(', ') : '（无）'}\n`);
-        for (const t of g.all()) {
-            const singleFile = t.writeScope.length === 1 && !/[*?]/.test(t.writeScope[0]);
-            if (singleFile)
-                process.stdout.write(`  提示：${t.id} 写域是单个具体文件，按 04 §1.1 阈值应走单 agent。\n`);
-        }
-        return 0;
-    }
-    catch (e) {
-        process.stderr.write(`组织图构建失败：${e.message}\n`);
-        return 2;
-    }
-}
 /**
  * 独立验证（04 §7 G4）。判据只看退出码 + 用例计数 + 篡改检测，不看任何自述。
  * 退出码：0 全绿；1 有门禁失败。
  */
 async function verifyCmd(cwd, argv) {
     const { runGate, captureBaseline, listGuardedFiles, materializeHead, discardPristine } = await import("./verify.js");
+    const { loadAcceptance } = await import("./cmds.js");
     const commands = await loadAcceptance(cwd, argv);
     if (!commands.length) {
         process.stderr.write('没有验收命令。用 --cmd "npm test" 或写 .modou/accept.json：\n  {"commands":[{"cmd":"npm test","expect_exit":0}]}\n');
@@ -659,205 +614,24 @@ async function statsCmd(cwd) {
     return 0;
 }
 /**
- * `modou plan "<goal>"` —— Lead 规划（04 §4）。
- * 只出任务卡，不执行。输出 JSON 便于 `modou run` 直接吃。
- */
-async function planCmd(cwd, argv) {
-    const goal = argv.filter(a => !a.startsWith('-')).join(' ').trim();
-    if (!goal) {
-        process.stderr.write('用法：modou plan "<目标>"\n');
-        return 2;
-    }
-    const { readModelConfig } = await import("./model.js");
-    const { planTasks } = await import("./planner.js");
-    let cfg;
-    try {
-        cfg = readModelConfig();
-    }
-    catch (e) {
-        process.stderr.write(`${e.message}\n`);
-        return 3;
-    }
-    const r = await planTasks({ cfg, goal, root: cwd, maxTasks: 4 });
-    if (!r.ok) {
-        // 规划失败不重试：一次不成说明目标太模糊，重试只会花更多钱得到同样模糊的结果
-        process.stderr.write(`规划失败：${r.reason}\n`);
-        return 1;
-    }
-    process.stdout.write(JSON.stringify({ tasks: r.tasks }, null, 2) + '\n');
-    process.stderr.write(`规划出 ${r.tasks.length} 个任务（${r.usage.input} in / ${r.usage.output} out）\n`);
-    return 0;
-}
-/**
  * `modou run <plan.json>` 或 `modou run resume <run-id>`。
  * 前者按任务卡组织执行，后者续跑长任务。
  */
 async function runCmd(cwd, argv) {
-    // 过滤掉带值的选项，否则 `-C /tmp/p2` 的 /tmp/p2 会被当成 plan 路径
-    // （实测：报 EISDIR: illegal operation on a directory）。
-    const VALUE_OPTS = new Set(['-C', '--cwd', '--tier', '--max-turns', '--skill', '--cmd', '--parallel']);
-    const positional = [];
-    for (let i = 0; i < argv.length; i++) {
-        if (VALUE_OPTS.has(argv[i])) {
-            i++;
-            continue;
-        }
-        if (argv[i].startsWith('-'))
-            continue;
-        positional.push(argv[i]);
-    }
+    // 只取位置参数：带值选项（-C /tmp/x、--approve net:h）的值不能当位置参数（见 positionalArgs）
+    const positional = positionalArgs(argv);
     const sub = positional[0];
     // ── run long <task.json> ──
-    //
-    // 长任务入口（12 §5）。与 `run <plan.json>` 的区别：
-    //   plan  = 组织层按任务卡并行执行（M3）
-    //   long  = 里程碑串行推进 + 幂等重放 + 止损 + 检查点（M6）
-    // 两者是不同机制，刻意不合并——混在一起会让阶段 1 的 A/B 配对多一个变量。
+    // 实现搬到 run-long.ts（61 章）：cli.ts 超预算 37%，而 runCmd 一个函数
+    // 装了三件互不相关的事。这里只留分发。
     if (sub === 'long') {
-        const taskPath = positional[1];
-        if (!taskPath) {
-            process.stderr.write('用法：modou run long <task.json>\n');
-            return 2;
-        }
-        const { readFileSync } = await import('node:fs');
-        let task;
-        try {
-            task = JSON.parse(readFileSync(taskPath, 'utf8'));
-        }
-        catch (e) {
-            process.stderr.write(`读取 task 失败：${e.message}\n`);
-            return 3;
-        }
-        // 12 §5.1 规则②：无 accept 的里程碑在解析期直接报错，不等到执行时才发现
-        const bad = (task.milestones ?? []).filter((m) => !Array.isArray(m.accept) || !m.accept.length);
-        if (bad.length) {
-            process.stderr.write(`里程碑缺 accept：${bad.map((m) => m.id).join(', ')}（12 §5.1：必须给可执行命令）\n`);
-            return 3;
-        }
-        const { LongRun } = await import("./longrun.js");
-        const { makeMilestoneExecutor } = await import("./orchestrate.js");
-        const { readModelConfig } = await import("./model.js");
-        const { GraphService } = await import("./graph.js");
-        let cfg;
-        try {
-            cfg = readModelConfig();
-        }
-        catch (e) {
-            process.stderr.write(`${e.message}\n`);
-            return 3;
-        }
-        let graph;
-        if (GraphService.isInitialized(cwd)) {
-            try {
-                graph = await GraphService.open(cwd);
-            }
-            catch { /* 无图降级 */ }
-        }
-        const ctx = {
-            root: cwd, readOnly: false, tasks: [], onTasks: () => { },
-            allowShell: true, sandbox: process.env.MODOU_NO_SANDBOX !== '1', graph,
-            facts: task.facts,
-        };
-        const lr = LongRun.start({
-            root: cwd, runId: task.runId ?? `long-${Date.now().toString(36)}`,
-            goal: task.goal, milestones: task.milestones,
-            budget: task.budget ?? { tokens: 2_000_000, minutes: 480 },
-            executor: makeMilestoneExecutor(cfg, ctx, {
-                onText: (t) => process.stderr.write(t),
-                onToolStart: (id, name) => process.stderr.write(`\n[${name}] `),
-            }),
-        });
-        let ok = 0;
-        try {
-            for (const m of task.milestones) {
-                process.stderr.write(`\n=== 里程碑 ${m.id}: ${m.intent ?? '(无 intent)'}\n`);
-                const r = await lr.step(m.id, `${m.id}:${m.intent ?? ''}`, m.accept);
-                process.stderr.write(`\n→ ${r.ok ? '通过' : '失败'}${r.cached ? '（缓存命中，未重跑）' : ''}${r.error ? '：' + r.error.slice(0, 200) : ''}\n`);
-                if (!r.ok) {
-                    process.stderr.write(`\n${m.id} 未通过，停止（后续里程碑依赖前序状态）\n`);
-                    return 4;
-                }
-                ok++;
-            }
-            process.stdout.write(`完成 ${ok}/${task.milestones.length} 个里程碑\n`);
-            return 0;
-        }
-        catch (e) {
-            // 止损：StopError 的 code 是 SAME_FAILURE_STREAK / TOO_MANY_FAILURES
-            const code = e?.code;
-            process.stderr.write(`\n已止损（${code ?? 'UNKNOWN'}）：${e.message}\n`);
-            return 3;
-        }
-        finally {
-            lr.finish();
-        }
+        const { runLongCmd } = await import("./run-long.js");
+        return runLongCmd(cwd, argv, positional);
     }
     // ── run resume <id> ──
     if (sub === 'resume') {
-        const runId = positional[1];
-        if (!runId) {
-            process.stderr.write('用法：modou run resume <run-id>\n');
-            return 2;
-        }
-        const { LongRun } = await import("./longrun.js");
-        const doContinue = argv.includes('--continue');
-        try {
-            // --continue 需要执行器（要真跑模型）。不给就退化成纯重放。
-            let executor;
-            if (doContinue) {
-                const { makeMilestoneExecutor } = await import("./orchestrate.js");
-                const { readModelConfig } = await import("./model.js");
-                const { GraphService } = await import("./graph.js");
-                let cfg;
-                try {
-                    cfg = readModelConfig();
-                }
-                catch (e) {
-                    process.stderr.write(`${e.message}\n`);
-                    return 3;
-                }
-                let graph;
-                if (GraphService.isInitialized(cwd)) {
-                    try {
-                        graph = await GraphService.open(cwd);
-                    }
-                    catch { /* 无图降级 */ }
-                }
-                executor = makeMilestoneExecutor(cfg, {
-                    root: cwd, readOnly: false, tasks: [], onTasks: () => { },
-                    allowShell: true, sandbox: process.env.MODOU_NO_SANDBOX !== '1', graph,
-                });
-            }
-            const { run, replayed } = LongRun.resume(cwd, runId, executor ? { executor } : {});
-            process.stdout.write(`已续跑 run ${runId}：重放 ${replayed} 个已完成步骤（不重复执行）\n`);
-            if (doContinue) {
-                const r = await run.continueRemaining();
-                process.stdout.write(`执行 ${r.ran.length} 个里程碑${r.ran.length ? '：' + r.ran.join(', ') : ''}\n`);
-                if (r.skipped.length)
-                    process.stdout.write(`跳过 ${r.skipped.length} 个已完成：${r.skipped.join(', ')}\n`);
-                // corrected：事件日志说完成过、state.json 的 status 落后，本次只修状态没重跑
-                if (r.corrected.length)
-                    process.stdout.write(`修正 ${r.corrected.length} 个落后状态（未重跑）：${r.corrected.join(', ')}\n`);
-                // 预算用量每轮都打（r.budget 只在耗尽时返回，正常情况从 run 上取）
-                const u = r.budget ?? run.budgetUsage();
-                process.stdout.write(`预算：token ${u.tokens}${u.budgetTokens ? '/' + u.budgetTokens : '（不限）'} · 墙钟 ${u.minutes}${u.budgetMinutes ? '/' + u.budgetMinutes : '（不限）'} 分钟\n`);
-                if (r.failed) {
-                    const isBudget = r.failed.startsWith('__BUDGET_');
-                    process.stderr.write(isBudget
-                        ? `预算耗尽（${r.failed.replace('__BUDGET_', '').replace('__', '').toLowerCase()}），停止\n`
-                        : `里程碑 ${r.failed} 失败，停止（后续里程碑依赖前序状态）\n`);
-                    run.finish();
-                    return isBudget ? 5 : 4;
-                }
-            }
-            run.finish();
-            return 0;
-        }
-        catch (e) {
-            // 拒绝场景一律不猜：lock 被占 / ref 不一致 / seq 不连续 都直接失败
-            process.stderr.write(`续跑被拒绝：${e.message}\n`);
-            return 1;
-        }
+        const { runResumeCmd } = await import("./run-long.js");
+        return runResumeCmd(cwd, argv, positional);
     }
     // ── run <plan.json> ──
     const planPath = sub;
@@ -920,14 +694,3 @@ main().then(code => process.exit(code)).catch(e => {
     process.stderr.write(`\x1b[31m错误：${e?.message ?? e}\x1b[0m\n`);
     process.exit(3);
 });
-/**
- * 取子命令**之后**的参数。
- *
- * 为什么不能 `slice(3)`：`-C /tmp/x` 占两个位置，硬编码偏移会把路径当成子命令。
- * 这个 bug 在 25 章记过一次（`run` 被当成 plan 路径 → ENOENT），这次以 EISDIR 复发。
- * 按名字定位而不是按位置，才不会再犯。
- */
-function afterSubcommand(argv, sub) {
-    const i = argv.indexOf(sub);
-    return i >= 0 ? argv.slice(i + 1) : [];
-}

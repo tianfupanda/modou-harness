@@ -9,7 +9,7 @@
 // 用法：node tools/lint-harness.mjs   失败即退出码 1
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { sh } from './lib.mjs';
+import { sh, exec } from './lib.mjs';
 
 const fail = [];
 const ok = [];
@@ -162,6 +162,16 @@ check('bin 与 src 的 CLI 帮助命令列表一致', () => {
   const missing = [...cmds].filter(c => !new RegExp(`^  modou ${c}\\b`, 'm').test(bin));
   if (missing.length) {
     return `bin/modou.mjs 的 HELP 缺：${missing.join(', ')}——两份副本漂移会让 --version 路径的用户看不到新命令`;
+  }
+  // **选项也要比**：只比命令名会漏掉"新加的选项没进 bin 的 HELP"。
+  // 实测：--reuse 只加进了 src/cli.ts 的 HELP，`modou --help`（走 bin 快速路径）
+  // 看不到它——用户以为不支持，实际支持。比命令名更细一层的漂移。
+  const optRe = /^\s{6}(--[a-z-]+)/gm;
+  const srcOpts = new Set([...src.matchAll(optRe)].map(m => m[1]));
+  const binOpts = new Set([...bin.matchAll(optRe)].map(m => m[1]));
+  const optMissing = [...srcOpts].filter(o => !binOpts.has(o));
+  if (optMissing.length) {
+    return `bin/modou.mjs 的 HELP 缺选项：${optMissing.join(', ')}——用户从 --help 看不到就以为不支持`;
   }
   return true;
 });
@@ -330,6 +340,46 @@ check('shell 脚本不把管道退出码当命令退出码', () => {
     });
   }
   return hits.length ? hits.join(' | ') : true;
+});
+
+// 21) 提交进 git 的 dist/ 必须与当前 src 一致
+//
+// 为什么需要：bin/modou.mjs 在 node_modules 下强制走 dist/（Node 的类型剥离
+// 不覆盖 node_modules）。而 **npm 安装不跑任何构建钩子**——实测 `npm i -g .`
+// 和 tarball 安装都不跑 prepare/prepack/prepublishOnly。所以发布包里的 dist
+// 只能来自仓库里提交的那一份。
+//
+// 实测事故：src 已改（加了 --reuse 等 4 个修复），dist 停在 9 小时前，
+// `npm i -g .` 后 `modou --help` 里没有 --reuse——用户拿到的是旧代码，
+// 而所有源码目录内的测试都是绿的（它们跑的是 src）。
+//
+// 判据：用 git 里的 dist 与**现构建**的 dist 逐文件比对。比 mtime 可靠
+// （CI 里 clone 出来 mtime 全一样），比 grep 某个符号可靠（会漏新增/删除）。
+check('提交进 git 的 dist 与当前 src 一致', () => {
+  if (!existsSync('dist')) return 'dist/ 不存在——bin 在 node_modules 下没有可加载的产物';
+  const tracked = sh('git ls-files dist/', undefined).out.trim().split('\n').filter(Boolean);
+  if (!tracked.length) return 'dist/ 没有被 git 追踪——npm 安装后 bin 找不到 dist（除非改成发布时构建）';
+  // 在临时目录构建，不污染工作区。
+  // **必须用 exec 传数组参数**，不能把路径拼进 sh 的命令串——
+  // 临时路径来自 mktemp，但仍属"外部文本拼 shell"（lint #20 拦的就是这个）。
+  const tmp = sh('mktemp -d', undefined).out.trim();
+  try {
+    const b = exec('npx', ['tsc', '-p', 'tsconfig.build.json', '--outDir', tmp], { timeoutMs: 180000 });
+    if (b.code !== 0) return '构建失败，无法比对：' + String(b.err ?? b.out).slice(-300);
+    const built = new Set(readdirSync(tmp));
+    const drift = [];
+    for (const f of tracked) {
+      const name = f.slice('dist/'.length);
+      if (!built.has(name)) { drift.push(`${name} 已不在构建产物里（源文件被删/改名？）`); continue; }
+      if (read(f) !== read(join(tmp, name))) drift.push(`${name} 与当前 src 不一致`);
+    }
+    for (const name of built) {
+      if (!tracked.includes('dist/' + name)) drift.push(`${name} 是新构建产物，但没提交`);
+    }
+    return drift.length ? drift.slice(0, 4).join(' | ') + (drift.length > 4 ? ` 等 ${drift.length} 项` : '') : true;
+  } finally {
+    sh(`rm -rf ${JSON.stringify(tmp)}`, undefined);
+  }
 });
 
 for (const o of ok) process.stdout.write(`PASS  ${o}\n`);

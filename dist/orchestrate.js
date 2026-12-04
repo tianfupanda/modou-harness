@@ -1,5 +1,6 @@
 import { TaskGraph, OrgError, shouldUseOrg, scopeOverlap } from "./org.js";
 import { Session } from "./session.js";
+import { buildEvidence, writeEvidence } from "./evidence.js";
 /**
  * 角色卡默认值（04 §3 的声明式 profile，但只保留当前真正用到的字段）。
  * 不给 system_prompt 单独文件：角色差异靠"工具面 + 写权限 + 任务卡"表达，
@@ -239,17 +240,7 @@ export async function runOrg(opts) {
         observedParallelism: maxObserved,
     };
 }
-/**
- * 让一个里程碑的 intent 由单 agent 执行（12 §5.1 + §5.2 的接线）。
- *
- * 这是阶段 1 A/B 配对的前提：没有它，B 臂（kernel+longrun）只有验收没有执行，
- * 配对不成立（实测：LongRun 里 0 处 streamMessage 调用）。
- *
- * 刻意不做的事：
- *   - 不让组织层参与（里程碑是串行的，并行是 M3 的事，混进来两组变量一起动）
- *   - 不在执行器里跑验收（验收由 LongRun.step 统一走 runGate，那是唯一"通过"来源）
- */
-export function makeMilestoneExecutor(cfg, ctx, events) {
+export function makeMilestoneExecutor(cfg, ctx, events, opts = {}) {
     return async ({ stepId, intent, accept, goal }) => {
         const prompt = [
             `# 当前里程碑：${stepId}`,
@@ -266,13 +257,30 @@ export function makeMilestoneExecutor(cfg, ctx, events) {
             `只做这一步需要做的事。不要顺手改无关代码，不要提前做后面里程碑的工作。`,
             `改完调用 finish，summary 说清改了什么。`,
         ].join('\n');
-        const session = new Session(cfg, ctx, events ?? {});
+        const session = new Session(cfg, ctx, events ?? {}, undefined, undefined, '', opts.store);
         try {
             const r = await session.run(prompt);
+            if (opts.evidenceLabel)
+                writeRunEvidence(ctx.root, cfg.model, `${opts.evidenceLabel}-${stepId}`, prompt, r);
             return { ok: r.ok, summary: r.summary, tokens: r.usage.input + r.usage.output };
         }
         catch (e) {
             return { ok: false, error: e.message };
         }
     };
+}
+/**
+ * 写一份里程碑证据包（53 章问题一）。
+ *
+ * **失败不能拖垮执行**：证据包是可回溯性增强，不是验收的一部分；
+ * 但必须说出来，否则"为什么这次没有证据"事后无从查。
+ */
+function writeRunEvidence(root, model, runId, task, r) {
+    try {
+        const pack = { ...buildEvidence(root, model, task, r), run_id: runId };
+        writeEvidence(root, pack);
+    }
+    catch (e) {
+        process.stderr.write(`证据包写入失败（不影响里程碑）：${e.message}\n`);
+    }
 }

@@ -41,14 +41,17 @@ export function envHash(root) {
         catch { /* 没有就算了 */ }
     }
     parts.push('node:' + process.version);
+    // stderr 吞掉：新仓库没有 HEAD 是**预期情况**（下面就有 catch 分支处理），
+    // 不该让 git 的"致命错误"打到用户终端（59 章）。
+    const quiet = { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] };
     try {
-        parts.push('head:' + execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim());
+        parts.push('head:' + execFileSync('git', ['rev-parse', 'HEAD'], quiet).trim());
     }
     catch {
         parts.push('head:none');
     }
     try {
-        const st = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' });
+        const st = execFileSync('git', ['status', '--porcelain'], quiet);
         parts.push('dirty:' + sha(st));
     }
     catch {
@@ -93,7 +96,7 @@ export class LongRun {
         this.executor = executor;
     }
     static start(opts) {
-        const rd = RunDir.create(opts.root, opts.runId, opts.goal, opts.milestones, opts.budget);
+        const rd = RunDir.create(opts.root, opts.runId, opts.goal, opts.milestones, opts.budget, { allowReuse: opts.allowReuse });
         rd.acquireLock();
         const lr = new LongRun(opts.root, opts.runId, rd, opts.stop ?? DEFAULT_STOP, opts.approval, opts.executor);
         lr.rd.append({ step_id: 'start', kind: 'intent', note: opts.goal });
@@ -112,10 +115,15 @@ export class LongRun {
         rd.acquireLock(); // 拿不到锁说明另一进程在跑
         const state = rd.readState();
         const lr = new LongRun(root, runId, rd, opts.stop ?? DEFAULT_STOP, opts.approval, opts.executor);
-        // 重放已完成步骤：从事件日志重建 done 表
+        // 重放已完成步骤：从事件日志重建 done 表。
+        //
+        // **必须排除失败记录**：失败的结果事件也带 input_hash/env_hash
+        // （见 step() 里 `failure_class: fc` 那条 append），只按"有 hash"判会把
+        // 失败的步骤当成已完成。实测后果：一个 failed 的里程碑在 resume 后
+        // 被 cached 跳过并返回 ok=true——失败被伪装成成功。
         let replayed = 0;
         for (const ev of rd.readEvents()) {
-            if (ev.kind === 'result' && ev.input_hash && ev.env_hash) {
+            if (ev.kind === 'result' && ev.input_hash && ev.env_hash && !ev.failure_class) {
                 lr.done.set(ev.step_id, { inputHash: ev.input_hash, envHash: ev.env_hash });
                 replayed++;
             }
@@ -296,7 +304,14 @@ export class LongRun {
             // 只有"验收不通过"才把里程碑标 failed。授权门拒绝/执行器异常不是
             // 里程碑本身的失败——它们可以在修好环境后重试，标 failed 会让它永久不可续跑。
             this.markMilestone(stepId, 'failed');
-            return { ok: false, cached: false, code: failed.exitCode, error: `${failed.reason}\n${failed.stdoutTail.slice(-600)}` };
+            // 验收格式限制要**说清怎么改**（53 章问题四）：只说"无法解析用例计数"，
+            // 用户不知道是自己的 accept 命令不是测试，会以为是 harness 坏了。
+            const hint = failed.reason.startsWith('无法解析用例计数')
+                ? '\n提示：run long 的 accept 必须是能产出用例计数的测试命令（node --test / npm test）。'
+                    + '`test -f x` 这类存在性检查请改写成一个真的测试文件——'
+                    + '否则"空测试集算通过"的假绿会回来（12 §5.5）。'
+                : '';
+            return { ok: false, cached: false, code: failed.exitCode, error: `${failed.reason}${hint}\n${failed.stdoutTail.slice(-600)}` };
         }
         // 检查点（12 §5.2）：每步成功后在影子 ref 上留一份代码快照。
         // 放在这里而不是开头：只对"验收通过"的状态建快照，回滚时才有意义。

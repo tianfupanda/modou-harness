@@ -59,6 +59,8 @@ Graph Service  Workspace      Evidence Store
 | 模块 | 职责 | 关键接口 | LOC 预算 |
 |---|---|---|---|
 | `cli` | 参数、REPL、非交互输出、退出码、信号 | `run(argv): Promise<ExitCode>` | 600 |
+| `cmds` | 纯离线命令：index / org / plan + 验收命令加载（62 章拆出） | `indexCmd` / `orgCmd` / `planCmd` | 150 |
+| `run-long` | `run long` / `run resume` 的 CLI 外壳（61 章拆出） | `runLongCmd` / `runResumeCmd` | 200 |
 | `session` | turn 循环、状态机、中断/恢复、事件 | `Session.turn(input)` | 500 |
 | `model` | OpenAI 兼容客户端、流式、tools、重试、限流、用量 | `complete(req): AsyncIterable<Delta>` | 700 |
 | `context` | 分层上下文、预算、压缩、去重、缓存前缀 | `assemble(turn): Message[]` | 700 |
@@ -72,7 +74,7 @@ Graph Service  Workspace      Evidence Store
 | `eval` | 离线评测 runner、A/B、报告 | `runSuite(config)` | 600 |
 | `longrun`（M6） | 任务契约、事件日志、检查点、幂等重放、验收门、止损、预算、授权门、resume | `LongRun.start/resume(runId)` | 600 |
 
-内核 **LOC 预算 7,700 行**（上表 M0–M5 十二模块逐行求和；evidence/11 §7 复核表内自洽；不含测试与内置 skill/pack 数据）。`longrun` 是 M6 新增能力，**600 行单列，不计入 7,700 基线**（12 §6）。**M1 结束后按实测重估**——评审提出的 12,400 属未经审计的重估，不作依据。这条预算写进 CI：超过 ±15% 必须评审。
+内核 **LOC 预算 7,700 行**（上表 M0–M5 十二模块逐行求和；`cmds`/`run-long` 是 cli 的拆分产物，**不额外计入**——它们是把原来 cli 里的代码搬出去，总量不变；evidence/11 §7 复核表内自洽；不含测试与内置 skill/pack 数据）。`longrun` 是 M6 新增能力，**600 行单列，不计入 7,700 基线**（12 §6）。**M1 结束后按实测重估**——评审提出的 12,400 属未经审计的重估，不作依据。这条预算写进 CI：超过 ±15% 必须评审。
 
 ## 5. Turn Loop（一次交互发生了什么）
 

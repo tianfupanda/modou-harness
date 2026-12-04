@@ -1,9 +1,0 @@
-{"step_id":"start","kind":"intent","note":"为 modou harness 建一个官网（site/ 目录），并用自带测试验证完整性","seq":1,"ts":"2026-12-04T03:15:00.516Z"}
-{"step_id":"m1-scaffold","kind":"intent","input_hash":"bf905a01861501ac","env_hash":"e8ba05c034cd67fd","seq":2,"ts":"2026-12-04T03:15:00.524Z"}
-{"step_id":"m1-scaffold","kind":"intent","note":"executor: 在 site/ 目录下建官网骨架。\n\n必须做：\n1. site/index.html —— 首页。内容**必须来自仓库 README.md 的真实内容**（不要","seq":3,"ts":"2026-12-04T03:15:00.525Z"}
-{"step_id":"m1-scaffold","kind":"usage","note":"executor ok=true tokens=66307","seq":4,"ts":"2026-12-04T03:17:15.149Z"}
-{"step_id":"m1-scaffold","kind":"result","input_hash":"bf905a01861501ac","env_hash":"e8ba05c034cd67fd","side_effects":[],"note":"| snapshot 0fe91109","seq":5,"ts":"2026-12-04T03:17:15.845Z"}
-{"step_id":"m2-verify","kind":"intent","input_hash":"43b22a8a2a0cb61e","env_hash":"c39255281514ac1c","seq":6,"ts":"2026-12-04T03:17:15.853Z"}
-{"step_id":"m2-verify","kind":"intent","note":"executor: 把官网内容做实并写验证报告。\n\n必须做：\n1. 检查 site/site.test.ts 还有没有可以加严的断言，补上：VERIFY.md 必须存在。\n2. 跑","seq":7,"ts":"2026-12-04T03:17:15.853Z"}
-{"step_id":"m2-verify","kind":"usage","note":"executor ok=true tokens=54221","seq":8,"ts":"2026-12-04T03:19:24.086Z"}
-{"step_id":"m2-verify","kind":"result","input_hash":"43b22a8a2a0cb61e","env_hash":"c39255281514ac1c","side_effects":[],"note":"| snapshot 52a23bbd","seq":9,"ts":"2026-12-04T03:19:24.791Z"}

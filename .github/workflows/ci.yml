@@ -47,12 +47,14 @@ jobs:
       - name: 类型检查
         run: npm run typecheck
 
-      - name: 单元测试（349 例，含真实 kill -9 / 沙箱属性）
+      - name: 单元测试（含真实 kill -9 / 沙箱属性）
         run: npm test
 
-      # lint-harness 的 19 条规则对应"会让人得出错误结论"的 bug 类别，
-      # 以及 CLAUDE.md 的 8 条验证原则完整性 + 提交署名
-      - name: harness lint（19 条规则）
+      # lint-harness 的规则对应"会让人得出错误结论"的 bug 类别，
+      # 以及 CLAUDE.md 的 8 条验证原则完整性 + 提交署名。
+      # 其中第 21 条「提交进 git 的 dist 与当前 src 一致」直接拦 P0：
+      # npm 安装不跑任何构建钩子，发布包里的 dist 只能来自仓库提交的那份。
+      - name: harness lint
         run: node tools/lint-harness.mjs
 
       - name: 设计文档一致性（数字不自相矛盾）
@@ -65,6 +67,54 @@ jobs:
       # 这是"任务有判定力"的前置条件（原则 4）。
       - name: 变异筛选（8/8 可区分）
         run: node tools/verify-mutants.mjs
+
+  # ── 1b. 最低支持版本（engines 声称 >=22.18）─────────────────
+  #
+  # 存在的理由（57 章）：Node 22 的 `node --test` 默认 reporter 是 TAP
+  # （`# pass N`），Node 24 才默认 spec（`ℹ pass N`）。parseTestCounts 只认
+  # spec 时，**全绿的测试在 Node 22 上被判"无法解析用例计数"**——
+  # verify 和 run long 的验收门对 22.x 用户全坏。
+  #
+  # 而其它 job 全用 Node 24，所以这个缺陷能一路绿灯上线。
+  # 教训：engines 声称的范围，必须至少有一个 job 真的在最低版本上跑。
+  min-node:
+    name: 最低支持版本（Node 22.18）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18'
+          cache: npm
+
+      - run: npm ci
+        env:
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org
+
+      - name: 单元测试（22.x 上必须同样全绿）
+        run: npm test
+
+      # 端到端：真跑一次 verify，确认 TAP reporter 能被解析。
+      # 只跑单测不够——parseTestCounts 的单测用的是手写样例，
+      # 而真实缺陷出在"node --test 在 22.x 上到底输出什么格式"。
+      - name: 端到端验收门在 22.x 上可用（TAP reporter）
+        run: |
+          set -euo pipefail
+          d=$(mktemp -d)
+          cd "$d"
+          git init -q .
+          printf '{"name":"x","type":"module"}\n' > package.json
+          printf "import test from 'node:test';\nimport assert from 'node:assert';\ntest('ok', () => assert.equal(1,1));\n" > a.test.js
+          git add -A
+          git -c user.email=a@b -c user.name=a commit -qm init
+          mkdir -p .modou
+          printf '{"commands":[{"cmd":"node --test a.test.js","expect_exit":0}]}\n' > .modou/accept.json
+          out=$(node "$GITHUB_WORKSPACE/src/cli.ts" verify -C "$d" 2>&1) || true
+          echo "$out"
+          # 判据必须落到"判定通过"，不能只看退出码——verify 在 blind 时也返回 0
+          echo "$out" | grep -q '验证通过' || { echo '::error::Node 22 上验收门判失败（reporter 格式没被识别）'; exit 1; }
 
   # ── 2. 启动性能门禁（Tab-4 里的副作用，单独 job 便于定位退化）──
   perf:

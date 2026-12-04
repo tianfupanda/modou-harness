@@ -17,7 +17,15 @@ test('工作目录: 文件工具都受 assertInside 保护', () => {
 test('工作目录: shell 分支必须有越界检查（49 章修复后）', () => {
   // 这条原本是"记录现状"（断言 shell 没有检查）。49 章修好后改成反向断言了——
   // 正好符合它当时写的"修好后请把它改成反向断言"。
-  const shellBranch = TOOLS.slice(TOOLS.indexOf("case 'shell':"), TOOLS.indexOf("case 'shell':") + 2500);
+  //
+  // **不能取固定长度窗口**：初版是 `slice(idx, idx + 2500)`，59 章在 shell 分支里
+  // 加了一段注释就把 outsidePaths 挤出了窗口，测试变红——但它保护的行为根本没坏。
+  // 那是"测试用字符数当代理指标"的老毛病（48 章：我从输出长度推断内容，结论全错）。
+  // 改成找到**下一个 case 标签**为止，窗口随代码长度自适应。
+  const start = TOOLS.indexOf("case 'shell':");
+  assert.ok(start > 0, '找不到 shell 分支');
+  const nextCase = TOOLS.indexOf("\n    case '", start + 1);
+  const shellBranch = TOOLS.slice(start, nextCase > 0 ? nextCase : TOOLS.length);
   assert.match(shellBranch, /outsidePaths/, 'shell 分支必须调用 outsidePaths 做越界检查');
 });
 

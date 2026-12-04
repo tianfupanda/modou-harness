@@ -113,9 +113,12 @@ export function envHash(root: string): string {
     try { parts.push(f + ':' + sha(readFileSync(join(root, f), 'utf8'))); } catch { /* 没有就算了 */ }
   }
   parts.push('node:' + process.version);
-  try { parts.push('head:' + execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()); } catch { parts.push('head:none'); }
+  // stderr 吞掉：新仓库没有 HEAD 是**预期情况**（下面就有 catch 分支处理），
+  // 不该让 git 的"致命错误"打到用户终端（59 章）。
+  const quiet = { cwd: root, encoding: 'utf8' as const, stdio: ['ignore', 'pipe', 'pipe'] as ('ignore' | 'pipe')[] };
+  try { parts.push('head:' + execFileSync('git', ['rev-parse', 'HEAD'], quiet).trim()); } catch { parts.push('head:none'); }
   try {
-    const st = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' });
+    const st = execFileSync('git', ['status', '--porcelain'], quiet);
     parts.push('dirty:' + sha(st));
   } catch { parts.push('dirty:unknown'); }
   return sha(parts.join('|'));

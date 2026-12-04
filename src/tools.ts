@@ -522,15 +522,34 @@ export async function dispatch(name: string, input: Record<string, any>, ctx: To
       const remoteUrl = (() => {
         if (!/\bgit\s+(push|pull|fetch)\b/.test(String(input.command))) return undefined;
         try {
-          return execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: ctx.root, encoding: 'utf8' }).trim();
+          // stderr 吞掉：没有 origin 是常见情况（本地仓库），
+          // 不该让"错误：没有此远程 'origin'"出现在用户终端（59 章）。
+          return execFileSync('git', ['remote', 'get-url', 'origin'],
+            { cwd: ctx.root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
         } catch { return undefined; }
       })();
       const verdict = classifyCommand(String(input.command), remoteUrl);
       if (verdict.level === 'R3') {
         throw new ToolError(`R3 拒绝：${verdict.reason}。这类操作永不自动执行，请人工完成。`, 'USER');
       }
-      if (verdict.level === 'R2' && ctx.approval) {
+      if (verdict.level === 'R2') {
         const host = (verdict.need as any)?.host ?? '<unspecified>';
+        // **默认拒绝，不是默认放行**（59 章）。
+        //
+        // 旧写法是 `if (verdict.level === 'R2' && ctx.approval)`：没有 approval 时
+        // 整段短路，命令直接执行——也就是"忘传 approval 字段"这个疏忽等于
+        // 悄悄关掉出网管控。实测该缺陷存在于 run resume --continue 和组织臂
+        // 两条路径上（它们的 ctx 都没接 approval）。
+        //
+        // 这与同文件 guardPath 的策略原本就是矛盾的：那里没 approval 是**拒绝**。
+        // 现在两边一致：缺 approval = 拒绝，并告诉用户怎么签发。
+        if (!ctx.approval) {
+          throw new ToolError(
+            `R2 需授权：${verdict.reason}（目标 ${host}），但本次运行没有启用授权门。`
+            + `用 --approve net:${host === '<unspecified>' ? '*' : host} 重试。`,
+            'USER',
+          );
+        }
         if (!ctx.approval.consume(host)) {
           throw new ToolError(
             `R2 需授权：${verdict.reason}（目标 ${host}）。`

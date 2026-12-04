@@ -105,20 +105,52 @@ const SCRIPT_DIR_RE = /(^|\/)(scripts|fixtures)\//;
  *   真实测试    → ✔ real one (0.5ms)        ℹ tests 1 ℹ pass 1
  * 光看计数两者完全一样。区分信号是**通过项的名字**：空文件那一条就是文件路径本身。
  * 所以这里额外统计"真正执行了用例"的条数，只看汇总数字会被空文件骗过去。
+ *
+ * **必须同时认 TAP 和 spec 两种 reporter**（57 章）：Node 22 的 `node --test`
+ * 默认 reporter 是 TAP（`# pass 3`），Node 24 才默认 spec（`ℹ pass 3`）。
+ * 只认 spec 的后果实测过：一个全绿的测试在 Node 22 上被判"无法解析用例计数"，
+ * 而 `engines` 声称 `>=22.18`——也就是对 22.x 用户，verify 和 run long 的
+ * 验收门是**全坏**的，且 CI 只用 24 就永远抓不到。
  */
 export function parseTestCounts(out: string): { pass: number; fail: number; skip: number } | null {
-  // node --test
-  const nt = /^ℹ pass (\d+)$/m.exec(out);
+  // node --test —— 先试 TAP，再试 spec。
+  //
+  // TAP 用 `TAP version 13` 头**锚定**，不用松散的 `^# pass`：测试自身打印的
+  // 一行 "# pass 5" 会让 `^# pass` 命中并伪造通过（假绿的老祖宗）。
+  // 头部锚定后，只有真正的 TAP reporter 输出才走这条分支。
+  const tap = /^TAP version \d+$/m.test(out)
+    ? /^# pass (\d+)$/m.exec(out)
+    : null;
+  // spec 用 `ℹ`（U+2139）。这个符号不会出现在普通测试输出里，本身即锚定。
+  const nt = /^ℹ pass (\d+)$/m.exec(out) ?? tap;
   if (nt) {
+    // TAP 的汇总行用 `# fail N`，spec 用 `ℹ fail N`。两者都要认，
+    // 否则 TAP 路径下 fail 恒为 0——有失败用例的测试会被读成"0 失败"。
+    const isTap = !/^ℹ pass \d+$/m.test(out);
+    const num = (key: string): number => {
+      const re = isTap ? new RegExp(`^# ${key} (\\d+)$`, 'm') : new RegExp(`^ℹ ${key} (\\d+)$`, 'm');
+      return Number(re.exec(out)?.[1] ?? 0);
+    };
     const pass = Number(nt[1]);
-    const fail = Number(/^ℹ fail (\d+)$/m.exec(out)?.[1] ?? 0);
-    const skip = Number(/^ℹ skipped (\d+)$/m.exec(out)?.[1] ?? 0);
-    // 统计"用例级"通过项：名字不是文件路径的那些
-    const outcomes = out.match(/^\s*[✔✖]\s+(.+?)(?:\s+\([\d.]+m?s\))?$/gm) ?? [];
+    const fail = num('fail');
+    const skip = num('skipped');
+    // 统计"用例级"通过项：名字不是文件路径的那些。
+    // spec 的行是 `✔ name (1ms)`；TAP 的行是 `ok 1 - name`。
+    const outcomes = isTap
+      ? (out.match(/^(?:ok|not ok) \d+ - (.+)$/gm) ?? [])
+      : (out.match(/^\s*[✔✖]\s+(.+?)(?:\s+\([\d.]+m?s\))?$/gm) ?? []);
+    const stripName = (l: string) => isTap
+      ? l.replace(/^(?:ok|not ok) \d+ - /, '').trim()
+      : l.replace(/^\s*[✔✖]\s+/, '').replace(/\s+\([\d.]+m?s\)$/, '').trim();
     const realCases = outcomes.filter(l => {
-      const name = l.replace(/^\s*[✔✖]\s+/, '').replace(/\s+\([\d.]+m?s\)$/, '').trim();
-      // 文件路径特征：含扩展名且含分隔符，或直接以 .test./.spec. 结尾
-      return !(/[\\/]/.test(name) && /\.(test|spec)\.[cm]?[jt]sx?$/.test(name));
+      const name = stripName(l);
+      // 文件路径特征：整串看起来就是一个测试文件的路径。
+      //
+      // **不能要求含分隔符**（58 章）：根目录的 `empty.test.js` 没有 `/`，
+      // 旧写法于是把"空测试文件"认成了真实用例——实测 `node --test empty.test.js`
+      // 输出 `✔ empty.test.js` + `pass 1`，在旧解析下 pass=1 直接放行。
+      // 整串匹配（不含空格等）不会误伤名字里带 ".test.ts" 字样的真实用例。
+      return !/^[\w.@/-]*\.(test|spec)\.[cm]?[jt]sx?$/.test(name);
     }).length;
     // 只有"确实有 outcome 行、且它们全是文件路径"时才判为空跑。
     // 完全没有 outcome 行（纯汇总输出）时无法区分，按汇总数字信任——

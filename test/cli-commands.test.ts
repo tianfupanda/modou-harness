@@ -59,12 +59,25 @@ test('cli: resume 对不存在的 run 拒绝而非猜测', () => {
 });
 
 // 源码级断言：三个命令必须真接到 cmd 分发上（防止只加了函数没接线）
+//
+// 这条断言在 62 章被改过一次：它原来要求 runCmd/planCmd **定义在 cli.ts**，
+// 而拆分后实现搬到 run-long.ts / cmds.ts 了，于是它变红——但它保护的行为
+// （"命令被分发")根本没坏。判定条件应该落在"分发真的发生"，
+// 不是"函数写在哪个文件"。现在改成：分发处必须 import 出真正的实现。
 test('cli: run/plan 已接入 cmd 分发（不是只定义了函数）', () => {
   const src = readFileSync(CLI, 'utf8');
   assert.match(src, /case 'run': o\.cmd = 'run'/, 'run 未接入参数解析');
   assert.match(src, /case 'plan': o\.cmd = 'plan'/, 'plan 未接入参数解析');
-  assert.match(src, /o\.cmd === 'run'\) return await runCmd/, 'runCmd 未被分发调用');
-  assert.match(src, /o\.cmd === 'plan'\) return await planCmd/, 'planCmd 未被分发调用');
+  // run 的实现在 run-long.ts（61/62 章拆分），分发处必须 import 它
+  assert.match(src, /o\.cmd === 'run'\)[\s\S]{0,200}run(Org)?Cmd/, 'run 未被分发调用');
+  assert.match(src, /run-long\.ts/, 'run 的实现必须从 run-long.ts 取（不能只是留着函数没人调）');
+  // plan 的实现在 cmds.ts
+  assert.match(src, /o\.cmd === 'plan'\)[\s\S]{0,120}cmds\.ts/, 'planCmd 未从 cmds.ts 分发调用');
+  // 实现文件必须真的导出（否则分发是悬空的）
+  const cmds = readFileSync(new URL('../src/cmds.ts', import.meta.url), 'utf8');
+  assert.match(cmds, /export async function planCmd/, 'cmds.ts 必须导出 planCmd');
+  assert.match(cmds, /export async function indexCmd/, 'cmds.ts 必须导出 indexCmd');
+  assert.match(cmds, /export async function orgCmd/, 'cmds.ts 必须导出 orgCmd');
 });
 test('cli: --help 必须列出 run long（长任务入口）', () => {
   const help = run(['--help']).out;
@@ -79,4 +92,22 @@ test('cli: 有 -C 时子命令参数不能被偏移吃掉（slice(3) 的坑）',
   const runLine = src.split('\n').find(l => l.includes("o.cmd === 'run'")) ?? '';
   assert.match(runLine, /afterSubcommand\(/, 'run 分发必须用它');
   assert.ok(!/slice\(3\)/.test(runLine), 'run 分发不该再用 slice(3)');
+});
+
+// ── 59/62 章：带值的选项不能变成位置参数 ─────────────────────
+//
+// 同一个根因复发过两次：`-C /tmp/x` 的值不以 `-` 开头，会被当成第一个位置参数。
+//   run → 把 /tmp/x 当 plan 路径 → EISDIR
+//   org → 把 `-C` 当 plan 路径   → ENOENT: open '-C'（实测 HEAD 上就有）
+// 断言落在**可观察行为**上（stderr 说什么），不是"代码里有没有写 positionalArgs"。
+test('cli: org 带 -C 时不能把 -C 当成 plan 路径', () => {
+  const r = run(['org', '-C', '/tmp']);
+  // 只要不是 "open '-C'" 就说明位置参数解析对了
+  assert.ok(!/open '-C'/.test(r.out), `把 -C 当成路径了：${r.out.slice(0, 120)}`);
+  assert.match(r.out, /用法：modou org/, '缺 plan 时应报用法，而不是 ENOENT');
+});
+
+test('cli: plan 带 -C 且无目标时报用法（不能把 -C 当目标）', () => {
+  const r = run(['plan', '-C', '/tmp']);
+  assert.match(r.out, /用法：modou plan/);
 });

@@ -17,8 +17,21 @@ export class RunDir {
         const dir = join(root, '.run', runId);
         return new RunDir(dir);
     }
-    static create(root, runId, goal, milestones, budget) {
+    /**
+     * 新建一个 run。
+     *
+     * **不覆盖已存在的 run**（53 章）：`mkdirSync(recursive)` 在目录已存在时不报错，
+     * `writeStateAtomic` 会直接把 state 覆盖掉。实测后果：
+     *   - 上一次的失败轨迹从 state.json 里消失（事件日志还在，两者不一致）
+     *   - resume 重放时把那条失败记录当成已完成
+     * 所以默认拒绝；要重跑同一个 id 得显式传 `allowReuse`（CLI 用 `--reuse`）。
+     */
+    static create(root, runId, goal, milestones, budget, opts = {}) {
         const rd = RunDir.at(root, runId);
+        if (!opts.allowReuse && rd.exists()) {
+            throw new JournalError('RUN_EXISTS', `run ${runId} 已存在（${rd.dir}）。要重跑请换一个 runId，或加 --reuse 明确覆盖。`
+                + '覆盖会丢失上一次的 state.json 与检查点。');
+        }
         mkdirSync(rd.dir, { recursive: true });
         const state = {
             runId, goal, milestones: milestones.map(m => ({ ...m, status: m.status ?? 'pending' })),
