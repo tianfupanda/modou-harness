@@ -160,11 +160,15 @@ test('planLoad: 激活后才装载正文，且受单条上限约束', () => {
   assert.ok(!plan.bodies.has('skill-2'), '未激活的不装载');
 });
 
-test('planLoad: 单 skill 正文超 2K 被拒', () => {
+test('planLoad: 单 skill 正文超 2K 时截断（60 章改了语义：从丢弃改为截断）', () => {
+  // 这条原先是"超 2K 被拒"，与 05 §2「超出截断」的原文不符，已按文档改正。
+  // 为什么要改：内置 15 个里 8 个超 2000（含 3 个默认启用），
+  // "丢弃"的实现让 --skill 对这些 skill 全部静默失效。
   const root = skillDir('big', `---\nname: big-skill\ndescription: ${'x'.repeat(50)}\nlicense: MIT\n---\n${'word '.repeat(3000)}\n`);
   const plan = planLoad([loadSkill(join(root, 'big', 'SKILL.md'))], { active: ['big-skill'] });
-  assert.equal(plan.bodies.size, 0);
-  assert.match(plan.dropped[0].reason, /单 skill 正文/);
+  assert.equal(plan.bodies.size, 1, '必须截断保留，不能丢弃');
+  assert.equal(plan.truncated.length, 1, '必须报告截断');
+  assert.match(plan.bodies.get('big-skill')!, /已截断/);
 });
 
 test('planLoad: 正文总预算受系统提示 15% 限制（取更严者）', () => {
@@ -507,4 +511,46 @@ test('59: --skill-strict 必须真的接到装载器与 CLI（不能只加了个
   // run long 也要支持（58 章刚把 skill 接到长任务，别再漏一次）
   const rl = readFileSync(new URL('../src/run-long.ts', import.meta.url), 'utf8');
   assert.match(rl, /argv\.includes\('--skill-strict'\)/, 'run long 也要认这个选项');
+});
+
+// ── 60 章：正文超限必须截断，不是丢弃 ──────────────────────
+//
+// 缺陷原形（60 章实测）：内置 15 个 skill 里 **8 个正文超 2000 token 上限**，
+// 包括 3 个默认启用的（TDD 2693 / systematic-debugging 2676 / brainstorming 4267）。
+// 而超限的处理是**丢弃**，于是 `--skill test-driven-development` 这类命令全部静默失效：
+// 只在 stderr 打一行"未装载"，模型拿到的正文是空的。
+//
+// 05 §2 原文写的是「单 skill ≤ 2K token，**超出截断**」——实现与文档不符。
+test('60: 正文超单 skill 上限时截断并保留首部，不是丢弃', () => {
+  const longBody = 'A'.repeat(2000 * 3.5 + 5000);   // 明显超 2000 token
+  const skills = [{ meta: { name: 'big', description: 'd' }, body: longBody, dir: '/x/big', tokens: 0, issues: [] }] as any[];
+  const p = planLoad(skills, { systemPromptTokens: 4000, active: ['big'] });
+
+  assert.equal(p.bodies.size, 1, '超限的正文必须被截断保留，不能被丢弃');
+  assert.equal(p.truncated.length, 1, '必须报告发生了截断');
+  assert.equal(p.truncated[0].name, 'big');
+  assert.ok(p.truncated[0].from > p.truncated[0].to, '截断后应更小');
+  // 落款必须能告诉模型去哪拿完整内容
+  const got = p.bodies.get('big')!;
+  assert.match(got, /已截断/, '必须标注已截断');
+  assert.match(got, /file_read/, '必须告诉模型怎么拿完整内容');
+  assert.match(got, /SKILL\.md/, '要给具体路径');
+});
+
+test('60: 截断后的正文必须真的能装进预算（落款自身也算 token）', () => {
+  // 踩过的坑：先按 perSkill 截断、再拼落款，结果 2676 → 2021 > 2000，
+  // 照样被总预算丢掉，白忙一场。落款的 token 必须先扣掉。
+  const longBody = 'B'.repeat(2000 * 3.5 + 5000);
+  const skills = [{ meta: { name: 'big', description: 'd' }, body: longBody, dir: '/x/big', tokens: 0, issues: [] }] as any[];
+  const p = planLoad(skills, { systemPromptTokens: 4000, active: ['big'], perSkillTokens: 2000 });
+  assert.equal(p.bodies.size, 1, '截断后必须真的装上');
+  assert.ok(p.usage.bodies <= 2000, `截断后 ${p.usage.bodies} token 应 ≤ 2000`);
+});
+
+test('60: totalBody 必须有下限（否则 15% 的分母是估值时功能被静默关掉）', () => {
+  // systemPromptTokens 传 4000（05 章的估值）时 15% = 600，
+  // 比任何单个 skill 正文都小（最小 804）→ --skill 永远装不上东西。
+  const skills = [{ meta: { name: 'mid', description: 'd' }, body: 'C'.repeat(900 * 3.5), dir: '/x/mid', tokens: 0, issues: [] }] as any[];
+  const p = planLoad(skills, { systemPromptTokens: 4000, active: ['mid'] });
+  assert.equal(p.bodies.size, 1, '15% 只有 600 时也要能装下一个完整 skill');
 });

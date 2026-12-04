@@ -193,8 +193,28 @@ export function discoverSkills(roots) {
 export function planLoad(skills, cfg = {}) {
     const skeletonBudget = cfg.skeletonTokens ?? 600;
     const perSkill = cfg.perSkillTokens ?? 2000;
-    const totalBody = Math.min(cfg.totalBodyTokens ?? 8000, cfg.systemPromptTokens ? Math.floor(cfg.systemPromptTokens * 0.15) : Number.POSITIVE_INFINITY);
+    // 正文总预算 = min(8K 绝对上限, 系统提示 15%)。
+    //
+    // 两条都要满足，所以用 min 是对的。**错的是分母**：
+    // 调用方一直传 `systemPromptTokens: 4000`（05 章的估值），于是 15% = 600 —
+    // 比任何单个 skill 的正文都小（最小的 requesting-code-review 也有 804 token），
+    // 结果 `--skill` 永远装不上任何东西。
+    //
+    // 60 章实测：真实系统提示的**非 skill 部分只有 201 token**。
+    // 所以调用方应该传实测值而不是估值。这里加一层兜底：
+    // 无论传什么，总预算不低于 `minBodyBudget`（默认 2000，够装一个完整 skill），
+    // 否则这个配置在功能上等于禁用了 `--skill`。
+    const absolute = cfg.totalBodyTokens ?? 8000;
+    const byRatio = cfg.systemPromptTokens
+        ? Math.floor(cfg.systemPromptTokens * 0.15)
+        : Number.POSITIVE_INFINITY;
+    // 下限的意义：15% 的本意是"别让 skill 正文吃掉系统提示太多"，
+    // 不是"不许装任何正文"。低于一个 skill 的最小可读正文时，按最小可读算。
+    const minBody = cfg.minBodyTokens ?? perSkill;
+    const totalBody = Math.max(Math.min(absolute, byRatio), Math.min(minBody, absolute));
     const dropped = [];
+    /** 被截断的正文（60 章）：name → 原始 token / 保留 token */
+    const truncated = [];
     const lines = [];
     let skeletonUsed = 0;
     // 默认开启的 skill 先排（05 §3.2 的"默认开启"不是装饰）。
@@ -233,21 +253,45 @@ export function planLoad(skills, cfg = {}) {
         if (!all && (!active || !active.has(s.meta.name)))
             continue;
         const bodyTokens = estTokens(s.body);
+        // 超单 skill 上限 → **截断**，不是丢弃（60 章）。
+        //
+        // 05 §2 原文就是「单 skill ≤ 2K token，**超出截断**」——实现此前做的是丢弃，
+        // 与文档不符。实测后果很严重：内置 15 个里 **8 个超 2000**，
+        // 包括 3 个默认启用的（TDD 2693 / systematic-debugging 2676 / brainstorming 4267），
+        // 于是 `--skill test-driven-development` 之类的命令**全部静默失效**：
+        // 只在 stderr 打一行"未装载"，模型拿到的正文是空的。
+        //
+        // 截断比丢弃好在哪里：正文前 2000 token 通常含 Overview / 核心原则 / 第一步，
+        // 那正是触发后最需要的部分。尾部是细节展开，可以按需 file_read 原文。
+        // 我会在截断处加一句明确的"已截断，完整内容在 <路径>"，让模型知道去哪拿。
+        let body = s.body;
+        let used = bodyTokens;
         if (bodyTokens > perSkill) {
-            dropped.push({ name: s.meta.name, reason: `单 skill 正文 ${bodyTokens} token 超过 ${perSkill}` });
-            continue;
+            // 截断时的落款本身也占 token，必须**先扣掉**再算保留多少——
+            // 否则截完仍超预算，于是照样被丢（实测：2676 → 截到 2021 > 2000，白忙一场）。
+            const note = `\n\n<!-- 已截断：原文 ${bodyTokens} token。`
+                + `完整内容请 file_read ${s.dir}/SKILL.md -->\n`;
+            const noteTokens = estTokens(note);
+            const keepChars = Math.floor(Math.max(perSkill - noteTokens, 100) * 3.5);
+            const cut = s.body.slice(0, keepChars);
+            // 在最后一个换行处断开，避免把一句话截成两半
+            const nl = cut.lastIndexOf('\n');
+            body = (nl > keepChars * 0.8 ? cut.slice(0, nl) : cut) + note;
+            used = estTokens(body);
+            truncated.push({ name: s.meta.name, from: bodyTokens, to: used });
         }
-        if (bodyUsed + bodyTokens > totalBody) {
+        if (bodyUsed + used > totalBody) {
             dropped.push({ name: s.meta.name, reason: `正文总预算 ${totalBody} token 已满` });
             continue;
         }
-        bodies.set(s.meta.name, s.body);
-        bodyUsed += bodyTokens;
+        bodies.set(s.meta.name, body);
+        bodyUsed += used;
     }
     return {
         skeleton: lines.join('\n'),
         bodies,
         usage: { skeleton: skeletonUsed, bodies: bodyUsed },
         dropped,
+        truncated,
     };
 }

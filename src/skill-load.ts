@@ -107,6 +107,12 @@ export function loadSkillsInto(ctx: ToolContext, opts: LoadSkillsOptions): Loade
       + `正文 ${plan.bodies.size} 个（${plan.usage.bodies} token）`);
     for (const e of found.errors) log(`skill 加载失败：${e.path} → ${e.error}`);
     for (const d of plan.dropped) log(`skill 未装载：${d.name} → ${d.reason}`);
+    // 截断必须显式报告（60 章）：用户开了 --skill X 却只拿到一半正文，
+    // 不告诉他等于让他以为装全了。
+    for (const t of plan.truncated) {
+      log(`skill 正文已截断：${t.name} → ${t.from} → ${t.to} token`
+        + `（完整内容模型可 file_read 原文）`);
+    }
   } catch (e) {
     log(`skill 加载异常（不影响主流程）：${(e as Error).message}`);
   }
