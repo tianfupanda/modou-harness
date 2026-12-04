@@ -68,7 +68,7 @@
 | **spec 格式对齐** | ✅ | ✅ 自动 | ✅ | 61 章：`<available_skills>` + `location` 绝对路径（官方 spec 硬要求）；端到端实测模型按 location 读到正文（修复前报"被沙箱越界"） |
 | **角色绑定 skill**（05 §3.2） | ❌ | — | — | **完全未实现**：`ROLES` 只有工具面/写权限维度，没有 skill 维度；6 个角色只做了 3 个；表中 8 个 skill 未写。实际 vendor 的是方法论包，与角色方案无关（05 §3.4） |
 | 触发准确率 | — | — | 🔶 8/8（用例自建） | 21 章，**不能外推** |
-| vendor 内置 skill | ✅ 15 个 | ✅ 自动装载 | 🔶 触发率 1/3（n=3） | 56 章：上游 obra/superpowers MIT，补 license+pin commit 后可加载；5 个默认开启 |
+| vendor 内置 skill | ✅ 16 个 | ✅ 自动装载 | ✅ | 56 章：obra/superpowers 15 个（MIT）；61 章追加 `frontend-design`（anthropics/skills，**Apache-2.0，逐目录核过 license**，pin `41bbe19`）。实测：用它做官网 hero，产出的设计明确偏离 default treatment 且引用了 skill 的批评 |
 | skill 触发可观测 | ✅ `skill_use` | ✅ 自动 | ✅ | 56 章：`skills_used` 落证据包，可复核 |
 | `allowed-tools` 预授权 | ✅ | ✅ 全部路径 | ✅ | 57/58 章：只放宽不收窄；shell 三臂 + R2 路径 A/B 全部 A/B 验证过 |
 | skill 在长任务里可用 | ✅ | ✅ `run long`/续跑/组织臂 | ✅ | 58 章：58 之前三条路径 skill 连骨架都没装载；抽 `skill-load.ts` 统一，实测模型能复述 11 个名字 |

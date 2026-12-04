@@ -19,48 +19,99 @@
 <main>
 
 <section class="hero">
-  <p class="mono" style="color:var(--accent);font-size:12.5px;letter-spacing:0.14em;margin:0 0 20px">CLI 编程 harness · 状态：M0 + M1 已实现并实测</p>
+<style>
+  /* 只在本片段生效；全部带 section.hero 前缀，避免和 style.css 的 .hero 规则互相抵消 */
+  section.hero { padding: 100px 0 88px; }
+  section.hero h1 { background: none; -webkit-text-fill-color: currentColor; color: #ffffff; max-width: 22ch; margin-bottom: 22px; }
+  section.hero .lead { max-width: 56ch; color: var(--muted); font-size: 17px; margin-bottom: 0; }
 
-  <h1>以代码图谱定线、以角色组织施工的 CLI 编程 harness</h1>
+  /* 检索链：一条竖线（弹线）+ 每步一个钉点 */
+  section.hero .chain { list-style: none; position: relative; margin: 40px 0 0; padding: 0 0 0 26px; }
+  section.hero .chain::before {
+    content: ''; position: absolute; left: 6px; top: 12px; bottom: 14px; width: 1px;
+    background: linear-gradient(to bottom, var(--accent), rgba(91, 157, 255, 0.12));
+    transform-origin: top; animation: ink 900ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  }
+  section.hero .hit { position: relative; padding: 12px 0; animation: pin 520ms ease-out both; }
+  section.hero .hit:nth-child(1) { animation-delay: 140ms; }
+  section.hero .hit:nth-child(2) { animation-delay: 420ms; }
+  section.hero .hit:nth-child(3) { animation-delay: 700ms; }
+  section.hero .hit + .hit { border-top: 1px dashed var(--line); }
+  section.hero .hit::before {
+    content: ''; position: absolute; left: -24px; top: 19px; width: 9px; height: 9px;
+    border-radius: 50%; background: var(--bg); border: 1.5px solid var(--accent);
+  }
+  section.hero .hit:last-child::before { background: var(--accent); }
+
+  section.hero .cmd { display: block; font-family: var(--mono); font-size: 13px; color: var(--dim); letter-spacing: -0.01em; }
+  section.hero .cmd b { color: var(--accent); font-weight: 500; }
+  section.hero .out {
+    display: block; font-family: var(--mono); font-size: 12.5px; line-height: 1.65;
+    color: var(--fg); margin-top: 3px; overflow-wrap: anywhere;
+  }
+  section.hero .out .fl { color: var(--accent-2); }
+  section.hero .out .ct { color: var(--muted); }
+  section.hero .why { color: var(--muted); font-size: 14px; max-width: 58ch; margin: 26px 0 0; }
+
+  section.hero .cta { margin: 32px 0 0; display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
+  section.hero .cta .btn {
+    border: 1px solid var(--accent); border-radius: 8px; padding: 9px 20px;
+    font-size: 15px; color: #ffffff; background: rgba(91, 157, 255, 0.12);
+  }
+  section.hero .cta .btn:hover { background: rgba(91, 157, 255, 0.22); color: #ffffff; }
+  section.hero .cta .quiet { border: 0; font-size: 14.5px; color: var(--muted); }
+  section.hero .cta .quiet:hover { color: var(--accent); }
+
+  section.hero .evid {
+    margin: 30px 0 0; padding-top: 14px; border-top: 1px dashed var(--line);
+    font-size: 13px; line-height: 1.8; color: var(--dim); max-width: 64ch;
+  }
+  section.hero .evid a { border-bottom: 1px dotted var(--line-strong); color: var(--muted); }
+  section.hero .evid a:hover { color: var(--accent); }
+
+  @keyframes ink { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  @keyframes pin { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    section.hero .chain::before, section.hero .hit { animation: none; }
+  }
+</style>
+
+  <h1>它不猜代码。它查代码。</h1>
 
   <p class="lead">
-    先把「看懂代码」做成默认能力（代码图谱替代 grep 猜测），再把「多人协作」做成有写域租约与独立验证的流程，
-    最后用第三方可复跑的证据证明它更好——而不是先做一个更大的 agent 框架。
+    墨斗是一个命令行编程 harness：检索走代码图谱，先拿到 <code>file:line</code> 落点与影响面，再决定读哪几行；
+    动手改走角色分工与独立验证。每条“更好”的结论后面都跟着可以复跑的出处。
   </p>
 
-  <p style="margin:32px 0 0">
-    <a href="docs.html" style="display:inline-block;padding:10px 24px;border:1px solid var(--accent);border-radius:999px;background:rgba(91,157,255,0.12);color:#ffffff;font-size:15px">查看文档 →</a>
+  <ol class="chain">
+    <li class="hit">
+      <span class="cmd">modou_query <b>runGate</b></span>
+      <span class="out"><span class="fl">src/verify.ts:383</span> function runGate(root, commands, baseline, opts) <span class="ct">调用者 24 / 被调用 9</span></span>
+    </li>
+    <li class="hit">
+      <span class="cmd">modou_impact <b>runGate</b></span>
+      <span class="out">6 个文件受影响，候选测试 <span class="fl">test/verify.test.ts</span>、<span class="fl">test/longrun.test.ts</span></span>
+    </li>
+    <li class="hit">
+      <span class="cmd">modou_node <b>runGate</b></span>
+      <span class="out">定义片段与 Read 同格式，<span class="ct">只取这个符号，不用读完整个文件</span></span>
+    </li>
+  </ol>
+
+  <p class="why">
+    这条线是真的，就是在本仓库上跑的。图的代价和边界也没藏着：残余上下文、coverage 缺口、盲区识别率都写进了文档。
   </p>
 
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:28px;margin:44px 0 0">
-    <div>
-      <div class="mono" style="font-size:2.75rem;font-weight:700;line-height:1.05;letter-spacing:-0.03em;color:#ffffff">10/10</div>
-      <div style="font-size:13px;color:var(--muted);margin-top:8px">真实任务通过率（目标 ≥ 8/10）</div>
-    </div>
-    <div>
-      <div class="mono" style="font-size:2.75rem;font-weight:700;line-height:1.05;letter-spacing:-0.03em;color:#ffffff">0.82×</div>
-      <div style="font-size:13px;color:var(--muted);margin-top:8px">组织臂成本：比单 agent 更省</div>
-    </div>
-    <div>
-      <div class="mono" style="font-size:2.75rem;font-weight:700;line-height:1.05;letter-spacing:-0.03em;color:#ffffff">−30.1%</div>
-      <div style="font-size:13px;color:var(--muted);margin-top:8px">每任务读入字符（74,176 对比 106,079）</div>
-    </div>
-  </div>
-  <p class="src">
-    出处：<a href="../docs/13-m1-implementation.md">docs/13 M1 实现与实测</a>（10/10 任务） ·
-    <a href="../docs/18-org-arm.md">docs/18 组织臂</a>（0.82×） ·
-    <a href="../research/evidence/10-graph-vs-grep-results.md">evidence/10 §10</a>（−30.1%）
+  <p class="cta">
+    <a class="btn" href="docs.html">查看文档</a>
+    <a class="quiet" href="../README.md">快速开始：三条命令</a>
   </p>
 
-  <pre style="margin-top:28px"><code><span style="color:var(--dim)"># 建图 → 交互 → 单任务</span>
-node src/cli.ts doctor      <span style="color:var(--dim)"># 自检 7 个模型变量是否真实接线</span>
-node src/cli.ts index       <span style="color:var(--dim)"># 建代码图谱</span>
-node src/cli.ts             <span style="color:var(--dim)"># 双栏 TUI 交互</span></code></pre>
-
-  <p class="status">
-    <code>src/</code> 是可运行的 CLI：真实流式、工具回环、双栏 TUI、图谱接入、证据包。
+  <p class="evid">
+    <a href="../docs/13-m1-implementation.md">10/10 真实任务通过</a>（docs/13）｜
+    <a href="../docs/18-org-arm.md">组织臂成本 0.82× 单 agent</a>（docs/18）｜
+    <a href="../research/evidence/10-graph-vs-grep-results.md">每任务读入字符 −30.1%</a>（evidence/10：74,176 对 106,079）
   </p>
-  <p class="src">出处：<a href="../README.md">README.md</a> 开头状态段 · <a href="../docs/13-m1-implementation.md">docs/13 M1 实现与实测</a></p>
 </section>
 
 <section>
