@@ -414,6 +414,32 @@ check('发布包体积与内容符合 05 §2 预算', () => {
   return bad.length ? bad.join(' | ') : true;
 });
 
+// 23) README 调研索引里的行数必须与实测一致
+//
+// 为什么需要：这类"文档里写 462 行、实际 451 行"的漂移不会让人得出错误结论，
+// 但会让人怀疑整份文档的可信度——而这个仓库靠"数字可核"立身。
+// 与第 17 条（用例数）同类：写进文档的实测值必须来自实测。
+check('README 调研索引的行数与实测一致', () => {
+  const readme = read('README.md');
+  // 只要求"以该文件链接开头的表格行"，末尾取最后一个 `N 行`。
+  // 初版写死了 6 列结构，而实际表格是 4 列 —— 于是 0 命中、恒真、变异也不红。
+  const rows = [];
+  for (const line of readme.split('\n')) {
+    const m = /^\| \[(\d\d-[a-z-]+\.md)\]\(research\/\1\) \|/.exec(line);
+    if (!m) continue;
+    const tail = /(\d+)\s*行\s*\|\s*$/.exec(line);
+    if (tail) rows.push([null, m[1], tail[1]]);
+  }
+  if (!rows.length) return true;
+  const bad = [];
+  for (const [, file, claimed] of rows) {
+    let actual;
+    try { actual = read('research/' + file).split('\n').length - 1; } catch { bad.push(`${file} 不存在`); continue; }
+    if (Number(claimed) !== actual) bad.push(`${file} 写 ${claimed}，实测 ${actual}`);
+  }
+  return bad.length ? bad.join(' | ') : true;
+});
+
 for (const o of ok) process.stdout.write(`PASS  ${o}\n`);
 for (const f of fail) process.stdout.write(`FAIL  ${f}\n`);
 process.stdout.write(`\n${ok.length} passed, ${fail.length} failed\n`);

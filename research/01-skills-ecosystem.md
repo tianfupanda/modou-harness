@@ -9,7 +9,32 @@
 - 最近提交：抓取 `https://github.com/<owner>/<repo>/commits.atom`，取默认分支最新一条 `<updated>`（UTC）。注意它 ≠ GitHub REST 的 `pushed_at`（后者含非默认分支推送）。
 - 目录/组件数量：`https://codeload.github.com/<owner>/<repo>/tar.gz/refs/heads/main` 流式 `tar tz` 统计（不落盘、不消耗 API）。
 - 交叉校验：对 4 个关键仓库用 REST `/repos/{o}/{r}` 复核，star/forks/license/pushed_at 与 HTML 抓取一致（差异 ≤3 star，为实时增长），见下方标注 ★API。
-- 原始缓存：`research/stars-skills-scout.json`（41 仓库 + commit sha，同目录）；本文所有数字可直接重跑复核。
+- 原始缓存：`research/stars-skills-scout.json`（40 个独立仓库 + commit sha，同目录）；本文所有数字可直接重跑复核。
+- **已知限制：去重按仓库名，未按 repository id。** GitHub 仓库改名后旧名仍可访问（301），
+  若新旧两个名字都被抓进来，就会把同一个仓库记成两条。本次已核出这类重复并修正，见下方复核记录。
+
+### 0.1 复核记录（2026-12-04）
+
+用 GitHub REST API 对全部 41 条目重拉一遍，结论：
+
+| 项 | 结果 |
+|---|---|
+| star 数漂移 | **0 个超过 5%**；最大 +1.56%（`davila7/claude-code-templates`），中位约 +0.5% |
+| license 一致 | 41/41（含 `anthropics/skills` 的 `null` —— 根目录确无 LICENSE） |
+| 已归档 | 0 个 |
+| 无法核实 | 0 个 |
+| **重复条目** | **1 条**（见下） |
+| **改名仓库** | **2 个**（见下） |
+
+**所以 41 条目对应 40 个独立仓库，不是 41 个。** 结论不受影响（重复项指向同一份资产，star 未虚增）。
+
+| 条目 | 情况 |
+|---|---|
+| `openai/agents.md` | 与 `agentsmd/agents.md` **是同一仓库**（repository id `1040906383`，旧 URL 301 重定向）→ 去重后按 1 个计 |
+| `sourcegraph/scip` | 已改名为 `scip-code/scip`（旧 URL 301）→ 本文仍用原名，但实际地址已变 |
+
+复核脚本口径：`GET https://api.github.com/repos/{owner}/{repo}`，读 `stargazers_count` / `license.spdx_id` / `archived`。
+未认证请求限 60 次/小时，41 个仓库需分批跑。
 - 未核实项一律标注「未核实」，不做推断性填充。
 
 ## 1. 结论先行（5 条）
@@ -65,7 +90,7 @@
 | 37 | `lst97/claude-code-sub-agents` | 1,716 | 2025-08-15 | MIT | prompt-only | 全角色 | subagent 集合（停更 15 个月） |
 | 38 | `hashicorp/terraform-mcp-server` | 1,563 | 2026-11-24 | MPL-2.0 | MCP(Go) | SRE/IaC | Terraform Registry/Provider 文档与代码生成 |
 | 39 | `0xfurai/claude-code-subagents` | 1,030 | 2026-11-07 | MIT | prompt-only | 全角色 | subagent 集合（规模小） |
-| 40 | `sourcegraph/scip` | 907 | 2026-11-28 | Apache-2.0 | 协议/索引(Go) | 代码图谱 | 跨语言代码索引格式（精确跳转/引用），star 低但为业界标准 |
+| 40 | `sourcegraph/scip`（现名 `scip-code/scip`） | 907 | 2026-11-28 | Apache-2.0 | 协议/索引(Go) | 代码图谱 | 跨语言代码索引格式（精确跳转/引用），star 低但为业界标准 |
 
 > 说明：`anthropics/claude-code` 的 star 数（157,358）只反映产品热度，不构成「可复用资产」证据；`obra/superpowers` 的 328,706★ 同理，热度≠可执行验证。
 
@@ -419,7 +444,7 @@ curl -sL https://codeload.github.com/<owner>/<repo>/tar.gz/refs/heads/main | tar
 curl -s https://code.claude.com/docs/en/skills.md
 ```
 
-原始数据缓存：`research/stars-skills-scout.json`（41 仓库的 stars/license/archived/last commit/完整 40 位 sha）；`/tmp/skills-scout/`（trees、readme、shas），`/tmp/docs/`（官方文档 Markdown），`/tmp/ghcache/`（原始 HTML/atom）。
+原始数据缓存：`research/stars-skills-scout.json`（41 条目 / **40 个独立仓库**的 stars/license/archived/last commit/完整 40 位 sha；`openai/agents.md` 与 `agentsmd/agents.md` 为同一仓库）；`/tmp/skills-scout/`（trees、readme、shas），`/tmp/docs/`（官方文档 Markdown），`/tmp/ghcache/`（原始 HTML/atom）。
 
 ---
 

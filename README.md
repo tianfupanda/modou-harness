@@ -160,7 +160,7 @@ rsvg-convert -w 1600 diagrams/02-architecture.svg -o diagrams/02-architecture.pn
 
 | 文件 | 内容 | 规模 |
 |---|---|---|
-| [01-skills-ecosystem.md](research/01-skills-ecosystem.md) | 41 行 star 表、角色→skill 映射、许可证否决清单、commit SHA | 426 行 |
+| [01-skills-ecosystem.md](research/01-skills-ecosystem.md) | **40 个独立仓库** star 表（41 条目，含 1 组改名去重）、13 角色→资产矩阵、许可证否决清单、commit SHA。2026-12-04 复核：star 漂移 <1.56%、license 41/41 一致 | 451 行 |
 | [02-harness-arch.md](research/02-harness-arch.md) | 11 个竞品架构、多 agent 数据、cache、评测、Node 性能 | 478 行 |
 | [03-codeintel-landscape.md](research/03-codeintel-landscape.md) | 图存储/解析/搜索选型 + 本机实测 + codegraph 盲区补位 | 690 行 |
 | [04-verification.md](research/04-verification.md) | 基准可用性、证据包 schema、外部证明方、红队 | 480 行 |

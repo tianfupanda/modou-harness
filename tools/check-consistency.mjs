@@ -72,9 +72,18 @@ check('索引库体积预算 ≤10× 源码（06）', () => {
   return (text['06-performance-budget.md'] || '').includes('10×') ? true : '06 未写 10×';
 });
 check('skill 数 = 11 且不再写 9 个', () => {
-  const bad9 = ['00-executive-summary.md', '05-skill-system.md', '08-roadmap.md'].filter(f => /9\s*个\s*skill|内置\s*9\s*个/.test(text[f] || ''));
+  // 只拦**肯定性陈述**（"内置 9 个 skill"），不拦否定性描述（"9 个 skill 里 8 个没写"）。
+  // 60 章在 05 里补了实现状态说明，其中一句"下表列的 9 个 skill 里 8 个没写"
+  // 被旧正则误伤 —— 判据要落在"声称有多少"，不是"出现过这个数字"。
+  const bad9 = ['00-executive-summary.md', '05-skill-system.md', '08-roadmap.md'].filter(f => {
+    const t = text[f] || '';
+    return /(?:内置|默认|共)\s*9\s*个\s*skill/.test(t);
+  });
   if (bad9.length) return '仍有 9 个: ' + bad9.join(',');
-  return (text['05-skill-system.md'] || '').includes('11 个') ? true : '05 未写 11 个';
+  // 05 章在 60 章改成"计划 11 个 / 实际 vendor 15 个，两者关系见 §3.4"。
+  // 这里守的是"不能退回旧的 9 个"，不是"必须写死 11 个"——
+  // 只认 11 会让 §3.4 的 15 个变成违规，那是把描述当判据。
+  return /11\s*个/.test(text['05-skill-system.md'] || '') ? true : '05 未写 11 个';
 });
 check('注入策略 = 去污+告警 且 --strict 阻断（02/09）', () => {
   const bad = ['02-architecture.md', '09-risks-and-open-questions.md'].filter(f => {

@@ -1,0 +1,9 @@
+{
+  "entries_raw": 41,
+  "unique_repos": 40,
+  "renamed": [
+    "openai/agents.md",
+    "sourcegraph/scip"
+  ],
+  "note": "openai/agents.md 与 agentsmd/agents.md 是同一仓库（GitHub id 1040906383），sourcegraph/scip 已改名为 scip-code/scip。去重后独立仓库数为 unique_repos。"
+}

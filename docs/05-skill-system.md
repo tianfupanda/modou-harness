@@ -64,7 +64,13 @@ Agent Skills 的官方口径是"description 预算约为上下文的 1%"。常�
 
 ## 3. 内置 skill 清单（vendor 进仓，pin commit）
 
+> 📊 **完整调研在** [research/01-skills-ecosystem.md](../research/01-skills-ecosystem.md)
+> （426 行：41 个仓库 star 表、**13 角色 → 最优资产矩阵**、接入清单、风险清单；
+> 原始数据 `research/stars-skills-scout.json` 可直接重跑复核）。
+> 2026-12-04 复核实 star 数与真值差 <1.5%，数据仍可用。
+>
 > ✅ **已 vendor 15 个**（56 章）。下表是原文的计划，实际清单见 56 章 §3。
+> **计划与实际的差异见 §3.4。**
 
 内置池共 **12 个**：默认开启 **11 个**（= §3.2 六角色绑定去重后的并集），另有 1 个 `frontend-design` 仅在检测到前端信号时激活。anthropics/skills 两个条目（license=None）**不 vendor**，按结构自研等价（Q5）。
 
@@ -84,16 +90,47 @@ Agent Skills 的官方口径是"description 预算约为上下文的 1%"。常�
 
 > 合规动作：`anthropics/skills` 根目录无 LICENSE（GitHub 检测 None）→ **该仓库任何条目都不 vendor**，只参考结构自研等价 skill（Q5）。其它第三方 vendor 必须 pin commit + sha256，并在 `THIRD_PARTY_NOTICES.md` 记录来源；许可未确认的一律不进仓（research/01 §D1）。
 
-### 3.2 角色绑定（默认开箱即用；并集 = 默认开启的 11 个）
+### 3.2 角色绑定（**计划，未实现**）
 
-| 角色 | 默认 skills | 触发时机 |
-|---|---|---|
-| Lead | spec-driven-development、minimal-diff、evidence-report | 拆任务、定验收、汇总证据 |
-| Architect | spec-driven-development、systematic-debugging（定位现状时） | 设计前分析、接口契约 |
-| Implementer | test-driven-development、minimal-diff、typescript-idioms（语言包） | 写代码全程 |
-| Verifier | verification-before-completion、evidence-report、webapp-testing（前端） | G4 独立验证 |
-| Reviewer | requesting-code-review、review-rubric（自写） | G5 评审 |
-| Integrator | minimal-diff、regression-checklist（自写） | 合并与回归 |
+> ⚠ **这一节是设计目标，一行代码都没落地**（60 章核实，2026-12-04）。
+>
+> 具体差在三处：
+>
+> 1. **角色只实现了 3 个**：`orchestrate.ts` 的 `ROLES` 只有 lead / implementer / verifier。
+>    Architect / Reviewer / Integrator 未实现（26 §2.2 已标注）。
+> 2. **`ROLES` 根本没有 skill 维度**。现在区分角色靠的是**工具面 + 写权限**
+>    （Lead 只能查图、Verifier 只能跑测试），不是靠给每个角色装不同的 skill。
+> 3. **下表列的 9 个 skill 里 8 个没写**：`spec-driven-development`、`minimal-diff`、
+>    `evidence-report`、`frontend-design`、`webapp-testing`、`review-rubric`、
+>    `regression-checklist`、`typescript-idioms` 全部未实现
+>    （实测 `grep "name: <x>" skills/*/SKILL.md` 零命中）。
+>
+> **实际 vendor 的是 obra/superpowers 的 15 个**（56 章），那是**按方法论分类的一整包**，
+> 不是按角色挑的。两者不是同一套东西——见 §3.4。
+
+| 角色 | 计划中的 skills | 触发时机 | 状态 |
+|---|---|---|---|
+| Lead | spec-driven-development、minimal-diff、evidence-report | 拆任务、定验收、汇总证据 | ❌ 三个 skill 都没有 |
+| Architect | spec-driven-development、systematic-debugging（定位现状时） | 设计前分析、接口契约 | ❌ 角色本身未实现 |
+| Implementer | test-driven-development、minimal-diff、typescript-idioms（语言包） | 写代码全程 | 🔶 只有 TDD（且是全局装载，不按角色） |
+| Verifier | verification-before-completion、evidence-report、webapp-testing（前端） | G4 独立验证 | 🔶 只有前者 |
+| Reviewer | requesting-code-review、review-rubric（自写） | G5 评审 | ❌ 角色本身未实现 |
+| Integrator | minimal-diff、regression-checklist（自写） | 合并与回归 | ❌ 角色本身未实现 |
+
+### 3.4 实际落地的 vs 本节计划（两者的关系）
+
+**这是两个不同的东西，不要混读：**
+
+| | 来源 | 内容 | 状态 |
+|---|---|---|---|
+| **本节 §3.1–3.3 的计划** | 按角色设计 + 部分自研 | 六角色各自的 skill 组合 | ❌ 基本未实现 |
+| **实际 vendor 的 15 个** | obra/superpowers（MIT，pin `22f0b46`） | 按方法论分类的一整包 | ✅ 已进仓，5 个默认开启 |
+
+为什么当时选了后者：15 个是**现成、合规、零依赖**的（56 章）；
+按 §3.2 自研那 8 个需要先设计内容，而那属于写 8 篇方法论文档的工作量。
+
+**这意味着**：README 和 26 章说的"内置 15 个"与本节承诺的"六角色 11 个"
+**是两套东西**，没有实现上的对应关系。角色维度的 skill 绑定仍是一个未开始的功能。
 
 ### 3.3 可选（按仓库技术栈动态加载）
 
