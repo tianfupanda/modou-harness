@@ -59,7 +59,7 @@ async function runTask(opts, graph, taskId) {
         root: opts.root, graph: opts.graph, readOnly: false, tasks: [],
         onTasks: () => { }, allowShell: true, sandbox: process.env.MODOU_NO_SANDBOX !== '1',
     };
-    const mk = opts.sessionFactory ?? ((c, x, e) => new Session(c, x, e, undefined));
+    const mk = opts.sessionFactory ?? ((c, x, e) => new Session(c, x, e, undefined, undefined, opts.skillSection ?? ''));
     const implSession = mk(opts.cfg, ctxFor(base, ROLES.implementer, { taskId, owner, assertWritable: p => graph.assertWritable(taskId, owner, p) }), evFor(opts.events, 'implementer'));
     const t0 = performance.now();
     // 任务卡里已经指明了测试命令和写域，不需要模型先 ls -R 探索。
@@ -257,7 +257,9 @@ export function makeMilestoneExecutor(cfg, ctx, events, opts = {}) {
             `只做这一步需要做的事。不要顺手改无关代码，不要提前做后面里程碑的工作。`,
             `改完调用 finish，summary 说清改了什么。`,
         ].join('\n');
-        const session = new Session(cfg, ctx, events ?? {}, undefined, undefined, '', opts.store);
+        const session = opts.sessionFactory
+            ? opts.sessionFactory(cfg, ctx, events ?? {})
+            : new Session(cfg, ctx, events ?? {}, undefined, undefined, opts.skillSection ?? '', opts.store);
         try {
             const r = await session.run(prompt);
             if (opts.evidenceLabel)

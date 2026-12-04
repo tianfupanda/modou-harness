@@ -74,6 +74,19 @@ CREATE TABLE IF NOT EXISTS tool_calls (
 );
 CREATE INDEX IF NOT EXISTS idx_calls_session ON tool_calls(session_id);
 CREATE INDEX IF NOT EXISTS idx_calls_name ON tool_calls(name);
+
+-- skill 触发记录（58 章）。为什么必须落库：56 章发现"skill 是否触发"
+-- 完全不可观测——有/无 skill 两臂的 tool_calls 一模一样。
+-- 加了 skill_use 工具后，证据包里有 skills_used，但 stats 里看不到，
+-- 等于"记了但没人能查"（与 53 章问题二同一种"出口缺失"）。
+CREATE TABLE IF NOT EXISTS skill_uses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_skills_session ON skill_uses(session_id);
+CREATE INDEX IF NOT EXISTS idx_skills_name ON skill_uses(name);
 `;
 
 /** 最小 Store。用 node:sqlite（Node ≥22.5 内置，无 native 编译）。 */
@@ -108,6 +121,19 @@ export class Store {
 
   recordAntiPattern(kind: string, at = Date.now()): void {
     this.stmt('INSERT INTO anti_patterns (kind, at) VALUES (?, ?)').run(kind, at);
+  }
+
+  /** 记录一次 skill 触发（58 章）。同一 skill 在一轮里多次声明只记一次由调用方保证。 */
+  recordSkillUse(sessionId: string, name: string, at = Date.now()): void {
+    this.stmt('INSERT INTO skill_uses (session_id, name, at) VALUES (?, ?, ?)')
+      .run(sessionId, name, at);
+  }
+
+  /** 按 skill 名统计触发次数（stats 用）。 */
+  skillUseStats(): Array<{ name: string; n: number }> {
+    return this.db.prepare(
+      'SELECT name, COUNT(*) AS n FROM skill_uses GROUP BY name ORDER BY n DESC',
+    ).all() as Array<{ name: string; n: number }>;
   }
 
   recordTurn(r: { sessionId: string; turn: number; model?: string; inputTokens: number; outputTokens: number; at?: number }): void {

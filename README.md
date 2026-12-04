@@ -124,6 +124,7 @@ modou index / org / verify / stats / doctor
 55. [55 默认集成的 skill](docs/55-skills-not-shipped.md) —— **机制真生效，产品是空的**：三条通路（骨架进 prompt / `--skill` 激活正文 / 默认按需自读）都用真模型验过，但内置 `skills/` 目录从未存在，**装完默认 0 个**。另发现 `allowed-tools` 是装饰性字段（写了不生效）
 56. [56 vendor 内置 skill](docs/56-vendor-skills.md) —— 从上游真实取 15 个（MIT，pin commit `22f0b46`），补三个合规字段后全部可加载，5 个默认开启（骨架 599/600）。新增 `skill_use` 工具让"是否触发"可复核。**触发率实测只有 1/3**（n=3），明确只到第二档
 57. [57 allowed-tools 预授权](docs/57-allowed-tools.md) —— 从"装饰性字段"变成真预授权。一手规范（`spec/skill-authoring.md`）说它是 **pre-approved to run**（放宽），而 05 章原写"不能提权"（方向相反）。三臂实测：无 skill 拦 / 声明 shell 放行 / 声明 file_read 不传染
+58. [58 收口 54–57 的遗留](docs/58-close-open-items.md) —— 先更正我自己一个错误判断（包体积的指标用错了）。真问题：**skill 在 `run long`/续跑/组织臂三条路径里根本不存在**（连骨架都没装载），抽 `skill-load.ts` 统一；包去掉冗余 `src/`（1015→732 KB）；skill 触发补上 stats 出口；`file_edit` 预授权端到端 A/B 验证
 
 ## 图表（专业工具绘制，源文件可改）
 

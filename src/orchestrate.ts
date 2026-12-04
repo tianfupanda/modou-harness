@@ -50,6 +50,11 @@ export interface OrgRunOptions {
   events?: SessionEvents;
   /** 每个角色的轮次上限 */
   maxTurnsPerRole?: number;
+  /**
+   * 已装载的 skill 段（58 章）。组织臂原先硬传 ''，
+   * 内置方法论在 Lead/Implementer/Verifier 三个角色上全部失效。
+   */
+  skillSection?: string;
   /** 成本熔断：组织总 token 超过单 agent 估算的倍数即降级（04 §12 的 1.6×） */
   costCeilingRatio?: number;
   /** 单 agent 基线 token（用于成本熔断比较）。缺省则不做熔断。 */
@@ -152,7 +157,7 @@ async function runTask(
     onTasks: () => {}, allowShell: true, sandbox: process.env.MODOU_NO_SANDBOX !== '1',
   };
 
-  const mk = opts.sessionFactory ?? ((c, x, e) => new Session(c, x, e, undefined));
+  const mk = opts.sessionFactory ?? ((c, x, e) => new Session(c, x, e, undefined, undefined, opts.skillSection ?? ''));
   const implSession = mk(
     opts.cfg,
     ctxFor(base, ROLES.implementer, { taskId, owner, assertWritable: p => graph.assertWritable(taskId, owner, p) }),
@@ -366,6 +371,11 @@ export interface ExecutorOptions {
    */
   store?: import('./store.ts').Store;
   /**
+   * 已装载的 skill 段（58 章）。不给则长任务里的 agent 拿不到任何方法论——
+   * 实测 58 章之前 `run long` 与组织臂的 Session 都硬传 `''`。
+   */
+  skillSection?: string;
+  /**
    * 证据包标签（53 章问题一）。给了就为每个里程碑写
    * `.modou/runs/<label>-<stepId>.json`，26 章"第三档"才有证据可查。
    *
@@ -373,6 +383,18 @@ export interface ExecutorOptions {
    * 也是重跑时覆盖同一份文件的依据。
    */
   evidenceLabel?: string;
+  /**
+   * Session 工厂（58 章加）。默认 new Session(...)。
+   *
+   * 为什么需要：`skillSection` 是否正确传下去是**装配问题**，
+   * 源码文本断言（"代码里出现了 opts.skillSection"）抓不住它——
+   * 实测把传参改成空串，那种断言照样绿。
+   * 有了注入点，测试可以断言"执行器真的把 skillSection 给了 Session"。
+   *
+   * 与 runOrg.sessionFactory 同一个设计：生产用一个、测试换一个，
+   * 两个真实调用点（这就是原则 6 说的"抽象要有两个使用者"）。
+   */
+  sessionFactory?: (cfg: ModelConfig, ctx: ToolContext, events: SessionEvents) => Pick<Session, 'run'>;
 }
 
 export function makeMilestoneExecutor(
@@ -398,7 +420,9 @@ export function makeMilestoneExecutor(
       `改完调用 finish，summary 说清改了什么。`,
     ].join('\n');
 
-    const session = new Session(cfg, ctx, events ?? {}, undefined, undefined, '', opts.store);
+    const session = opts.sessionFactory
+      ? opts.sessionFactory(cfg, ctx, events ?? {})
+      : new Session(cfg, ctx, events ?? {}, undefined, undefined, opts.skillSection ?? '', opts.store);
     try {
       const r = await session.run(prompt);
       if (opts.evidenceLabel) writeRunEvidence(ctx.root, cfg.model, `${opts.evidenceLabel}-${stepId}`, prompt, r);

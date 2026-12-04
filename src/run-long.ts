@@ -71,6 +71,19 @@ export async function runLongCmd(
     // approval：-p 路径有、run long 之前没有——那意味着 R2/R3 出网判定在这条路径上缺失。
     approval: gate,
   };
+  // Skill 装载（58 章）。之前这条路径**完全没有** skill：连骨架都没有，
+  // 内置 15 个方法论在长任务里一个都用不上。与 approval 是同一类缺陷
+  // （ctx 少传字段 → 能力静默失效），只是那次修的是授权门。
+  const { loadSkillsInto } = await import('./skill-load.ts');
+  const skillLoad = loadSkillsInto(ctx, {
+    cwd,
+    // 长任务允许通过 --skill 激活正文（与 -p 语义一致）
+    activate: argv.includes('--skill')
+      ? (argv[argv.indexOf('--skill') + 1] === '*' ? '*'
+        : (argv[argv.indexOf('--skill') + 1] ?? '').split(',').filter(Boolean))
+      : undefined,
+    log: m => process.stderr.write(m + '\n'),
+  });
   let lr;
   try {
     lr = LongRun.start({
@@ -83,7 +96,7 @@ export async function runLongCmd(
       executor: makeMilestoneExecutor(cfg, ctx, {
         onText: (t: string) => process.stderr.write(t),
         onToolStart: (id, name) => process.stderr.write(`\n[${name}] `),
-      }, { store: longStore, evidenceLabel: task.runId ?? 'long' }),
+      }, { store: longStore, evidenceLabel: task.runId ?? 'long', skillSection: skillLoad.section }),
     });
   } catch (e) {
     // RUN_EXISTS：runId 冲突（53 章问题三）。拒绝而不是静默覆盖。
@@ -144,10 +157,23 @@ export async function runResumeCmd(
       } catch (e) {
         process.stderr.write(`store 打开失败（不落库，功能不受影响）：${(e as Error).message}\n`);
       }
-      executor = makeMilestoneExecutor(cfg, {
+      const rctx: import('./tools.ts').ToolContext = {
         root: cwd, readOnly: false, tasks: [], onTasks: () => {},
         allowShell: true, sandbox: process.env.MODOU_NO_SANDBOX !== '1', graph,
-      }, undefined, { store: resumeStore, evidenceLabel: runId });
+      };
+      // 续跑同样要装 skill（58 章）：崩了再续出来的里程碑不该比首跑少方法论。
+      const { loadSkillsInto } = await import('./skill-load.ts');
+      const rSkill = loadSkillsInto(rctx, {
+        cwd,
+        // 续跑没有 --skill 的位置参数，用同名选项
+        activate: argv.includes('--skill')
+          ? (argv[argv.indexOf('--skill') + 1] === '*' ? '*'
+            : (argv[argv.indexOf('--skill') + 1] ?? '').split(',').filter(Boolean))
+          : undefined,
+        log: m => process.stderr.write(m + '\n'),
+      });
+      executor = makeMilestoneExecutor(cfg, rctx, undefined,
+        { store: resumeStore, evidenceLabel: runId, skillSection: rSkill.section });
     }
     const { run, replayed } = LongRun.resume(cwd, runId, executor ? { executor } : {});
     process.stdout.write(`已续跑 run ${runId}：重放 ${replayed} 个已完成步骤（不重复执行）\n`);

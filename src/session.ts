@@ -59,7 +59,7 @@ export interface RunResult {
   };
 }
 
-function systemPrompt(hasGraph: boolean, skillSection = '', injectionBlock = ''): string {
+export function systemPrompt(hasGraph: boolean, skillSection = '', injectionBlock = ''): string {
   return `你是墨斗 Modou，一个命令行的编程 agent。
 
 运行环境：Node ${process.versions.node}（原生 TS 类型剥离）、工作目录是仓库根、shell 命令默认在断网沙箱内执行。
@@ -272,6 +272,12 @@ export class Session {
         });
         this.ev.onToolResult?.(use.id, use.name, output, ms);
         results.push({ type: 'tool_result', tool_use_id: use.id, content: output });
+        // skill 触发落库（58 章）。与 recordToolCall 分开：那条记的是"调了什么工具"，
+        // 这条记的是"采用了什么方法论"，stats 要按 skill 名聚合。
+        // 同一 skill 在一轮里只记一次（ctx.skillsUsed 去重，见 dispatch 的 skill_use 分支）。
+        if (use.name === 'skill_use') {
+          this.store?.recordSkillUse(this.sessionId, String(input.name ?? 'unknown'));
+        }
         if (use.name === 'finish') this.finished = { summary: String(input.summary ?? '') };
       }
       this.messages.push({ role: 'user', content: results });

@@ -205,60 +205,17 @@ async function main(): Promise<ExitCode> {
 
   let toolStart = 0;
   // Skill 装载（05 章）：项目 > 用户 > 内置，只出骨架，正文按 --skill 激活。
-  // 默认不装正文——常驻正文会吃掉任务上下文（05 §2.2）。
+  // 58 章抽出到 skill-load.ts —— 原先只写在 -p 路径里，导致 run long / 组织臂
+  // 里 skill 连骨架都没有（实测 grep skillSection src/run-long.ts 零命中）。
   let skillSection = '';
-  try {
-    const { discoverSkills, planLoad } = await import('./skills.ts');
-    const { buildSkillSection } = await import('./session.ts');
-    const roots = [
-      join(o.cwd, '.modou', 'skills'),
-      join(process.env.HOME ?? '', '.modou', 'skills'),
-      join(import.meta.dirname ?? '.', '..', 'skills'),
-    ];
-    const found = discoverSkills(roots);
-    if (found.skills.length) {
-      // 默认开启清单（05 §3.2 的去重并集，55 章落地）。
-      // 顺序即优先级：骨架预算 600 token 装不下内置 15 个（合计 877），
-      // 没有这份清单时谁进骨架取决于目录遍历顺序——等于随机。
-      const DEFAULT_ENABLED = [
-        'test-driven-development',
-        'systematic-debugging',
-        'verification-before-completion',
-        'requesting-code-review',
-        'brainstorming',
-      ];
-      const plan = planLoad(found.skills, {
-        active: o.skills === '*' ? '*' : (Array.isArray(o.skills) && o.skills.length ? o.skills : undefined),
-        systemPromptTokens: 4000,
-        defaultEnabled: DEFAULT_ENABLED,
-      });
-      skillSection = buildSkillSection(plan.skeleton, plan.bodies);
-      // 预授权只从**真正激活了正文**的 skill 汇总：没激活就等于没采用，
-      // 不能让随便放进目录的 SKILL.md 悄悄改工具面。
-      if (plan.bodies.size) {
-        const { preApprovedTools } = await import('./tools.ts');
-        const active = found.skills
-          .filter(s => plan.bodies.has(s.meta.name))
-          .map(s => s.meta['allowed-tools']);
-        const set = preApprovedTools(active);
-        if (set.size) {
-          // **必须回填到 ctx**：ctx 是对象字面量，构造时就拷贝了当时的值。
-          // 只赋值给一个局部变量，shell 分支读到的仍是 undefined——
-          // 实测症状：预授权报告打印了，但命令照样被白名单拦。
-          ctx.preApproved = set;
-          if (o.plain && !o.json) {
-            process.stderr.write(`skill 预授权工具：${[...set].join(', ')}\n`);
-          }
-        }
-      }
-      if (o.plain && !o.json) {
-        process.stderr.write(`skill: 发现 ${found.skills.length} 个，骨架 ${plan.usage.skeleton} token，正文 ${plan.bodies.size} 个（${plan.usage.bodies} token）\n`);
-      }
-      for (const e of found.errors) process.stderr.write(`skill 加载失败：${e.path} → ${e.error}\n`);
-      for (const d of plan.dropped) process.stderr.write(`skill 未装载：${d.name} → ${d.reason}\n`);
-    }
-  } catch (e) {
-    process.stderr.write(`skill 加载异常（不影响主流程）：${(e as Error).message}\n`);
+  {
+    const { loadSkillsInto } = await import('./skill-load.ts');
+    const loaded = loadSkillsInto(ctx, {
+      cwd: o.cwd,
+      activate: o.skills === '*' ? '*' : (Array.isArray(o.skills) && o.skills.length ? o.skills : undefined),
+      log: (o.plain && !o.json) ? (m: string) => process.stderr.write(m + '\n') : undefined,
+    });
+    skillSection = loaded.section;
   }
 
   // 独立验证：显式 --verify 或存在 .modou/accept.json 时启用。
@@ -536,6 +493,16 @@ async function statsCmd(cwd: string): Promise<ExitCode> {
       + `最大未解析 ${String(g.maxUnresolved).padStart(4)}  最大动态分派 ${String(g.maxDynamicHops).padStart(3)}\n`);
   }
 
+  // skill 触发统计（58 章）。56 章加了 skill_use 工具、证据包里有 skills_used，
+  // 但 stats 看不到——"记了但没人能查"就是 53 章问题二那种出口缺失。
+  const sk = s.skillUseStats();
+  if (sk.length) {
+    process.stdout.write(`\nskill 触发统计（共 ${sk.length} 类）\n`);
+    for (const r of sk) process.stdout.write(`  ${r.name.padEnd(34)} ${String(r.n).padStart(4)} 次\n`);
+  } else {
+    process.stdout.write('\nskill 触发统计：0 次（模型从未声明采用某个 skill）\n');
+  }
+
   const tools = s.toolStats();
   process.stdout.write(`\n工具调用统计（共 ${tools.length} 类）\n`);
   for (const t of tools.slice(0, 15)) {
@@ -597,9 +564,26 @@ async function runCmd(cwd: string, argv: string[]): Promise<ExitCode> {
   const mpIdx = argv.indexOf('--parallel');
   const maxParallel = mpIdx >= 0 ? Number(argv[mpIdx + 1]) : 1;
 
+  // 组织臂也要装 skill（58 章）：三个角色的 Session 原先都硬传 ''，
+  // 内置方法论在 Lead/Implementer/Verifier 上全部失效。
+  const orgCtx: import('./tools.ts').ToolContext = {
+    root: cwd, graph, readOnly: false, tasks: [], onTasks: () => {},
+    allowShell: true, sandbox: process.env.MODOU_NO_SANDBOX !== '1',
+  };
+  const { loadSkillsInto: loadOrgSkills } = await import('./skill-load.ts');
+  const orgSkill = loadOrgSkills(orgCtx, {
+    cwd,
+    activate: argv.includes('--skill')
+      ? (argv[argv.indexOf('--skill') + 1] === '*' ? '*'
+        : (argv[argv.indexOf('--skill') + 1] ?? '').split(',').filter(Boolean))
+      : undefined,
+    log: m => process.stderr.write(m + '\n'),
+  });
+
   try {
     const r = await runOrg({
       cfg, root: cwd, graph, goal: 'plan', tasks: plan.tasks, maxParallel,
+      skillSection: orgSkill.section,
       events: { onText: t => process.stderr.write(t) },
     });
     process.stdout.write(JSON.stringify({

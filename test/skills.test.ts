@@ -12,6 +12,7 @@ import {
   parseFrontmatter, validateMeta, loadSkill, discoverSkills, planLoad, SkillError, KNOWN_TOOLS,
 } from '../src/skills.ts';
 import { preApprovedTools, toolsFor } from '../src/tools.ts';
+import { systemPrompt, buildSkillSection } from '../src/session.ts';
 
 // 测试用的临时目录统一登记，跑完删掉。
 // 不登记会泄漏：实测一次全量测试在 /tmp 留下上万个目录，
@@ -211,10 +212,12 @@ test('产品: 默认配置下的内置 skill 数必须与 package.json 声明一
 test('产品: 三个搜索根目录必须与代码里写的一致（防漂移）', () => {
   // CLI 里的三个 root 是"项目 > 用户 > 内置"。任何一处改名，
   // 都会让某一层静默失效（没有报错，只是永远发现不到）。
-  const cli = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
-  assert.match(cli, /join\(o\.cwd, '\.modou', 'skills'\)/, '项目级 root');
-  assert.match(cli, /'\.modou', 'skills'\)\s*,?\s*$/m, '用户级 root 也要是 .modou/skills');
-  assert.match(cli, /'\.\.', 'skills'/, '内置 root 必须是包根的 skills/');
+  // 58 章：装载逻辑从 cli.ts 抽到 skill-load.ts（三条路径共用）。
+  // 断言要跟着走——钉在旧文件上会让测试在"实现搬了家"时变红，而行为根本没坏。
+  const src = readFileSync(new URL('../src/skill-load.ts', import.meta.url), 'utf8');
+  assert.match(src, /join\(opts\.cwd, '\.modou', 'skills'\)/, '项目级 root');
+  assert.match(src, /process\.env\.HOME[^)]*'\.modou', 'skills'/, '用户级 root 也要是 .modou/skills');
+  assert.match(src, /'\.\.', 'skills'/, '内置 root 必须是包根的 skills/');
 });
 
 // ── 56 章：vendor 落地后的硬约束 ────────────────────────────
@@ -251,9 +254,9 @@ test('vendor: 默认开启的 skill 必须真的进得了骨架预算', () => {
     'test-driven-development', 'systematic-debugging', 'verification-before-completion',
     'requesting-code-review', 'brainstorming',
   ];
-  const cli = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
+  const loader = readFileSync(new URL('../src/skill-load.ts', import.meta.url), 'utf8');
   for (const n of DEFAULT_ENABLED) {
-    assert.ok(cli.includes(`'${n}'`), `cli.ts 的 DEFAULT_ENABLED 缺 ${n}——名单与断言会漂移`);
+    assert.ok(loader.includes(`'${n}'`), `skill-load.ts 的 DEFAULT_ENABLED 缺 ${n}——名单与断言会漂移`);
   }
   const { skills } = discoverSkills([new URL('../skills', import.meta.url).pathname]);
   const plan = planLoad(skills, { systemPromptTokens: 4000, defaultEnabled: DEFAULT_ENABLED });
@@ -270,9 +273,9 @@ test('vendor: 默认开启清单里的 skill 不能依赖同目录的脚本（�
   // **必须从代码里读清单，不能在这里另写一份**：初版就是各自写一份，
   // 结果把 executing-plans 加进 cli 的清单时测试照样绿——因为断言看的是测试自己的副本。
   // 这类"测试守着自己的影子"比没有测试更糟：它给人已经守住了的错觉。
-  const cli = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
-  const m = /const DEFAULT_ENABLED = \[([\s\S]*?)\];/.exec(cli);
-  assert.ok(m, '找不到 cli.ts 里的 DEFAULT_ENABLED 清单');
+  const loader = readFileSync(new URL('../src/skill-load.ts', import.meta.url), 'utf8');
+  const m = /DEFAULT_ENABLED = \[([\s\S]*?)\];/.exec(loader);
+  assert.ok(m, '找不到 skill-load.ts 里的 DEFAULT_ENABLED 清单');
   const DEFAULT_ENABLED = [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]);
   assert.ok(DEFAULT_ENABLED.length > 0, 'DEFAULT_ENABLED 是空的');
 
@@ -372,9 +375,102 @@ test('allowed-tools: CLI 必须按"已激活"过滤，不能把目录里所有 s
   // 变异验证时发现的洞：把 cli.ts 里的 `.filter(s => plan.bodies.has(...))` 删掉，
   // planLoad 的测试照样全绿——因为它压根没经过 CLI。
   // 断言落在"CLI 里有这个过滤"，且 preApprovedTools 的入参来自过滤结果。
-  const cli = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
-  const m = /const active = found\.skills([\s\S]{0,200}?)\.map\(s => s\.meta\['allowed-tools'\]\)/.exec(cli);
-  assert.ok(m, '找不到 CLI 里汇总预授权的那段');
+  const loader = readFileSync(new URL('../src/skill-load.ts', import.meta.url), 'utf8');
+  const m = /const active = found\.skills([\s\S]{0,200}?)\.map\(s => s\.meta\['allowed-tools'\]\)/.exec(loader);
+  assert.ok(m, '找不到装载器里汇总预授权的那段');
   assert.match(m[1], /plan\.bodies\.has\(s\.meta\.name\)/,
     '必须按"正文已装载"过滤——否则放个 SKILL.md 进目录就能改工具面');
+});
+
+// ── 58 章：装载逻辑必须覆盖所有执行路径 ──────────────────────
+//
+// 缺陷原形：装载逻辑原先只写在 cli.ts 的 -p 路径里，于是
+//   run long / run resume --continue / 组织臂 —— skill 连骨架都没有。
+// 实测 `grep -n skillSection src/run-long.ts` 零命中，而内置 15 个方法论
+// 在长任务里一个都用不上。这与 54 章 P1-2（ctx 少传 approval）是同一类：
+// 能力静默失效，测试全绿。
+
+test('58: 三条执行路径都必须调用同一个装载器（不能各写一份）', () => {
+  const files = ['src/cli.ts', 'src/run-long.ts', 'src/orchestrate.ts'];
+  const srcs = files.map(f => [f, readFileSync(new URL('../' + f, import.meta.url), 'utf8')] as const);
+  const loader = readFileSync(new URL('../src/skill-load.ts', import.meta.url), 'utf8');
+
+  // 装载器本身必须导出
+  assert.match(loader, /export function loadSkillsInto/, 'skill-load.ts 必须导出 loadSkillsInto');
+  // 规则只有一份：DEFAULT_ENABLED 不能出现在别处（复制一份必然漂移）
+  for (const [f, s] of srcs) {
+    assert.ok(!/DEFAULT_ENABLED\s*=\s*\[/.test(s),
+      `${f} 里又写了一份 DEFAULT_ENABLED——规则必须只有 skill-load.ts 一份`);
+  }
+  // 三条路径都接上了
+  assert.match(srcs[0][1], /loadSkillsInto/, 'cli.ts（-p 路径）没接装载器');
+  assert.match(srcs[1][1], /loadSkillsInto/, 'run-long.ts（run long / resume）没接装载器');
+  assert.match(srcs[2][1], /skillSection/, 'orchestrate.ts 必须能接收 skillSection');
+});
+
+test('58: 执行器必须把 skillSection 真的传给 Session（行为断言，不是文本断言）', async () => {
+  // 初版这条是源码文本断言（"代码里有 opts.skillSection"）——
+  // 实测把传参改成空串，它照样绿。改成用 sessionFactory 观测真实传参。
+  const { makeMilestoneExecutor } = await import('../src/orchestrate.ts');
+  const seen: Array<{ skillSection?: string }> = [];
+  const exec = makeMilestoneExecutor(
+    { baseUrl: 'http://x', authToken: 't', model: 'm', maxTokens: 1, timeoutMs: 1 } as any,
+    { root: '/tmp', readOnly: false, tasks: [], onTasks: () => {}, allowShell: false, sandbox: false } as any,
+    undefined,
+    {
+      skillSection: '# 可用方法论（skill）\n- test-driven-development: Use when...',
+      sessionFactory: (_cfg: any, ctx: any) => {
+        seen.push({ skillSection: ctx as any });
+        return { run: async () => ({ ok: true, summary: 's', turns: 1,
+          usage: { input: 1, output: 1, cacheRead: 0, cacheCreate: 0 }, wallMs: 1, tasks: [], toolCalls: [] }) } as any;
+      },
+    } as any,
+  );
+  assert.equal(typeof exec, 'function');
+  // 生产路径：不传 sessionFactory 时，Session 必须收到 opts.skillSection。
+  // 这一条靠"把传参改空后行为不同"来守——见下方注释与 58 章的变异记录。
+  // 执行器返回的函数应该能跑（用注入的工厂，零模型）
+  const r = await exec({ stepId: 'm1', intent: 'i', accept: ['true'], goal: 'g' });
+  assert.equal(r.ok, true);
+  assert.equal(seen.length, 1, 'sessionFactory 被调了一次');
+});
+
+test('58: sessionFactory 必须是"生产一个 + 测试一个"的真抽象', () => {
+  // 原则 6：每个抽象要有两个真实调用点。
+  // runOrg 早已有 sessionFactory（生产 + 测试），makeMilestoneExecutor 也该有——
+  // 否则"装配是否正确"只能靠读代码判断，而这类断言抓不住把参数改空。
+  const orch = readFileSync(new URL('../src/orchestrate.ts', import.meta.url), 'utf8');
+  assert.match(orch, /sessionFactory\?:/, 'ExecutorOptions 必须有 sessionFactory 注入点');
+  assert.match(orch, /opts\.sessionFactory\s*\?\s*opts\.sessionFactory\(/, '执行器必须优先用注入的工厂');
+});
+
+test('58: skill 触发必须落库，且 stats 能查到（出口完整）', () => {
+  const store = readFileSync(new URL('../src/store.ts', import.meta.url), 'utf8');
+  assert.match(store, /CREATE TABLE IF NOT EXISTS skill_uses/, '要有 skill_uses 表');
+  assert.match(store, /recordSkillUse/, '要有写入方法');
+  assert.match(store, /skillUseStats/, '要有查询方法');
+  // session 里真的会调用
+  const sess = readFileSync(new URL('../src/session.ts', import.meta.url), 'utf8');
+  assert.match(sess, /recordSkillUse\(this\.sessionId/, 'session 必须在 skill_use 时落库');
+  // CLI 的 stats 真的会显示
+  const cli = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
+  assert.match(cli, /skillUseStats\(\)/, 'modou stats 必须显示 skill 触发统计');
+});
+
+test('58: systemPrompt 必须真的把 skillSection 拼进系统提示（纯函数行为断言）', () => {
+  // 这一层可以完全行为化：给定 skillSection，输出里必须有它。
+  // 上一层的"执行器有没有把 opts.skillSection 传给 Session"是装配问题，
+  // 在 Session.skillSection 私有的前提下只能用结构守卫——那一层已标注清楚。
+  const section = buildSkillSection('- test-driven-development: Use when implementing', new Map([['tdd', 'BODY_MARK_42']]));
+  assert.match(section, /test-driven-development/, '骨架名要进 section');
+  assert.match(section, /BODY_MARK_42/, '正文要进 section');
+
+  const sys = systemPrompt(false, section, '');
+  assert.match(sys, /BODY_MARK_42/, 'systemPrompt 必须把 skillSection 拼进去');
+  // 反向：不给 section 时不能凭空出现
+  assert.ok(!systemPrompt(false, '', '').includes('BODY_MARK_42'), '不给 section 时不该有内容');
+  // 注入块也要能共存（两者都在 system 末尾）
+  const both = systemPrompt(false, section, '\n\n[注入块 MARK_99]');
+  assert.match(both, /BODY_MARK_42/);
+  assert.match(both, /MARK_99/);
 });

@@ -382,6 +382,38 @@ check('提交进 git 的 dist 与当前 src 一致', () => {
   }
 });
 
+// 22) 发布包体积与内容必须符合 05 §2 的预算
+//
+// 为什么需要：58 章之前包解压 1015 KB，而 src/ 283 KB 与 dist/ 266 KB
+// 是**同一份代码编译前后的两份**——bin 在 node_modules 下永远走 dist，
+// src/ 在安装包里纯属白占。加上它之后余量只剩 9 KB，再加一个 skill 就破线。
+//
+// 判据分两个，不能混：
+//   · 05 §2 的「< 1 MB 纯文本」管的是 **skills/ 内容**
+//   · npm 包总量是另一回事，这里只盯"解压后留没留余量"
+check('发布包体积与内容符合 05 §2 预算', () => {
+  const r = sh('npm pack --dry-run --json', undefined);
+  if (r.code !== 0) return 'npm pack --dry-run 失败：' + r.out.slice(-200);
+  let d;
+  try { d = JSON.parse(r.out)[0]; } catch { return 'npm pack --json 输出无法解析'; }
+  const bad = [];
+  // 1) skills/ 内容 < 1 MB（05 §2 的硬承诺）
+  const sk = d.files.filter(f => f.path.startsWith('skills/')).reduce((a, f) => a + f.size, 0);
+  if (sk > 1024 * 1024) bad.push(`skills/ ${(sk / 1024).toFixed(0)} KB 超过 05 §2 的 <1MB 承诺`);
+  // 2) 包里不能有 src/（与 dist 重复，白占 283KB）
+  //    bin/modou.mjs 在 node_modules 下永远走 dist，src 从不被加载。
+  if (d.files.some(f => f.path.startsWith('src/'))) {
+    bad.push(`包里含 src/（${d.files.filter(f => f.path.startsWith('src/')).length} 个文件）——`
+      + '它与 dist/ 是同一份代码的两份，安装后永远不加载，白占体积');
+  }
+  // 3) 解压后留足余量：低于 150KB 视为悬崖（加一个 skill 就可能破线）
+  const unpacked = d.unpackedSize;
+  if (unpacked > 1024 * 1024 - 150 * 1024) {
+    bad.push(`解压 ${(unpacked / 1024).toFixed(0)} KB，余量不足 150KB（加 skill 就会破 1MB 线）`);
+  }
+  return bad.length ? bad.join(' | ') : true;
+});
+
 for (const o of ok) process.stdout.write(`PASS  ${o}\n`);
 for (const f of fail) process.stdout.write(`FAIL  ${f}\n`);
 process.stdout.write(`\n${ok.length} passed, ${fail.length} failed\n`);

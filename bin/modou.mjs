@@ -80,12 +80,25 @@ import { dirname, join, sep } from 'node:path';
 const here = dirname(fileURLToPath(import.meta.url));
 // 优先级：**源码优先**，dist 兜底。
 // 反过来的话，开发时改了 src 却跑的是过期 dist——那是最难查的一类"改了没生效"。
-// 而 npm 安装的包里 src/*.ts 也在（files 里带了 src/），但 node_modules 下
-// 类型剥离不可用，所以那种情况必须走 dist。
+//
+// 58 章：发布包里**不再带 src/**（它和 dist 是同一份代码编译前后的两份，
+// 白占 283KB 解压体积）。所以"源码优先"只在源码目录里成立——那里 src/ 一定存在。
+// 安装包里 src/ 不存在，existsSync 直接为假，自然走 dist。
+// inNodeModules 判断仍然保留：它兜的是"有人把 src/ 也塞进包里"的情况。
 const srcTs = join(here, '..', 'src', 'cli.ts');
 const built = join(here, '..', 'dist', 'cli.js');
 const inNodeModules = here.includes(`${sep}node_modules${sep}`);
 const target = (!inNodeModules && existsSync(srcTs)) ? srcTs : built;
+// **路径要说清楚**：发布包缺 dist 时，报"找不到 /path/dist/cli.js"比报
+// "Cannot find module" 有用得多——后者不会告诉用户"这是包构建问题，不是你用错了"。
+if (!existsSync(target)) {
+  process.stderr.write(
+    `\x1b[31m启动失败：找不到 ${target}\x1b[0m\n`
+    + '这个包缺少编译产物（dist/）。如果你是开发者，先跑 `npm run build`；\n'
+    + '如果是通过 npm 安装的，说明这个发布包有问题，请反馈。\n',
+  );
+  process.exit(3);
+}
 
 import(target).catch((e) => {
   process.stderr.write(`\x1b[31m启动失败：${e?.message ?? e}\x1b[0m\n`);
