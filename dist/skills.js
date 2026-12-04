@@ -191,7 +191,11 @@ export function discoverSkills(roots) {
  * 正文只在 skill 被显式激活时装载——这保证常驻成本可控。
  */
 export function planLoad(skills, cfg = {}) {
-    const skeletonBudget = cfg.skeletonTokens ?? 600;
+    // 骨架预算默认 1000（60 章从 600 上调）。
+    // 理由不是"放宽标准"，而是**格式换了**：05 §2 的 600 是为 `- name: desc` 紧凑格式定的；
+    // 官方 spec 要求给 <location> 绝对路径（每个约 23 token），15 个合计 +85%。
+    // 保持 600 的后果是只装得下 6 个（原 11 个），默认清单里一半被挤出去。
+    const skeletonBudget = cfg.skeletonTokens ?? 1000;
     const perSkill = cfg.perSkillTokens ?? 2000;
     // 正文总预算 = min(8K 绝对上限, 系统提示 15%)。
     //
@@ -236,7 +240,15 @@ export function planLoad(skills, cfg = {}) {
         })
         : skills;
     for (const s of ordered) {
-        const line = '- ' + s.meta.name + ': ' + s.meta.description;
+        // 骨架用官方 spec 的 <skill> 片段格式（60 章）：
+        //   anthropics/skills 的 spec/skill-client-integration.md 明确要求
+        //   filesystem-based client **必须给 location 绝对路径**，否则模型无法定位正文，
+        //   只能靠猜——实测模型会去猜 skills/<name>/SKILL.md，猜错就失败。
+        // 格式：<skill><name/><description/><location/></skill>，外层由 buildSkillSection 加
+        // <available_skills>。
+        const line = `<skill><name>${s.meta.name}</name>`
+            + `<description>${s.meta.description}</description>`
+            + `<location>${s.dir}/SKILL.md</location></skill>`;
         const t = estTokens(line);
         if (skeletonUsed + t > skeletonBudget) {
             dropped.push({ name: s.meta.name, reason: `骨架预算 ${skeletonBudget} token 已满` });

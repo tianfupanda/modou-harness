@@ -42,7 +42,10 @@ export function buildSkillSection(skeleton, bodies, opts = {}) {
                 + '你必须先调用 skill_use 声明采用它，再开始干活。**不匹配则不要调用。'
             : '以下 skill 有专门的方法论。判断当前任务是否匹配它的 description；匹配就按它做。');
         parts.push('');
+        // 外层容器按 spec：<available_skills>...</available_skills>
+        parts.push('<available_skills>');
         parts.push(skeleton);
+        parts.push('</available_skills>');
     }
     for (const [name, body] of bodies) {
         parts.push('', `## skill: ${name}`, '', body.trim());

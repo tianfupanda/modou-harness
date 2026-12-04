@@ -65,6 +65,7 @@
 |---|:--:|:--:|:--:|---|
 | SKILL.md 加载 / 校验 / 预算 | ✅ | ✅ 自动装载 | ✅ | `skill: 发现 N 个` |
 | 正文按需激活 | ✅ | ✅ `--skill` | ✅ | 60 章修复：原先 15 个里 8 个超 2000 token 被静默丢弃，改为截断后 **15/15 可加载**；端到端实测模型引用了截断后正文的原文 |
+| **spec 格式对齐** | ✅ | ✅ 自动 | ✅ | 61 章：`<available_skills>` + `location` 绝对路径（官方 spec 硬要求）；端到端实测模型按 location 读到正文（修复前报"被沙箱越界"） |
 | **角色绑定 skill**（05 §3.2） | ❌ | — | — | **完全未实现**：`ROLES` 只有工具面/写权限维度，没有 skill 维度；6 个角色只做了 3 个；表中 8 个 skill 未写。实际 vendor 的是方法论包，与角色方案无关（05 §3.4） |
 | 触发准确率 | — | — | 🔶 8/8（用例自建） | 21 章，**不能外推** |
 | vendor 内置 skill | ✅ 15 个 | ✅ 自动装载 | 🔶 触发率 1/3（n=3） | 56 章：上游 obra/superpowers MIT，补 license+pin commit 后可加载；5 个默认开启 |
@@ -112,7 +113,7 @@ modou run <plan.json>
 modou run resume <run-id>
 
 # 停机验证（无需模型）
-npm test                                   # 377 例，含真实 kill -9 / 判别力 8 例
+npm test                                   # 381 例，含真实 kill -9 / 判别力 8 例
 node tools/verify-mutants.mjs              # 变异筛选 8/8
 node tools/graph-correctness.mjs . --sample 60
 node tools/lowspec-bench.mjs               # 4C/8G cgroup

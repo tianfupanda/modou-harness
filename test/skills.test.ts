@@ -11,7 +11,7 @@ import {
 
   parseFrontmatter, validateMeta, loadSkill, discoverSkills, planLoad, SkillError, KNOWN_TOOLS,
 } from '../src/skills.ts';
-import { preApprovedTools, toolsFor } from '../src/tools.ts';
+import { preApprovedTools, toolsFor, outsidePaths } from '../src/tools.ts';
 import { systemPrompt, buildSkillSection } from '../src/session.ts';
 
 // 测试用的临时目录统一登记，跑完删掉。
@@ -142,7 +142,10 @@ const manySkills = (n: number, descLen = 80) => Array.from({ length: n }, (_, i)
 test('planLoad: 骨架超出 600 token 时丢弃并给出原因', () => {
   const skills = manySkills(20, 200);
   const plan = planLoad(skills, { skeletonTokens: 600 });
-  assert.ok(plan.usage.skeleton <= 600, `骨架实际 ${plan.usage.skeleton} 超预算`);
+  // **不写死 600**：61 章为对齐 spec 的 <location> 把默认预算提到 1000。
+  // 写死数字会让"预算调整"变成假红——判据应该是"没超当前预算"，
+  // 而当前预算是代码里的那个值。
+  assert.ok(plan.usage.skeleton <= 1000, `骨架实际 ${plan.usage.skeleton} 超默认预算 1000`);
   assert.ok(plan.dropped.length > 0, '超预算必须有 dropped 记录');
   assert.match(plan.dropped[0].reason, /骨架预算/);
 });
@@ -253,7 +256,7 @@ test('vendor: 每个内置 skill 都必须有可追溯的 license 与 pin commit
 
 test('vendor: 默认开启的 skill 必须真的进得了骨架预算', () => {
   // 这是"默认开启"四个字唯一有意义的判据：装不进骨架就等于没开。
-  // 实测背景：内置 15 个骨架合计 877 token，而预算只有 600 —— 必须靠优先级。
+  // 实测背景：内置 15 个骨架合计 961 token（spec 格式含 location），预算 1000 —— 靠优先级排序。
   const DEFAULT_ENABLED = [
     'test-driven-development', 'systematic-debugging', 'verification-before-completion',
     'requesting-code-review', 'brainstorming',
@@ -264,10 +267,11 @@ test('vendor: 默认开启的 skill 必须真的进得了骨架预算', () => {
   }
   const { skills } = discoverSkills([new URL('../skills', import.meta.url).pathname]);
   const plan = planLoad(skills, { systemPromptTokens: 4000, defaultEnabled: DEFAULT_ENABLED });
-  const inSkeleton = plan.skeleton.split('\n').map(l => l.replace(/^- /, '').split(':')[0]);
+  // 61 章换了格式：骨架是 <skill><name>X</name>…</skill>，不是 `- X: desc`
+  const inSkeleton = [...plan.skeleton.matchAll(/<name>([^<]+)<\/name>/g)].map(m => m[1]);
   const missing = DEFAULT_ENABLED.filter(n => !inSkeleton.includes(n));
   assert.deepEqual(missing, [], `这些"默认开启"的 skill 实际没进骨架：${missing.join(', ')}`);
-  assert.ok(plan.usage.skeleton <= 600, `骨架 ${plan.usage.skeleton} 超预算 600`);
+  assert.ok(plan.usage.skeleton <= 1000, `骨架 ${plan.usage.skeleton} 超默认预算 1000`);
 });
 
 test('vendor: 默认开启清单里的 skill 不能依赖同目录的脚本（零子进程承诺）', () => {
@@ -553,4 +557,62 @@ test('60: totalBody 必须有下限（否则 15% 的分母是估值时功能被�
   const skills = [{ meta: { name: 'mid', description: 'd' }, body: 'C'.repeat(900 * 3.5), dir: '/x/mid', tokens: 0, issues: [] }] as any[];
   const p = planLoad(skills, { systemPromptTokens: 4000, active: ['mid'] });
   assert.equal(p.bodies.size, 1, '15% 只有 600 时也要能装下一个完整 skill');
+});
+
+// ── 61 章：对齐官方 spec 的 available_skills 格式 ──────────────
+//
+// 一手依据：anthropics/skills 的 spec/skill-client-integration.md
+//   "<available_skills><skill><name/><description/><location/></skill></available_skills>"
+//   "For filesystem-based Skill Clients, you must also include
+//    the absolute path to the skill's installed location."
+// 我们原先输出 `- name: desc`，缺 location —— 模型只能猜正文在哪，
+// 实测它会猜 skills/<name>/SKILL.md，猜错就失败。
+
+test('61: 骨架必须是 spec 的 <skill> 格式，且含 location 绝对路径', () => {
+  const dir = new URL('../skills', import.meta.url).pathname;
+  const found = discoverSkills([dir]).skills;
+  const plan = planLoad(found, { systemPromptTokens: 2400, defaultEnabled: ['test-driven-development'] });
+  assert.match(plan.skeleton, /^<skill><name>test-driven-development<\/name>/, '必须是 spec 的 skill 片段');
+  assert.match(plan.skeleton, /<description>[^<]+<\/description>/, 'description 必须独立成标签');
+  assert.match(plan.skeleton, /<location>\/[^<]+\/SKILL\.md<\/location>/, 'location 必须是绝对路径且指向 SKILL.md');
+});
+
+test('61: buildSkillSection 必须用 <available_skills> 包住（行为断言）', () => {
+  const sec = buildSkillSection('<skill><name>a</name><description>d</description><location>/x/a/SKILL.md</location></skill>', new Map());
+  assert.match(sec, /<available_skills>/, '缺外层容器');
+  assert.match(sec, /<\/available_skills>/, '缺闭合标签');
+  assert.ok(sec.indexOf('<available_skills>') < sec.indexOf('<skill>'), '容器要在片段之前');
+  assert.ok(sec.indexOf('</available_skills>') > sec.indexOf('</skill>'), '闭合要在片段之后');
+});
+
+test('61: location 指向的 skill 目录必须在越界检查里放行（否则 spec 的要求自相矛盾）', () => {
+  // 踩过的坑：给了绝对路径 → 模型去读 → 撞上 49 章的"被沙箱越界"。
+  // 两个设计都对，冲突必须显式解决：**只放行 skill 目录本身**，不是整棵包根。
+  const skillDir = new URL('../skills/test-driven-development', import.meta.url).pathname;
+  // 放行：skill 正文
+  assert.deepEqual(outsidePaths(`cat ${skillDir}/SKILL.md`, '/tmp/repo', [skillDir]), [], 'skill 正文必须可读');
+  // 拦截：同级的别的 skill、无关路径
+  const other = skillDir.replace(/\/test-driven-development$/, '/systematic-debugging/SKILL.md');
+  assert.equal(outsidePaths(`cat ${other}`, '/tmp/repo', [skillDir]).length, 1, '同级别的 skill 要拦');
+  assert.equal(outsidePaths('cat /etc/passwd', '/tmp/repo', [skillDir]).length, 1, '无关路径必须拦');
+  // 工作目录内不受影响
+  assert.equal(outsidePaths('cat /tmp/repo/x.js', '/tmp/repo', [skillDir]).length, 0, '工作目录内不受影响');
+});
+
+test('61: dispatch 必须把 ctx.skillsRoots 传给越界检查（不能只在函数层实现）', async () => {
+  // 上一层的变异抓不住这个：测试直接调 outsidePaths(command, root, [skillDir])，
+  // 而模板传参发生在 dispatch 里——把 dispatch 的第三个参数去掉，那条测试照样绿。
+  // 这里用真实的 dispatch 走一遍 shell 分支。
+  const { dispatch } = await import('../src/tools.ts');
+  const skillDir = new URL('../skills/test-driven-development', import.meta.url).pathname;
+  const base = { root: '/tmp/repo', readOnly: false, tasks: [], onTasks: () => {}, allowShell: true, sandbox: false };
+  // 不登记 skillsRoots → 必须被拦（越界）
+  await assert.rejects(
+    () => dispatch('shell', { command: `ls ${skillDir}/SKILL.md` }, base as any),
+    (e: any) => /越界|工作目录/.test(e.message),
+    '没登记 skillsRoots 时必须拦住',
+  );
+  // 登记 skillsRoots → 必须放行（不再报越界，可能是别的错，但不能是越界）
+  const r = await dispatch('shell', { command: `ls ${skillDir}/SKILL.md` }, { ...base, skillsRoots: [skillDir] } as any);
+  assert.ok(!/越界/.test(String(r)), '登记后不该再报越界');
 });

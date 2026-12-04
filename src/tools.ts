@@ -58,6 +58,15 @@ export interface ToolContext {
    * 缺省 = 没有任何预授权，行为与 56 章之前一致。
    */
   preApproved?: Set<string>;
+  /**
+   * skill 目录的合法根（60 章）。shell 越界检查会豁免这些路径。
+   *
+   * 为什么必须单独一个字段而不是直接放行包根：官方 spec 要求 skill 的
+   * `location` 给绝对路径，而 skill 在**包内**、工作目录是**用户仓库**，
+   * 两者天然不同。不放行，模型按 location 读正文会被 49 章的越界检查拦住。
+   * 放行整个包根又等于重新打开 49 章堵的洞。所以只放行 skill 目录。
+   */
+  skillsRoots?: string[];
 }
 
 /**
@@ -414,7 +423,18 @@ const HARNESS_DIRS = ['.modou', '.codegraph', '.git'];
 const SAFE_ABS = ['/dev/null', '/dev/stdin', '/dev/stdout', '/dev/stderr', '/dev/tty',
   '/usr', '/bin', '/sbin', '/lib', '/lib64', '/etc/hosts', '/proc/self', '/sys/devices'];
 
-export function outsidePaths(command: string, root: string): string[] {
+/**
+ * 扫描 shell 命令里越出工作目录的绝对路径。
+ *
+ * @param extraRoots 额外的合法根（60 章）。存在的理由：skill 的 `location` 是
+ *   **包内绝对路径**（官方 spec 要求给绝对路径），而工作目录是用户仓库——
+ *   两者天然不同。不加豁免的话，模型按 spec 给的 location 去读正文，
+ *   会撞上 49 章的越界拦截："被沙箱越界"。
+ *
+ *   **只放行 skill 目录本身**，不是整个包根——否则 agent 又能读遍仓库
+ *   （那正是 49 章要防的）。
+ */
+export function outsidePaths(command: string, root: string, extraRoots: string[] = []): string[] {
   const out: string[] = [];
   // 逐个找 `/`，向右吃路径字符，再检查边界。
   // 不用一个大正则：`$` 在 matchAll 里的语义、以及「后面必须是什么」的先行断言
@@ -436,6 +456,8 @@ export function outsidePaths(command: string, root: string): string[] {
     if (SAFE_ABS.some(s => p === s || p.startsWith(s + '/'))) continue;
     const rel = relative(root, p);
     if (!rel.startsWith('..') && !rel.split(sep).includes('..')) continue;
+    // 在某个豁免根内则放行（skill 目录）
+    if (extraRoots.some(r => { const rr = relative(r, p); return rr === '' || (!rr.startsWith('..') && !rr.split(sep).includes('..')); })) continue;
     out.push(p);
   }
   return [...new Set(out)];
@@ -623,7 +645,7 @@ export async function dispatch(name: string, input: Record<string, any>, ctx: To
       // 实测 agent 会用 `ls /abs/path`、`head /abs/path/README.md`、
       // `git -C /abs/path log` 读遍工作副本之外的整个仓库。
       // 后果：读到副本外的既有失败，去修无关模块，40 轮耗尽。
-      const escaped = outsidePaths(String(input.command), ctx.root);
+      const escaped = outsidePaths(String(input.command), ctx.root, ctx.skillsRoots ?? []);
       if (escaped.length) {
         throw new ToolError(
           `路径越界：${escaped[0]} 不在工作目录 ${ctx.root} 内。`

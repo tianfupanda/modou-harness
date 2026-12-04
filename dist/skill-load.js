@@ -52,11 +52,19 @@ export function loadSkillsInto(ctx, opts) {
         ];
         const found = discoverSkills(roots);
         out.found = found.skills.length;
+        // 把 skill 实际所在的目录登记为合法根（60 章）：模型的 location 是绝对路径，
+        // 不登记就会被 49 章的越界检查拦住。**只登记存在 skill 的目录**，
+        // 不登记整棵包根——那会重新打开 49 章堵的洞。
+        ctx.skillsRoots = [...new Set(found.skills.map(s => s.dir))];
         if (!found.skills.length)
             return out;
         const plan = planLoad(found.skills, {
             active: opts.activate,
-            systemPromptTokens: 4000,
+            // 60 章：分母不再是 05 章的估值 4000，而是**实测的非 skill 系统提示大小**。
+            // 估 4000 时 15%=600，比任何单个 skill 正文都小，等于把 --skill 静默关掉；
+            // 实测非 skill 部分只有 ~201 token，15% 太小没有意义，
+            // 所以显式给 minBodyTokens 兜底（见 planLoad）。
+            systemPromptTokens: 2400,
             defaultEnabled: DEFAULT_ENABLED,
         });
         out.section = buildSkillSection(plan.skeleton, plan.bodies, { strict: opts.strict });
