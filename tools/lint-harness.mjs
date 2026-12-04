@@ -440,6 +440,28 @@ check('README 调研索引的行数与实测一致', () => {
   return bad.length ? bad.join(' | ') : true;
 });
 
+// 24) docs/ 的章节编号不能重复
+//
+// 为什么需要：59 章我写了两份（预注册 + 结论），编号撞车而没人发现——
+// 直到 site/gen-docs.mjs 报 `dup ['59']`。手工往 docs/ 里加章节时很容易犯。
+// 修法是 59a/59b（同一章的两个部分），不是删掉一份。
+check('docs/ 章节编号不重复', () => {
+  const files = readdirSync('docs').filter(f => /^\d+[a-z]?-[a-z-]+\.md$/.test(f));
+  const base = new Map();   // "59" → [文件名...]
+  const dup = [];
+  for (const f of files) {
+    const num = /^(\d+)/.exec(f)[1];
+    if (!base.has(num)) base.set(num, []);
+    base.get(num).push(f);
+  }
+  for (const [num, fs_] of base) {
+    // 允许 59 + 59a 这种"同章分册"，但要都是带字母后缀的才算合法
+    const bare = fs_.filter(f => !/^\d+[a-z]-/.test(f));
+    if (bare.length > 1) dup.push(`${num}: ${fs_.join(', ')}`);
+  }
+  return dup.length ? '编号重复：' + dup.join(' | ') : true;
+});
+
 for (const o of ok) process.stdout.write(`PASS  ${o}\n`);
 for (const f of fail) process.stdout.write(`FAIL  ${f}\n`);
 process.stdout.write(`\n${ok.length} passed, ${fail.length} failed\n`);

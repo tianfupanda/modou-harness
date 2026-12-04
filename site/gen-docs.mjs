@@ -1,4 +1,14 @@
-// 临时生成器：从 docs/*.md 生成 site/docs.html（用完即删）
+// 从 docs/*.md 生成 site/docs.html。
+//
+// 为什么保留而不是用完即删：docs.html 的内容必须与 docs/ 目录**永远同步**，
+// 手工维护必然漏（实测：官网曾落后 9 章，测试因此红了很久）。
+// 有了这个生成器，文档更新后重跑一次即可。
+//
+// 用法：node site/gen-docs.mjs
+//
+// 已知编号空洞：41 章从未存在（40 → 42 是历史跳跃）。
+// 这不是缺失，不需要补——补一章假的比留着空洞更糟。
+// 测试会检查「docs.html 列出的每篇都真实存在」+「存在的都被列出」双向一致。
 import fs from 'node:fs';
 
 const files = fs.readdirSync('docs').filter((f) => f.endsWith('.md'));
@@ -69,8 +79,10 @@ const rows = files.map(readDoc).sort((a, b) =>
 
 const nums = rows.filter((r) => r.num !== null).map((r) => Number(r.num));
 const maxNum = Math.max(...nums);
+// 已知编号空洞：41 章从未存在（40 → 42 是历史跳跃）。补一章假的比留空洞更糟。
+const KNOWN_GAPS = new Set([41]);
 const missing = [];
-for (let i = 0; i <= maxNum; i++) if (!nums.includes(i)) missing.push(i);
+for (let i = 0; i <= maxNum; i++) if (!nums.includes(i) && !KNOWN_GAPS.has(i)) missing.push(i);
 const dup = rows.map((r) => r.num).filter((n, i, a) => n !== null && a.indexOf(n) !== i);
 
 const rowHtml = (r) => {
