@@ -121,6 +121,7 @@ modou index / org / verify / stats / doctor
 52. [52 真实需求](docs/52-real-tasks.md) —— 3/3 真实任务完成，且**注入 bug 后测试都变红**（不是"跑完了"，是"改错了会被抓住"）
 53. [53 dogfooding 的四个真问题](docs/53-dogfooding-findings.md) —— 用 modou 建自己的官网，暴露 4 个受控测试测不到的问题（证据包缺失 / 不落库 / runId 静默覆盖 / 验收格式限制）；**全部修复并逐条做了红绿双向验证**
 54. [54 第一次整工程评估](docs/54-engineering-audit.md) —— **两个 P0**：npm 安装拿到过期 dist（用户拿不到修好的代码）；`engines>=22.18` 但 Node 22 的 TAP reporter 让验收门全坏。另有 `git diff HEAD` 泄漏、`ToolContext` 缺 approval 静默放行 R2；cli.ts 拆分至 595 行。**每条都做了红绿双向验证**
+55. [55 默认集成的 skill](docs/55-skills-not-shipped.md) —— **机制真生效，产品是空的**：三条通路（骨架进 prompt / `--skill` 激活正文 / 默认按需自读）都用真模型验过，但内置 `skills/` 目录从未存在，**装完默认 0 个**。另发现 `allowed-tools` 是装饰性字段（写了不生效）
 
 ## 图表（专业工具绘制，源文件可改）
 

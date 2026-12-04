@@ -3,9 +3,10 @@
 // 下面两个 fixture 直接照抄 anthropics/skills 的真实结构（含 `|-` 块与长 description）。
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
 
   parseFrontmatter, validateMeta, loadSkill, discoverSkills, planLoad, SkillError,
@@ -179,4 +180,38 @@ test('planLoad: 预算充足时全部装载且 usage 可复算', () => {
   let sum = 0;
   for (const b of plan.bodies.values()) sum += Math.ceil(b.length / 3.5);
   assert.equal(sum, plan.usage.bodies, 'usage.bodies 必须等于各正文估算之和');
+});
+
+// ── 55 章：产品层的断言（之前 20 例全是单元测试，没有一例问"默认有几个"）──
+//
+// 25 章 `plan/run/resume` 有库无入口是同一类：组件都对，产品层面是空的。
+// 这两条断言的共同点是**站在用户的位置问问题**：
+//   - 装完之后，默认能用的 skill 有几个？
+//   - 文档说的内置目录，在仓库里真的存在吗？
+
+test('产品: 默认配置下的内置 skill 数必须与 package.json 声明一致', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const declaresSkills = (pkg.files ?? []).some((f: string) => f.replace(/\/$/, '') === 'skills');
+  const builtinDir = new URL('../skills', import.meta.url).pathname;
+  const exists = existsSync(builtinDir);
+  const count = exists ? readdirSync(builtinDir).filter(d => existsSync(join(builtinDir, d, 'SKILL.md'))).length : 0;
+
+  // 要么"声明了且真有"，要么"没声明"。
+  // **不允许"声明了但没有"**——那正是 55 章查出的状态：
+  // files 里写着 skills/，打包出来 0 个，用户以为内置了 11 个方法论。
+  if (declaresSkills) {
+    assert.ok(exists, `package.json 的 files 声明了 skills/，但仓库里没有这个目录——发布包里会是空的`);
+    assert.ok(count > 0, `skills/ 存在但一个 SKILL.md 都没有`);
+  } else {
+    assert.equal(exists, false, `skills/ 目录存在但没在 files 里声明，会被 npm 漏掉`);
+  }
+});
+
+test('产品: 三个搜索根目录必须与代码里写的一致（防漂移）', () => {
+  // CLI 里的三个 root 是"项目 > 用户 > 内置"。任何一处改名，
+  // 都会让某一层静默失效（没有报错，只是永远发现不到）。
+  const cli = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
+  assert.match(cli, /join\(o\.cwd, '\.modou', 'skills'\)/, '项目级 root');
+  assert.match(cli, /'\.modou', 'skills'\)\s*,?\s*$/m, '用户级 root 也要是 .modou/skills');
+  assert.match(cli, /'\.\.', 'skills'/, '内置 root 必须是包根的 skills/');
 });
