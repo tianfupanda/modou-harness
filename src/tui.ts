@@ -92,9 +92,10 @@ export class Tui {
   private inThinking = false;
   private spinner = 0;
   private spinnerTimer?: ReturnType<typeof setInterval>;
-  /** 光标闪烁相位（官网设计：输入行末有一个闪烁方块） */
+  /** 光标相位。只用来在"有内容"和"空占位"之间切换视觉，不做定时闪烁。 */
   private caretOn = true;
-  private caretTimer?: ReturnType<typeof setInterval>;
+  /** 上一帧的每一行内容，用来做差量重绘（63 章：整屏重写会抖）。 */
+  private lastFrame: string[] = [];
   private enabled: boolean;
   /** 静默：连纯流式都不写 stdout（--json 用，stdout 只能有一个 JSON 文档）。 */
   private silent = false;
@@ -126,18 +127,15 @@ export class Tui {
         this.render();
       }
     }, 120);
-    // 光标独立节拍：空闲时也要闪，否则看起来像卡死了
-    this.caretTimer = setInterval(() => {
-      if (this.status === 'EXECUTING' || this.status === 'PLANNING' || this.status === 'VERIFYING') return;
-      this.caretOn = !this.caretOn;
-      this.render();
-    }, 560);
+    // **刻意不做光标闪烁定时器**（63 章）。
+    // 每 560ms 重绘整屏会让输入框不停跳动、把正在敲的字盖掉——实测用户直接报障。
+    // 正确做法：光标常亮，只在内容变化时重绘（见 setInput）。
+    // 闪烁是装饰，抖动是缺陷；两者冲突时选不抖。
   }
 
   stop(): void {
     if (!this.enabled || !this.started) return;
     if (this.spinnerTimer) { clearInterval(this.spinnerTimer); this.spinnerTimer = undefined; }
-    if (this.caretTimer) { clearInterval(this.caretTimer); this.caretTimer = undefined; }
     process.off('SIGWINCH', this.onResize);
     process.stdout.write(`${ESC}?25h${ESC}?1049l`);   // 显示光标 + 退出备用屏
     this.started = false;
@@ -192,6 +190,8 @@ export class Tui {
   }
 
   setInput(s: string): void { this.input = s; this.render(); }
+  /** 当前输入内容（原始模式下由 CLI 逐键维护，TUI 只负责画）。 */
+  getInput(): string { return this.input; }
 
   private trim(): void {
     const max = Math.max(200, (this.rows - 4) * 4);
@@ -208,29 +208,43 @@ export class Tui {
     const leftLines = this.buildLeft(leftW, bodyRows);
     const rightLines = this.buildRight(rightW, bodyRows);
 
-    const out: string[] = [`${ESC}H`];
+    // ── 差量重绘（63 章）────────────────────────────
+    //
+    // 原先每帧 `\x1b[H` 回左上角 + 整屏重写。spinner 120ms 一次，于是
+    // 每秒 8 次全屏擦写 → 视觉上整屏都在抖，而且**左栏的抖动会连带右栏一起重画**
+    // （用户原话："跳动问题还影响到右栏的任务清单"）。
+    //
+    // 现在只重画内容真正变化的行：每行用 `\x1b[<row>;1H` 定位后覆写。
+    // 没变的行一个字节都不发。
+    const frame: string[] = [];
     for (let i = 0; i < bodyRows; i++) {
       const l = leftLines[i] ?? '';
       const r = rightLines[i] ?? '';
-      out.push(pad(' ' + l, leftW) + `${DIM}│${RESET}` + pad(' ' + r, rightW) + '\r\n');
+      frame.push(pad(' ' + l, leftW) + `${DIM}│${RESET}` + pad(' ' + r, rightW));
     }
     // 分隔线
-    out.push(`${DIM}${'─'.repeat(cols)}${RESET}\r\n`);
-    // 输入行
-    // 官网设计：➜ 亮绿 + 方块光标；无输入时显示淡色占位提示
+    frame.push(`${DIM}${'─'.repeat(cols)}${RESET}`);
+    // 输入行：➜ 亮绿 + 常亮方块光标；input 为空才出占位提示
     const prompt = `${BOLD}${BRIGHT_GREEN}➜${RESET} `;
     const avail = cols - 3;
-    const caret = this.caretOn ? `${BRIGHT_GREEN}▌${RESET}` : ' ';
+    const caret = `${BRIGHT_GREEN}▌${RESET}`;
     let inputLine: string;
-    if (!this.input) {
+    if (this.input.length === 0) {
       inputLine = `${DIM}输入你的任务…${RESET} ${caret}`;
     } else {
-      const inputLines = wrap(this.input, avail - 2);
-      const shown = inputLines[inputLines.length - 1] ?? '';
-      inputLine = shown.slice(0, Math.max(0, avail - 2)) + caret;
+      const inputLines = wrap(this.input, Math.max(1, avail - 2));
+      inputLine = (inputLines[inputLines.length - 1] ?? '') + caret;
     }
-    out.push(prompt + inputLine + `${ESC}K`);
-    process.stdout.write(out.join(''));
+    frame.push(prompt + inputLine + `${ESC}K`);
+
+    const out: string[] = [];
+    const fullRedraw = this.lastFrame.length !== frame.length;
+    for (let i = 0; i < frame.length; i++) {
+      if (!fullRedraw && this.lastFrame[i] === frame[i]) continue;
+      out.push(`${ESC}${i + 1};1H` + frame[i] + `${ESC}K`);
+    }
+    this.lastFrame = frame;
+    if (out.length) process.stdout.write(out.join(''));
   }
 
   private buildLeft(w: number, rows: number): string[] {
@@ -238,8 +252,13 @@ export class Tui {
     for (const l of this.left) items.push(...wrap(l.text, w));
     if (this.thinking) {
       const spin = SPINNER[this.spinner];
-      const txt = this.thinking.split('\n').filter(x => x.trim()).slice(-2).join(' ');
-      items.push(...wrap(`${MAGENTA}${spin} Thinking…${RESET} ${DIM}${txt.slice(-Math.max(10, w - 14))}${RESET}`, w));
+      // **不取尾部滑动窗口**（63 章）：先前用 `txt.slice(-N)`，thinking 每增长一个字符
+      // 整段文字就横向左移一格，视觉上是"左栏在不停跳"。配合 120ms 整屏重绘，
+      // 用户直接报障。改为**取开头定长**：文字从左往右长出来，已显示的部分不动。
+      const txt = this.thinking.split('\n').filter(x => x.trim()).join(' ');
+      const room = Math.max(10, w - 14);
+      const clipped = txt.length > room ? txt.slice(0, room - 1) + '…' : txt;
+      items.push(...wrap(`${MAGENTA}${spin} Thinking…${RESET} ${DIM}${clipped}${RESET}`, w));
     }
     if (this.partial) {
       const lines = this.partial.split('\n');

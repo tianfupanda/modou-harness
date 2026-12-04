@@ -155,7 +155,9 @@ test('62: 提示符是 ➜ 亮绿 + 方块光标（对齐官网）', () => {
   assert.match(TUI_SRC, /BRIGHT_GREEN\}➜\$\{RESET\}/, '提示符必须是 ➜');
   assert.ok(!/\$\{BOLD\}\$\{CYAN\}>/.test(TUI_SRC), '不能退回旧的 > 提示符');
   assert.ok(TUI_SRC.includes('▌'), '必须有方块光标');
-  assert.match(TUI_SRC, /caretTimer\s*=\s*setInterval/, '光标要独立定时器（空闲时也闪）');
+  // 63 章改主意了：**不要**定时闪烁。实测每 560ms 整屏重绘会让输入框抖动、
+  // 把用户正在敲的字盖掉（用户直接报障）。光标改为常亮，只在内容变化时重绘。
+  assert.ok(!/caretTimer/.test(TUI_SRC), '不能有光标定时器——会造成输入框抖动');
 });
 
 test('62: 空输入时显示「输入你的任务…」占位提示', () => {
@@ -188,16 +190,70 @@ test('62: 工具行配色对齐官网（⏺绿 / 路径琥珀 / 计数着色）'
   assert.ok(!/\$\{ok \? '' : ''\}/.test(CLI_SRC), '残留的死代码要清掉');
 });
 
-test('62: 交互模式跑完一轮后必须清空输入行（否则与占位提示叠加）', () => {
-  // 实测 bug：任务跑完后输入行还留着上一句，与「输入你的任务…」叠在一起。
+test('63: 输入必须走原始模式逐键处理（readline 会与 TUI 抢终端）', () => {
+  // readline 只在整行回车后交付文本，打字过程中 TUI 不知道 → 占位提示叠在输入上。
   const cli = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
-  const loop = cli.slice(cli.indexOf('for await (const line of rl)'));
-  assert.match(loop.slice(0, 900), /tui\.setInput\(''\)/, '任务结束后必须清空输入');
+  assert.match(cli, /setRawMode\?\.\(true\)/, '必须进原始模式');
+  assert.match(cli, /on\('keypress'/, '必须逐键处理');
+  assert.ok(!/for await \(const line of rl\)/.test(cli), '不能再用 readline 逐行迭代');
+  // 回车提交后要清空，让占位提示回来
+  assert.match(cli, /key\?\.name === 'return'[\s\S]{0,120}setInput\(''\)/, '回车后要清空输入');
 });
 
-test('62: 交互模式也必须写证据包（出口不能只开在 -p 路径）', () => {
+test('63: 交互模式也必须写证据包（出口不能只开在 -p 路径）', () => {
   // 「出口缺失」第 4 次复发：53 章证据包 / 58 章 stats / 59 章 --json / 这次交互模式。
   const cli = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
-  const loop = cli.slice(cli.indexOf('for await (const line of rl)'));
-  assert.match(loop.slice(0, 1400), /writeEvidence\(/, '交互模式也要落证据包');
+  const loop = cli.slice(cli.indexOf("stdin.on('keypress'"));
+  assert.match(loop.slice(0, 2500), /writeEvidence\(/, '交互模式也要落证据包');
+});
+
+test('63: 差量重绘必须是行为，不是"代码里有这个字符串"', () => {
+  // 实测：spinner 120ms 一次整屏重写，每秒 8 次全屏擦画 →
+  // 左栏抖，且**右栏任务清单一并被重画**（用户原话）。
+  //
+  // 初版这条只断言源码里有 lastFrame / 行定位串——**变异验证抓不住**
+  // （把差量判断那行删掉，字符串还在）。改成真的渲两帧、比对输出。
+  const tui = new Tui({ enabled: true, silent: false });
+  const chunks: string[] = [];
+  const orig = process.stdout.write.bind(process.stdout);
+  (process.stdout as any).write = (c: any) => { chunks.push(String(c)); return true; };
+  try {
+    (tui as any).started = true;
+    (tui as any).enabled = true;
+    (tui as any).cols = 100;
+    (tui as any).rows = 20;
+    // 注意 push() 内部就会 render()，所以捕获到的就是首帧
+    chunks.length = 0;
+    tui.push('第一行内容');
+    const f1 = chunks.join('');
+    assert.ok(f1.length > 0, `第 1 帧应有输出，实际 ${f1.length} 字节`);
+    chunks.length = 0;
+    tui.render();                     // 内容没变 → 不该输出任何字节
+    const f2 = chunks.join('');
+    chunks.length = 0;
+    tui.push('第二行内容');
+    tui.render();
+    const f3 = chunks.join('');
+
+    assert.ok(!f1.includes('\x1b[H'), '不能再用整屏回左上角');
+    assert.equal(f2, '', `内容没变时不该有任何输出，实际 ${f2.length} 字节`);
+    assert.ok(f3.length > 0, '内容变了必须有输出');
+    assert.ok(f3.length < f1.length, `差量(${f3.length}) 应小于全画(${f1.length})`);
+  } finally {
+    (process.stdout as any).write = orig;
+    tui.stop();
+  }
+});
+
+test('63: thinking 文本不能取尾部滑动窗口（会横向滚动）', () => {
+  // 先前用 `txt.slice(-N)`：thinking 每长一个字符，整段文字左移一格 → 视觉上在跳。
+  assert.ok(!/txt\.slice\(-Math\.max/.test(TUI_SRC), '不能用尾部切片（会滚动）');
+  assert.match(TUI_SRC, /txt\.slice\(0, room - 1\)/, '应从开头取定长');
+});
+
+test('63: 回车必须同时认 return 与 enter（管道输入的 \\n 是 enter）', () => {
+  // 实测 bug：真终端发 \r → name='return'；管道/重定向的 \n → name='enter'。
+  // 只认 return 的话，脚本化和 CI 里回车完全没反应（"打了字但任务不执行"）。
+  const cli = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
+  assert.match(cli, /key\?\.name === 'return' \|\| key\?\.name === 'enter'/, '两种键名都要认');
 });

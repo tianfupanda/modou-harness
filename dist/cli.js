@@ -396,33 +396,71 @@ async function main() {
         else {
             // 交互 REPL
             const readline = await import('node:readline');
-            const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-            // TUI 自己画输入行；这里用 readline 只取行
-            for await (const line of rl) {
-                if (!line.trim())
-                    continue;
-                if (line.trim() === '/exit' || line.trim() === '/quit')
-                    break;
-                // 先展示用户这句（输入行位置），跑完再清空回占位提示。
-                // **不清空是个真 bug**：实测任务跑完后输入行还留着上一句，
-                // 与「输入你的任务…」占位提示叠在一起（占位只在 input 为空时显示）。
-                tui.setInput(line);
-                const r = await runOnce(line);
-                results.push(r);
-                tui.setInput('');
-                // 交互模式也写证据包（62 章）。原先只有 -p 路径写——
-                // 实测交互跑完任务后 .modou/runs/ 是空的，"做过什么"无从复核。
-                // 这是「出口缺失」的第 4 次复发（53 章证据包 / 58 章 stats /
-                // 59 章 --json / 这次交互模式）。规律：加指标就要把所有出口数一遍。
-                try {
-                    const { buildEvidence, writeEvidence } = await import("./evidence.js");
-                    writeEvidence(o.cwd, buildEvidence(o.cwd, model, line, r));
+            // 原始模式输入（63 章）。
+            //
+            // **为什么不能用 readline**：readline 只在"整行回车后"把文本交给调用方，
+            // 用户在打字过程中 TUI 一无所知（tui.input 一直是空字符串），于是
+            //   · 占位提示「输入你的任务…」永远在，和用户输入叠在一起
+            //   · TUI 每 560ms 重绘一次并 [K 清行，把正在敲的内容擦掉
+            // 实测症状：输入框不停跳动、输入被掩盖。
+            //
+            // 根因是两个程序抢同一个终端。修法：TUI 独占终端，逐键处理。
+            const { emitKeypressEvents } = await import('node:readline');
+            const stdin = process.stdin;
+            emitKeypressEvents(stdin);
+            stdin.setRawMode?.(true);
+            stdin.resume();
+            process.stdout.write('\x1b[?25l'); // 光标由 TUI 自己画
+            let submitResolve = null;
+            const onSubmit = (line) => { const r = submitResolve; submitResolve = null; r?.(line); };
+            stdin.on('keypress', (str, key) => {
+                if (key?.ctrl && key.name === 'c') {
+                    tui.stop();
+                    process.exit(0);
                 }
-                catch (e) {
-                    process.stderr.write(`证据包写入失败：${e.message}\n`);
+                // **`return` 和 `enter` 都要认**（63 章）：真终端回车发 \r → name='return'，
+                // 而管道/重定向输入的 \n 键名是 'enter'。只认一个的话，脚本化测试和
+                // CI 里回车完全没反应——实测症状是"打了字但任务不执行"。
+                if (key?.name === 'return' || key?.name === 'enter') {
+                    const v = tui.getInput();
+                    tui.setInput('');
+                    onSubmit(v);
+                    return;
+                }
+                if (key?.name === 'backspace') {
+                    tui.setInput(tui.getInput().slice(0, -1));
+                    return;
+                }
+                if (key?.ctrl && key.name === 'u') {
+                    tui.setInput('');
+                    return;
+                }
+                if (str && !key?.ctrl && !key?.meta)
+                    tui.setInput(tui.getInput() + str);
+            });
+            try {
+                for (;;) {
+                    const line = await new Promise(res => { submitResolve = res; });
+                    if (!line.trim())
+                        continue;
+                    if (line.trim() === '/exit' || line.trim() === '/quit')
+                        break;
+                    const r = await runOnce(line);
+                    results.push(r);
+                    // 交互模式也写证据包（62 章）——原先只有 -p 路径写。
+                    try {
+                        const { buildEvidence, writeEvidence } = await import("./evidence.js");
+                        writeEvidence(o.cwd, buildEvidence(o.cwd, model, line, r));
+                    }
+                    catch (e) {
+                        process.stderr.write(`证据包写入失败：${e.message}\n`);
+                    }
                 }
             }
-            rl.close();
+            finally {
+                stdin.setRawMode?.(false);
+                stdin.pause();
+            }
         }
     }
     finally {
