@@ -62,8 +62,31 @@ if (argv.includes('-h') || argv.includes('--help') || argv.length === 0 && !proc
   }
 }
 
-// 其余情况：加载真正的 CLI（这里才开始付 TS 剥离成本）
-import('../src/cli.ts').catch((e) => {
+// 其余情况：加载真正的 CLI。
+//
+// **优先加载 dist/（编译产物）**：npm 全局安装后整个包在 node_modules 下，
+// 而 Node 的类型剥离**不作用于 node_modules 里的文件**——
+// 只 import ../src/cli.ts 会直接报 "Stripping types is currently unsupported
+// for files under node_modules"。这个缺陷只有在真正 npm i -g 之后才暴露，
+// 所有源码目录里的测试都发现不了。
+//
+// 退回 .ts 是为了源码目录直接跑（git clone + npm link 的开发场景），
+// 那时没有 dist/ 或者 dist 过期，走类型剥离反而更快。
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join, sep } from 'node:path';
+
+const here = dirname(fileURLToPath(import.meta.url));
+// 优先级：**源码优先**，dist 兜底。
+// 反过来的话，开发时改了 src 却跑的是过期 dist——那是最难查的一类"改了没生效"。
+// 而 npm 安装的包里 src/*.ts 也在（files 里带了 src/），但 node_modules 下
+// 类型剥离不可用，所以那种情况必须走 dist。
+const srcTs = join(here, '..', 'src', 'cli.ts');
+const built = join(here, '..', 'dist', 'cli.js');
+const inNodeModules = here.includes(`${sep}node_modules${sep}`);
+const target = (!inNodeModules && existsSync(srcTs)) ? srcTs : built;
+
+import(target).catch((e) => {
   process.stderr.write(`\x1b[31m启动失败：${e?.message ?? e}\x1b[0m\n`);
   process.exit(3);
 });

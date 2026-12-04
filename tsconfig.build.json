@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "declaration": false,
+    "sourceMap": false,
+    // 关键：把 import './x.ts' 改写成 './x.js'。
+    // 为什么需要它：源码里所有 import 都带 .ts 后缀（Node 类型剥离要求），
+    // 而编译产物的后缀必须是 .js。手动改 61 处风险太高，交给编译器。
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["src/**/*.ts"]
+}

@@ -33,7 +33,9 @@
     "ci": "npm run ci:check && npm run ci:build",
     "ci:check": "npm run typecheck && npm test && node tools/lint-harness.mjs && node tools/check-consistency.mjs && node tools/verify-design-doc.mjs && node tools/verify-mutants.mjs",
     "ci:build": "node tools/sbom.mjs --out sbom.cdx.json && node tools/bench.mjs > bench.json && node src/cli.ts index -C . >/dev/null && node tools/graph-correctness.mjs . --sample 60 --json graph-correctness.json",
-    "push:all": "bash tools/push-all.sh"
+    "push:all": "bash tools/push-all.sh",
+    "build": "tsc -p tsconfig.build.json",
+    "prepublishOnly": "npm run build"
   },
   "dependencies": {
     "@colbymchenry/codegraph": "1.6.5"
@@ -45,6 +47,7 @@
   "license": "MIT",
   "files": [
     "bin/",
+    "dist/",
     "src/",
     "skills/",
     "README.md",

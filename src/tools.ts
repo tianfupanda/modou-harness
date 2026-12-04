@@ -402,6 +402,31 @@ export function assertInside(root: string, p: string): string {
   return abs;
 }
 
+/**
+ * 跑一条 shell 命令，返回**未压缩**的原始输出。
+ *
+ * 为什么单独抽出来：`shell` 的出口处会把测试输出压成紧凑报告（省 token），
+ * 但 `test` 工具需要**原始输出**才能解析用例计数——对已压缩的文本再解析
+ * 只会得到 "pass=? fail=?"。实测 agent 因此白烧一轮。
+ *
+ * 沙箱、白名单、出网授权门都在 shellArgs 里，这里只是不做压缩那一步。
+ */
+function runRawShell(
+  command: string,
+  ctx: ToolContext,
+  timeoutMs?: number,
+): Promise<{ code: number; out: string }> {
+  const { cmd, args, warn, env } = shellArgs(command, ctx);
+  const timeout = Math.min(timeoutMs ?? 120_000, 600_000);
+  return new Promise((res) => {
+    execFile(cmd, args, { cwd: ctx.root, timeout, maxBuffer: 8 << 20, encoding: 'utf8', ...(env ? { env } : {}) },
+      (err, stdout, stderr) => {
+        const code = err && typeof (err as any).code === 'number' ? (err as any).code : err ? 1 : 0;
+        res({ code, out: `${warn ? warn + '\n' : ''}exit=${code}\n${stdout}${stderr ? '\n[stderr]\n' + stderr : ''}` });
+      });
+  });
+}
+
 export async function dispatch(name: string, input: Record<string, any>, ctx: ToolContext): Promise<string> {
   switch (name) {
     // R4：coverage 只在高风险时附在输出尾部（unresolved 多 = 图可能是瞎的，必须告诉模型去降级）。
@@ -531,28 +556,28 @@ export async function dispatch(name: string, input: Record<string, any>, ctx: To
           'USER',
         );
       }
-      const { cmd, args, warn, env } = shellArgs(input.command, ctx);
-      const timeout = Math.min(input.timeout_ms ?? 120_000, 600_000);
-      return await new Promise<string>((res) => {
-        execFile(cmd, args, { cwd: ctx.root, timeout, maxBuffer: 8 << 20, encoding: 'utf8', ...(env ? { env } : {}) }, (err, stdout, stderr) => {
-          const code = err && typeof (err as any).code === 'number' ? (err as any).code : err ? 1 : 0;
-          const out = `${warn ? warn + '\n' : ''}exit=${code}\n${stdout}${stderr ? '\n[stderr]\n' + stderr : ''}`;
-          // 工具面无法从结构上禁止（test 的运行器推断有副作用），所以在出口处兜底：
-          // 识别出这是测试输出就压成紧凑报告。依据：A/B 实测里模型坚持用 shell 跑测试，
-          // 单次 8045 字符，是两臂共同的最大 token 来源，也是配对方差的主因。
-          if (looksLikeTestRun(input.command, out)) {
-            return res(`exit=${code}\n${summarizeTestOutput(out)}\n（提示：跑测试请直接用 test 工具）`);
-          }
-          res(truncate(out, 4000));
-        });
-      });
+      const raw = await runRawShell(String(input.command), ctx, input.timeout_ms);
+      // 工具面无法从结构上禁止（test 的运行器推断有副作用），所以在出口处兜底：
+      // 识别出这是测试输出就压成紧凑报告。依据：A/B 实测里模型坚持用 shell 跑测试，
+      // 单次 8045 字符，是两臂共同的最大 token 来源，也是配对方差的主因。
+      if (looksLikeTestRun(input.command, raw.out)) {
+        return `exit=${raw.code}\n${summarizeTestOutput(raw.out)}\n（提示：跑测试请直接用 test 工具）`;
+      }
+      return truncate(raw.out, 4000);
     }
     case 'test': {
-      // 复用 shell 的沙箱与白名单，但输出换成紧凑报告
+      // 复用 shell 的沙箱与白名单，但输出换成紧凑报告。
+      //
+      // **不能走 dispatch('shell')**：shell 的出口处会把测试输出压成
+      // `exit=0\npass=5 fail=0 skip=0`，而 summarizeTestOutput 再对那个
+      // **已压缩**文本调 parseTestCounts —— 后者只认 node --test / vitest 的原始格式，
+      // 于是解析失败，返回 "pass=? fail=?" 并附带"未能解析"。
+      // 实测：agent 因此说"测试工具未能识别计数格式，回退看原始输出尾部"，
+      // 白烧一轮。要解析就必须拿原始输出。
       const cmd = await testCommand(ctx.root, input.path);
-      const out = await dispatch('shell', { command: cmd, timeout_ms: input.timeout_ms }, ctx);
-      const exit = Number(/^exit=(\d+)/m.exec(out)?.[1] ?? 1);
-      return `exit=${exit}\n` + summarizeTestOutput(out);
+      const raw = await runRawShell(cmd, ctx, input.timeout_ms);
+      const exit = raw.code;
+      return `exit=${exit}\n` + summarizeTestOutput(raw.out);
     }
     case 'task': {
       const items: TaskItem[] = input.tasks.map((t: any, i: number) => ({ id: String(i + 1), subject: t.subject, status: t.status, activeForm: t.activeForm }));

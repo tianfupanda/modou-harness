@@ -1,0 +1,287 @@
+// 会话：turn loop（02 §5）。状态机 IDLE→PLANNING→EXECUTING→VERIFYING→DONE/FAILED。
+import { streamMessage, withRetry, emptyUsage } from "./model.js";
+import { dispatch, ToolError, toolsFor } from "./tools.js";
+import { ContentLedger } from "./dedup.js";
+import { buildInjectionBlock } from "./context.js";
+function systemPrompt(hasGraph, skillSection = '', injectionBlock = '') {
+    return `你是墨斗 Modou，一个命令行的编程 agent。
+
+运行环境：Node ${process.versions.node}（原生 TS 类型剥离）、工作目录是仓库根、shell 命令默认在断网沙箱内执行。
+
+检索：
+${hasGraph
+        ? `- 图谱已就绪，检索优先用 modou_query（定位）/ modou_node（定义）/ modou_callers（反查）/ modou_explore（概览）/ modou_impact（影响面）。
+- modou_search 是文本兜底，禁止用它复核图查询结果（R2）。`
+        : `- 本仓库未建图谱，用 file_read 读文件、file_search 做正则检索。`}
+
+改动：
+- 改动前先读到原文；file_edit 的 old_string 必须唯一命中。报错就重新取原文，不要猜。
+- 只改必须改的行。不做顺手重构、不做"未来可能需要"的抽象、不写的没人调用的新函数。
+- 每一行改动都要能解释为什么改。
+
+验证：
+- 跑测试优先用 test 工具：它自己推断运行器，并只返回"通过/失败计数 + 失败用例名 + 首行断言"，
+  比用 shell 跑测试省一个数量级 token（实测 8046 → 175 字符）。
+- 用退出码和用例结果判断，不要用"看起来对"判断。
+- 只有 test 工具不适用（非标准运行器、需要构建步骤）时才退回 shell，并自己把输出压窄（如 | tail -20）。
+- 若测试运行器本身跑不起来，先如实说明，再决定是用等价命令验证还是停下来问。
+
+协作：
+- 多步任务先用 task 列出清单，每完成一项立刻更新状态（右侧面板实时显示）。
+- 不确定就问用户，不要默认用户想要什么。
+
+完成后调用 finish，summary 用一两句说清改了什么、怎么验证的。${skillSection}${injectionBlock}`;
+}
+/**
+ * 生成 skill 段。放在系统提示**末尾**：skill 是按会话装的，
+ * 放前面会破坏稳定前缀、打掉 prompt cache（06 §3.6）。
+ */
+export function buildSkillSection(skeleton, bodies) {
+    if (!skeleton && bodies.size === 0)
+        return '';
+    const parts = ['', '', '# 可用方法论（skill）', ''];
+    if (skeleton) {
+        parts.push('以下 skill 有专门的方法论。判断当前任务是否匹配它的 description；匹配就按它做。');
+        parts.push('');
+        parts.push(skeleton);
+    }
+    for (const [name, body] of bodies) {
+        parts.push('', `## skill: ${name}`, '', body.trim());
+    }
+    return parts.join('\n');
+}
+export class Session {
+    messages = [];
+    toolLog = [];
+    usage = emptyUsage();
+    turns = 0;
+    finished = null;
+    cfg;
+    ctx;
+    ev;
+    model;
+    verifyCfg;
+    skillSection = '';
+    store;
+    sessionId = `s-${Date.now().toString(36)}`;
+    turnNo = 0;
+    /** 本次 run 的用户目标原文，用于注入块（12 §5.4）。 */
+    currentGoal = '';
+    constructor(cfg, ctx, ev, model, verifyCfg, skillSection = '', store) {
+        this.cfg = cfg;
+        this.ctx = ctx;
+        this.ev = ev;
+        this.model = model;
+        this.verifyCfg = verifyCfg;
+        this.skillSection = skillSection;
+        // 账本由 session 拥有：它是"一次会话内同一内容只发一次"的载体（03 §7）。
+        // 调用方不必记得接它——忘记接就等于静默关掉了治理。
+        if (!this.ctx.ledger) {
+            const l = new ContentLedger();
+            // 有 store 时把 coverage_gap 落库（03 §8.3），否则只留内存快照。
+            if (store) {
+                const s = store;
+                l.coverageGap = (gap) => {
+                    s.recordCoverageGap({ tool: gap.tool ?? 'unknown', unresolved: gap.unresolved, dynamicHops: gap.dynamicHops, at: Date.now() });
+                };
+            }
+            this.ctx.ledger = l;
+        }
+        this.store = store;
+    }
+    getTasks() { return this.ctx.tasks; }
+    /** 残余上下文治理与反模式的实测记账（03 §7 度量项）。 */
+    ledgerStats() {
+        const l = this.ctx.ledger;
+        return l?.snapshot?.() ?? { savedChars: 0, sentFragments: 0, repeats: 0, antiPatterns: {}, coverageGaps: {} };
+    }
+    getUsage() { return this.usage; }
+    /**
+     * 每轮重建的注入块（12 §5.4）。
+     *
+     * 为什么每轮重建而不是算一次：目标是"压缩器删什么都无所谓"，
+     * 而 state 可能在轮次之间变化（里程碑状态、facts 补充）。
+     * 重建的成本是几百字符的字符串拼接，可以忽略。
+     *
+     * 普通交互式会话没有 RunState —— 那就从 ctx 派生一个最小 state：
+     * 用户这次输入就是 goal，task 清单转成里程碑。没有就返回空串，不硬造内容。
+     */
+    buildInjection() {
+        // 实验开关（42 §4.1）：关掉注入块，用于区分「注入块」与「runGate」各自的贡献。
+        // 只在显式设置时生效，不影响默认行为。
+        if (process.env.MODOU_EXPERIMENT_NO_INJECTION === '1')
+            return '';
+        // TaskItem 的状态是 pending/in_progress/completed；RunState 用 pending/done/failed。
+        // 没有 failed 这一档——任务清单不记录失败，失败由止损逻辑处理。
+        const milestones = this.ctx.tasks.map(t => ({
+            id: t.id,
+            accept: [],
+            status: (t.status === 'completed' ? 'done' : 'pending'),
+        }));
+        const hasGoal = this.currentGoal || milestones.some(m => m.status !== 'done');
+        if (!hasGoal)
+            return '';
+        const state = {
+            runId: 'session',
+            goal: this.currentGoal,
+            milestones,
+            epoch: 1,
+            currentRef: null,
+            budget: { tokens: 0, minutes: 0 },
+            updatedAt: new Date().toISOString(),
+            facts: this.ctx.facts,
+        };
+        try {
+            // 注入块放在 system 末尾（与 skill 同理：放前面会破坏稳定前缀、打掉 cache）
+            return '\n\n' + buildInjectionBlock(state).text;
+        }
+        catch {
+            // 注入块构造失败不能拖垮主循环——它只是增强，不是必要条件。
+            // 但也不能静默：说清楚，否则"为什么这次没注入"无从诊断。
+            process.stderr.write('[context] 注入块构造失败，本轮不带注入（目标/约束可能被压缩掉）\n');
+            return '';
+        }
+    }
+    /** 单次用户输入 → 完整 agent 循环直到 finish 或无 tool_use。 */
+    async run(userInput, maxTurns = 40, signal) {
+        const t0 = performance.now();
+        // **必须重置 finished**：它是实例状态，一次 run 里调了 finish 就置位，
+        // 第二次 run 会立刻返回上一轮的结果。多轮会话（同一进程连续推进多个步骤）
+        // 因此完全失效——实测表现为"第二步什么都没干就说完成了"。
+        this.finished = null;
+        this.currentGoal = userInput;
+        this.messages.push({ role: 'user', content: userInput });
+        this.ev.onStatus?.('PLANNING');
+        while (this.turns < maxTurns) {
+            if (signal?.aborted)
+                return this.result(false, '用户中断', t0);
+            this.turns++;
+            this.turnNo = this.turns;
+            this.ev.onTurnStart?.(this.turns);
+            this.ev.onStatus?.('EXECUTING');
+            // 每轮重建注入块（12 §5.4）：目标/约束/接口/坑不进会被压缩的历史，
+            // 而是从 state 派生一段 ≤300 token 的文本注入到 system 末尾。
+            // 这样压缩器删什么都无所谓——它删不到 system prompt。
+            const res = await withRetry(() => streamMessage(this.cfg, { system: systemPrompt(!!this.ctx.graph, this.skillSection, this.buildInjection()), messages: this.messages, tools: toolsFor(this.ctx), model: this.model }, (e) => {
+                if (e.type === 'text')
+                    this.ev.onText?.(e.text);
+                else if (e.type === 'thinking')
+                    this.ev.onThinking?.(e.text);
+            }, signal));
+            this.usage.input += res.usage.input;
+            this.usage.output += res.usage.output;
+            this.usage.cacheRead += res.usage.cacheRead;
+            this.usage.cacheCreate += res.usage.cacheCreate;
+            this.ev.onUsage?.(this.usage);
+            this.store?.recordTurn({
+                sessionId: this.sessionId, turn: this.turnNo, model: this.model,
+                inputTokens: this.usage.input, outputTokens: this.usage.output,
+            });
+            this.messages.push({ role: 'assistant', content: res.content });
+            const uses = res.content.filter((b) => b.type === 'tool_use');
+            if (!uses.length) {
+                if (res.stopReason === 'max_tokens')
+                    return this.result(false, '达到 max_tokens 上限', t0);
+                return this.result(true, '模型结束本轮（无工具调用）', t0);
+            }
+            const results = [];
+            for (const use of uses) {
+                const input = (use.input ?? {});
+                this.ev.onToolStart?.(use.id, use.name, input);
+                const start = performance.now();
+                let output;
+                try {
+                    output = await dispatch(use.name, input, this.ctx);
+                }
+                catch (e) {
+                    output = e instanceof ToolError
+                        ? `ERROR(${e.kind}): ${e.message}`
+                        : `ERROR(FATAL): ${e.message}`;
+                }
+                const ms = Math.round(performance.now() - start);
+                this.toolLog.push({ name: use.name, input, output, ms });
+                this.store?.recordToolCall({
+                    sessionId: this.sessionId, turn: this.turnNo, name: use.name,
+                    ok: !output.startsWith('ERROR'), ms, outChars: output.length, at: Date.now(),
+                });
+                this.ev.onToolResult?.(use.id, use.name, output, ms);
+                results.push({ type: 'tool_result', tool_use_id: use.id, content: output });
+                if (use.name === 'finish')
+                    this.finished = { summary: String(input.summary ?? '') };
+            }
+            this.messages.push({ role: 'user', content: results });
+            if (this.finished) {
+                // G4：agent 自述完成 ≠ 独立验证通过。验证必须在 finish 之后跑，
+                // 否则等于让写者给自己的结果签字（02 §1.6）。
+                const verify = await this.runVerify();
+                this.ev.onStatus?.(verify && !verify.ok ? 'FAILED' : 'DONE');
+                const r = this.result(true, this.finished.summary, t0);
+                if (verify)
+                    r.verify = verify;
+                // ok 反映"交付是否可信"：有验证就看验证，没验证才退回自述。
+                r.ok = verify ? verify.ok : true;
+                return r;
+            }
+            if (res.stopReason === 'max_tokens')
+                return this.result(false, '达到 max_tokens 上限', t0);
+        }
+        this.ev.onStatus?.('FAILED');
+        return this.result(false, `超过最大轮次 ${maxTurns}`, t0);
+    }
+    /**
+     * 独立验证（04 §7 G4）。只看退出码、用例计数、篡改与 flaky，不看 agent 自述。
+     * 无配置时返回 undefined —— 单 agent 轻量路径不强制验证，但也就不提供"可信"结论。
+     */
+    async runVerify() {
+        if (!this.verifyCfg?.commands.length)
+            return undefined;
+        this.ev.onVerifyStart?.();
+        this.ev.onStatus?.('VERIFYING');
+        try {
+            const { runGate, captureBaseline, listGuardedFiles, materializeHead } = await import("./verify.js");
+            const guarded = listGuardedFiles(this.ctx.root);
+            const baseline = captureBaseline(this.ctx.root, guarded);
+            // 判别力对照：把 git HEAD（agent 动手前的状态）检出到临时目录。
+            // 拿不到就传 undefined —— runGate 会返回 'unknown'，不假装知道。
+            const pristine = materializeHead(this.ctx.root);
+            let rep;
+            try {
+                rep = runGate(this.ctx.root, this.verifyCfg.commands, baseline, {
+                    sandbox: this.verifyCfg.sandbox, pristineRoot: pristine ?? undefined,
+                    // 修复后的代码就在 ctx.root，用它采覆盖率回答"该补哪条断言"
+                    coverageRoot: this.ctx.root,
+                });
+            }
+            finally {
+                if (pristine)
+                    (await import("./verify.js")).discardPristine(pristine);
+            }
+            const failed = rep.gates.filter(g => !g.ok);
+            const reason = rep.ok
+                ? rep.gates.map(g => `${g.cmd}: ${g.reason}`).join('；')
+                : failed.map(g => `${g.cmd}: ${g.reason}`).join('；');
+            // 判别力必须进结果：否则调用方只看到 ok=true，无从知道"绿是不是证据"
+            const out = { ok: rep.ok, reason, baselineSource: rep.baselineSource, discrimination: rep.discrimination };
+            this.ev.onVerifyResult?.({ ok: out.ok, reason: out.reason });
+            return out;
+        }
+        catch (e) {
+            // 验证器自己崩了不能当成"通过"——那是把故障当绿灯。
+            const out = {
+                ok: false, reason: `验证器异常：${e.message}`, baselineSource: 'worktree',
+                discrimination: { verdict: 'unknown', reason: '验证器异常，无法判定判别力' },
+            };
+            this.ev.onVerifyResult?.({ ok: false, reason: out.reason });
+            return out;
+        }
+    }
+    result(ok, summary, t0) {
+        return {
+            ok, summary, turns: this.turns, usage: this.usage,
+            wallMs: Math.round(performance.now() - t0),
+            // 真相源是 ctx.tasks：task 工具写的是它。读 this.tasks 会永远拿到空数组
+            // （实测证据包里 tasks=0/0，而右栏明明显示 3/3）。
+            tasks: this.ctx.tasks, toolCalls: this.toolLog,
+        };
+    }
+}

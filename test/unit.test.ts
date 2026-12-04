@@ -9,6 +9,7 @@ import { width, wrap, Tui } from '../src/tui.ts';
 import { dispatch, toolsFor, ToolError, assertInside, truncate } from '../src/tools.ts';
 import { TaskGraph } from '../src/org.ts';
 import { resolveModel, readModelConfig, ConfigError } from '../src/model.ts';
+import { parseTestCounts } from '../src/verify.ts';
 
 /**
  * 沙箱可用性探测。
@@ -291,3 +292,33 @@ test('readModelConfig: baseUrl 去掉尾部斜杠（拼 /v1/messages 不能出�
   } as any);
   assert.equal(cfg.baseUrl, 'https://x/api/anthropic');
 });
+// ── test 工具不能对已压缩文本二次解析（51 章）──────────────
+// 实测：test 走 dispatch('shell')，shell 出口把输出压成 "exit=0\npass=5 fail=0 skip=0"，
+// test 再对那段压缩文本调 parseTestCounts —— 后者只认原始格式，于是解析失败，
+// 返回 "pass=? fail=?"。agent 因此说"测试工具未能识别计数格式"，白烧一轮。
+//
+// **不能用「测试里跑 node --test」验证**：Node 会拒绝递归调用并输出
+// "node:test run() is being called recursively within a test file. skipping running files"，
+// 于是 subprocess 根本不跑测试（实测踩到）。改成直接验两个纯函数的行为。
+
+test('test 工具: parseTestCounts 不能识别已压缩的计数格式', () => {
+  // 这正是 bug 的机制：shell 压缩后的文本喂给 parseTestCounts 会返回 null
+  const compact = 'exit=0\npass=5 fail=0 skip=0';
+  const raw = 'ℹ tests 5\nℹ pass 5\nℹ fail 0';
+  assert.equal(parseTestCounts(compact), null,
+    '压缩格式不该被识别——如果这条变了，说明解析器扩展了格式，要重新检查 test 工具');
+  assert.deepEqual(parseTestCounts(raw), { pass: 5, fail: 0, skip: 0 },
+    '原始格式必须能解析');
+});
+
+test('test 工具: 不能走 dispatch(shell)（否则输出已被压缩，无法二次解析）', () => {
+  const src = readFileSync(new URL('../src/tools.ts', import.meta.url), 'utf8');
+  const start = src.indexOf("case 'test':");
+  const testCase = src.slice(start, start + 800);
+  // 只看代码行，不匹配注释里提到的 dispatch('shell')（那条注释正是在解释为什么不能这么做）
+  const codeLines = testCase.split('\n').filter(l => !/^\s*(\/\/|\*)/.test(l)).join('\n');
+  assert.ok(!/dispatch\('shell'/.test(codeLines),
+    'test 分支不能调用 dispatch(shell)——那条路径会压缩输出，导致后续解析失败');
+  assert.match(testCase, /runRawShell/, 'test 分支要用 runRawShell 拿原始输出');
+});
+
