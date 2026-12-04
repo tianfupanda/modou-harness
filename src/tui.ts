@@ -13,6 +13,10 @@ const YELLOW = `${ESC}33m`;
 const BLUE = `${ESC}34m`;
 const MAGENTA = `${ESC}35m`;
 const CYAN = `${ESC}36m`;
+// 官网设计用的两个额外色（site/style.css 的 --amber / --green）
+const AMBER = `${ESC}38;5;214m`;   // 任务进行中
+const BRIGHT_GREEN = `${ESC}38;5;114m`;  // ⏺ 助手行、➜ 提示符、READY
+const GREY = `${ESC}38;5;245m`;    // 已完成任务（比 DIM 可读）
 
 export const ANSI_RE = /\x1b\[[0-9;]*m/g;
 
@@ -88,6 +92,9 @@ export class Tui {
   private inThinking = false;
   private spinner = 0;
   private spinnerTimer?: ReturnType<typeof setInterval>;
+  /** 光标闪烁相位（官网设计：输入行末有一个闪烁方块） */
+  private caretOn = true;
+  private caretTimer?: ReturnType<typeof setInterval>;
   private enabled: boolean;
   /** 静默：连纯流式都不写 stdout（--json 用，stdout 只能有一个 JSON 文档）。 */
   private silent = false;
@@ -119,11 +126,18 @@ export class Tui {
         this.render();
       }
     }, 120);
+    // 光标独立节拍：空闲时也要闪，否则看起来像卡死了
+    this.caretTimer = setInterval(() => {
+      if (this.status === 'EXECUTING' || this.status === 'PLANNING' || this.status === 'VERIFYING') return;
+      this.caretOn = !this.caretOn;
+      this.render();
+    }, 560);
   }
 
   stop(): void {
     if (!this.enabled || !this.started) return;
     if (this.spinnerTimer) { clearInterval(this.spinnerTimer); this.spinnerTimer = undefined; }
+    if (this.caretTimer) { clearInterval(this.caretTimer); this.caretTimer = undefined; }
     process.off('SIGWINCH', this.onResize);
     process.stdout.write(`${ESC}?25h${ESC}?1049l`);   // 显示光标 + 退出备用屏
     this.started = false;
@@ -203,11 +217,19 @@ export class Tui {
     // 分隔线
     out.push(`${DIM}${'─'.repeat(cols)}${RESET}\r\n`);
     // 输入行
-    const prompt = `${BOLD}${CYAN}>${RESET} `;
+    // 官网设计：➜ 亮绿 + 方块光标；无输入时显示淡色占位提示
+    const prompt = `${BOLD}${BRIGHT_GREEN}➜${RESET} `;
     const avail = cols - 3;
-    const inputLines = wrap(this.input || '', avail);
-    const shown = inputLines[inputLines.length - 1] ?? '';
-    out.push(prompt + shown.slice(0, avail) + `${ESC}K`);
+    const caret = this.caretOn ? `${BRIGHT_GREEN}▌${RESET}` : ' ';
+    let inputLine: string;
+    if (!this.input) {
+      inputLine = `${DIM}输入你的任务…${RESET} ${caret}`;
+    } else {
+      const inputLines = wrap(this.input, avail - 2);
+      const shown = inputLines[inputLines.length - 1] ?? '';
+      inputLine = shown.slice(0, Math.max(0, avail - 2)) + caret;
+    }
+    out.push(prompt + inputLine + `${ESC}K`);
     process.stdout.write(out.join(''));
   }
 
@@ -221,7 +243,7 @@ export class Tui {
     }
     if (this.partial) {
       const lines = this.partial.split('\n');
-      lines.forEach((l, i) => items.push(...wrap(i === 0 ? `${CYAN}⏺${RESET} ${l}` : `  ${l}`, w)));
+      lines.forEach((l, i) => items.push(...wrap(i === 0 ? `${BRIGHT_GREEN}⏺${RESET} ${l}` : `  ${l}`, w)));
     }
     return items.slice(-rows);
   }
@@ -232,18 +254,20 @@ export class Tui {
       out.push(`${DIM}（模型还没有列出清单）${RESET}`);
     } else {
       for (const t of this.tasks) {
-        const mark = t.status === 'completed' ? `${GREEN}✓${RESET}`
-          : t.status === 'in_progress' ? `${YELLOW}●${RESET}` : `${DIM}○${RESET}`;
-        const body = t.status === 'completed' ? `${DIM}${t.subject}${RESET}` : t.subject;
+        // 官网设计：✓ 完成（灰，划掉的视觉效果）/ ● 进行中（琥珀）/ ○ 待办（暗）
+        const mark = t.status === 'completed' ? `${GREY}✓${RESET}`
+          : t.status === 'in_progress' ? `${AMBER}●${RESET}` : `${DIM}○${RESET}`;
+        const body = t.status === 'completed' ? `${GREY}${t.subject}${RESET}` : t.subject;
         out.push(...wrap(`${mark} ${body}`, w));
       }
       const done = this.tasks.filter(t => t.status === 'completed').length;
       out.push(`${DIM}── 进度 ${done}/${this.tasks.length} ──${RESET}`);
     }
     out.push('');
-    const cache = this.usage.cacheRead ? ` ${DIM}cached ${this.fmt(this.usage.cacheRead)}${RESET}` : '';
-    out.push(`${DIM}${this.fmt(this.usage.input)} in / ${this.fmt(this.usage.output)} out${RESET}${cache}`);
-    out.push(`${DIM}${this.status}${RESET}`);
+    // 官网设计：用量两行（in/out 一行，cached 另一行），状态用亮绿
+    out.push(`${DIM}${this.fmt(this.usage.input)} in / ${this.fmt(this.usage.output)} out${RESET}`);
+    if (this.usage.cacheRead) out.push(`${DIM}cached ${this.fmt(this.usage.cacheRead)}${RESET}`);
+    out.push(`${BRIGHT_GREEN}${this.status}${RESET}`);
     return out.slice(0, rows);
   }
 

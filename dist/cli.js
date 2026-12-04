@@ -331,12 +331,21 @@ async function main() {
         onToolStart: (id, name, input) => {
             toolStart = Date.now();
             tui.endStream();
-            tui.push(`${CYAN}⏺${RESET} ${name}(${summaryInput(input)})`);
+            // 官网设计：⏺ 亮绿；工具名与参数分别着色，文件路径用琥珀
+            tui.push(`${ESC38_114}⏺${RESET} ${BOLD}${name}${RESET}${DIM}(${colorizeArgs(summaryInput(input))}${DIM})${RESET}`);
         },
         onToolResult: (_id, name, out, ms) => {
+            // 官网设计：⎿ 引导，成功走暗灰、失败走红；测试结果额外高亮通过/失败数
             const ok = !out.startsWith('ERROR');
             const first = out.split('\n').find(l => l.trim()) ?? '';
-            tui.push(`  ${ok ? '' : ''}${ok ? '⎿' : '⎿'} ${ok ? '' : '\x1b[31m'}${first.slice(0, 160)}${ok ? '' : '\x1b[0m'} ${DIM}(${ms}ms)${RESET}`);
+            let body = first.slice(0, 160);
+            if (ok) {
+                body = highlightCounts(body);
+            }
+            else {
+                body = `\x1b[31m${body}${RESET}`;
+            }
+            tui.push(`${DIM}  ⎿ ${RESET}${ok ? DIM : ''}${body}${ok ? RESET : ''} ${DIM}(${ms}ms)${RESET}`);
         },
         onTasks: t => tui.setTasks(t),
         onUsage: u => tui.setUsage(u),
@@ -440,6 +449,19 @@ async function main() {
         process.stdout.write(`  ${last?.usage.input ?? 0} in / ${last?.usage.output ?? 0} out · ${((last?.wallMs ?? 0) / 1000).toFixed(1)}s\n`);
     }
     return results.every(r => r.ok) ? 0 : 1;
+}
+/** 官网设计的亮绿（⏺ / ➜ / READY 用同一个色） */
+const ESC38_114 = '\x1b[38;5;114m';
+const AMBER = '\x1b[38;5;214m';
+/** 工具参数里的文件路径着琥珀色，其余保持暗灰。 */
+function colorizeArgs(s) {
+    return s.replace(/([\w./-]+\.(?:ts|tsx|js|jsx|json|md|css|html))\b/g, `${AMBER}$1${RESET}${DIM}`);
+}
+/** 测试/命令输出里的「N 通过」「N 失败」按官网设计着色。 */
+function highlightCounts(s) {
+    return s
+        .replace(/(\d+)\s*(通过|pass)/gi, `${ESC38_114}$1 $2${RESET}${DIM}`)
+        .replace(/(\d+)\s*(失败|fail)/gi, `\x1b[31m$1 $2${RESET}${DIM}`);
 }
 function summaryInput(input) {
     const keys = Object.keys(input);

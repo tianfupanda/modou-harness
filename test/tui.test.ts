@@ -142,3 +142,48 @@ test('TUI: 非 TTY 时退化为纯流式（不加任何控制序列）', () => {
   assert.equal(out.includes('\x1b[?1049h'), false, '非 TTY 不得进入备用屏');
   assert.match(out, /hello/);
 });
+// ── 62 章：TUI 视觉对齐官网设计 ──────────────────────────
+//
+// 官网 site/index.html 的 02 节定义了 CLI 的视觉语言，这次把它落到真实 TUI。
+// 这些断言守住"视觉契约"——一旦有人改回旧样式，这里会红。
+// 为什么值得测：界面是用户唯一能看见的东西，却最容易在重构中被顺手改掉。
+import { readFileSync } from 'node:fs';
+const TUI_SRC = readFileSync(new URL('../src/tui.ts', import.meta.url), 'utf8');
+const CLI_SRC = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
+
+test('62: 提示符是 ➜ 亮绿 + 方块光标（对齐官网）', () => {
+  assert.match(TUI_SRC, /BRIGHT_GREEN\}➜\$\{RESET\}/, '提示符必须是 ➜');
+  assert.ok(!/\$\{BOLD\}\$\{CYAN\}>/.test(TUI_SRC), '不能退回旧的 > 提示符');
+  assert.ok(TUI_SRC.includes('▌'), '必须有方块光标');
+  assert.match(TUI_SRC, /caretTimer\s*=\s*setInterval/, '光标要独立定时器（空闲时也闪）');
+});
+
+test('62: 空输入时显示「输入你的任务…」占位提示', () => {
+  assert.ok(TUI_SRC.includes('输入你的任务…'), '缺占位提示');
+  // 占位必须是淡色，且带光标
+  assert.match(TUI_SRC, /DIM\}输入你的任务…\$\{RESET\}/);
+});
+
+test('62: 任务三态配色对齐官网（✓灰 / ●琥珀 / ○淡）', () => {
+  assert.match(TUI_SRC, /\$\{GREY\}✓\$\{RESET\}/, '完成用灰色 ✓');
+  assert.match(TUI_SRC, /\$\{AMBER\}●\$\{RESET\}/, '进行中用琥珀 ●');
+  assert.match(TUI_SRC, /\$\{DIM\}○\$\{RESET\}/, '待办用淡色 ○');
+  assert.ok(TUI_SRC.includes('38;5;214'), 'AMBER 要定义成 214（官网 --amber）');
+});
+
+test('62: 用量与状态行对齐官网', () => {
+  // cached 必须单独一行（官网是两行排版，不是挤在一行）
+  assert.match(TUI_SRC, /if \(this\.usage\.cacheRead\) out\.push/, 'cached 要单独一行');
+  // READY 用亮绿
+  assert.match(TUI_SRC, /\$\{BRIGHT_GREEN\}\$\{this\.status\}/, '状态行要亮绿');
+  assert.ok(TUI_SRC.includes('── 进度'), '缺进度行');
+});
+
+test('62: 工具行配色对齐官网（⏺绿 / 路径琥珀 / 计数着色）', () => {
+  assert.ok(CLI_SRC.includes('ESC38_114}⏺'), '⏺ 要亮绿');
+  assert.match(CLI_SRC, /function colorizeArgs/, '文件路径要单独着色');
+  assert.ok(CLI_SRC.includes('38;5;214'), '路径用琥珀 214');
+  assert.match(CLI_SRC, /function highlightCounts/, '测试计数要着色');
+  // 那个死代码（${ok ? '' : ''}）必须清掉
+  assert.ok(!/\$\{ok \? '' : ''\}/.test(CLI_SRC), '残留的死代码要清掉');
+});
