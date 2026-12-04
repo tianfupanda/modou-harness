@@ -21,6 +21,11 @@ export interface EvidencePack {
   tasks: Array<{ subject: string; status: string }>;
   tool_calls: Array<{ name: string; input_hash: string; output_hash: string; ms: number; ok: boolean }>;
   /**
+   * 声明采用过的 skill（56 章）。空数组表示"没有任何 skill 被判断为匹配"——
+   * 这与"没记录"是两件事，所以必须显式落盘而不是省略字段。
+   */
+  skills_used: string[];
+  /**
    * 独立验证（04 §7 G4）。这是证据包里最重要的一条：
    * 没有它，证据包只能证明"agent 说自己做完了"，不能证明"做对了"。
    */
@@ -63,6 +68,7 @@ export function buildEvidence(root: string, model: string, task: string, r: RunR
     usage: { input: r.usage.input, output: r.usage.output, cache_read: r.usage.cacheRead, cache_create: r.usage.cacheCreate },
     wall_ms: r.wallMs,
     tasks: r.tasks.map(t => ({ subject: t.subject, status: t.status })),
+    skills_used: r.skillsUsed ?? [],
     tool_calls: r.toolCalls.map(c => ({
       name: c.name, ms: c.ms, ok: !c.output.startsWith('ERROR'),
       input_hash: sha(JSON.stringify(c.input)), output_hash: sha(c.output),

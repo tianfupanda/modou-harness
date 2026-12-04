@@ -163,7 +163,25 @@ export function planLoad(skills, cfg = {}) {
     const dropped = [];
     const lines = [];
     let skeletonUsed = 0;
-    for (const s of skills) {
+    // 默认开启的 skill 先排（05 §3.2 的"默认开启"不是装饰）。
+    //
+    // 为什么必须有这一步：骨架是"按顺序塞到预算满为止"，而预算只有 600 token
+    // （内置 15 个合计 877，装不下）。没有优先级时，谁排前面取决于用户目录的
+    // 遍历顺序——等于默认加载哪些是随机的。实测：不排序时 diagnosing-superpowers
+    // （122 token）这类大块头会把 test-driven-development 挤出骨架。
+    //
+    // **排序是稳定的**：同优先级内保持原顺序，这样项目级覆盖用户级的语义不变
+    // （discoverSkills 保证高优先级目录在前）。
+    const prio = cfg.defaultEnabled;
+    const ordered = prio?.length
+        ? [...skills].sort((a, b) => {
+            const ra = prio.indexOf(a.meta.name);
+            const rb = prio.indexOf(b.meta.name);
+            // 在清单里的排前面；都在或都不在则保持原序（0 表示相等）
+            return (ra < 0 ? Number.MAX_SAFE_INTEGER : ra) - (rb < 0 ? Number.MAX_SAFE_INTEGER : rb);
+        })
+        : skills;
+    for (const s of ordered) {
         const line = '- ' + s.meta.name + ': ' + s.meta.description;
         const t = estTokens(line);
         if (skeletonUsed + t > skeletonBudget) {

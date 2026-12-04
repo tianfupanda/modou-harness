@@ -41,6 +41,7 @@ export function buildEvidence(root, model, task, r) {
         usage: { input: r.usage.input, output: r.usage.output, cache_read: r.usage.cacheRead, cache_create: r.usage.cacheCreate },
         wall_ms: r.wallMs,
         tasks: r.tasks.map(t => ({ subject: t.subject, status: t.status })),
+        skills_used: r.skillsUsed ?? [],
         tool_calls: r.toolCalls.map(c => ({
             name: c.name, ms: c.ms, ok: !c.output.startsWith('ERROR'),
             input_hash: sha(JSON.stringify(c.input)), output_hash: sha(c.output),

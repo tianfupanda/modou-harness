@@ -66,7 +66,8 @@
 | SKILL.md 加载 / 校验 / 预算 | ✅ | ✅ 自动装载 | ✅ | `skill: 发现 N 个` |
 | 正文按需激活 | ✅ | ✅ `--skill` | ✅ | 25 §3 |
 | 触发准确率 | — | — | 🔶 8/8（用例自建） | 21 章，**不能外推** |
-| vendor 11 个内置 skill | ❌ | — | — | 05 章预算与真实体量不符（21 §3） |
+| vendor 内置 skill | ✅ 15 个 | ✅ 自动装载 | 🔶 触发率 1/3（n=3） | 56 章：上游 obra/superpowers MIT，补 license+pin commit 后可加载；5 个默认开启 |
+| skill 触发可观测 | ✅ `skill_use` | ✅ 自动 | ✅ | 56 章：`skills_used` 落证据包，可复核 |
 | 远程 registry | ❌ | — | — | Q5 默认关 |
 
 ### 2.5 平台能力（M5）
@@ -106,7 +107,7 @@ modou run <plan.json>
 modou run resume <run-id>
 
 # 停机验证（无需模型）
-npm test                                   # 359 例，含真实 kill -9 / 判别力 8 例
+npm test                                   # 362 例，含真实 kill -9 / 判别力 8 例
 node tools/verify-mutants.mjs              # 变异筛选 8/8
 node tools/graph-correctness.mjs . --sample 60
 node tools/lowspec-bench.mjs               # 4C/8G cgroup

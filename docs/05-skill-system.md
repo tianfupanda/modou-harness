@@ -12,9 +12,10 @@
 5. **spec 流程四选一，不叠加。** superpowers / spec-kit / OpenSpec / BMAD 都会打断彼此；本方案选 **spec-kit 模板（MIT）** 做`spec→plan→tasks`，选 **superpowers** 做执行纪律。
 
 6. **Q5 已拍板（2026-11-28）：内置 skill 默认开启**（去重后 11 个纯 Markdown、零依赖方法论，第三方 vendor 的 pin commit + sha256）；远程 registry 仍默认关闭，开启需签名与显式配置。
-   > ⚠ **实现状态（55 章核实，2026-12-04）：未实现，默认 0 个。**
-   > 本节及 §3 是**设计目标**，不是现状。skill 的加载/校验/预算/按需激活机制已实现且实测生效，
-   > 但内置目录 `skills/` 从未存在过，装完默认能用的 skill 是 0 个。
+   > ✅ **实现状态（56 章落地，2026-12-04）：已 vendor 15 个，默认开启 5 个。**
+   > 上游 obra/superpowers（MIT，pin commit `22f0b46`）。与本节原计划的差异：
+   > 实际是 15 个不是 12/11；默认只开 5 个不是 11 个（骨架预算 600 装不下 877）。
+   > **触发率实测 1/3（n=3）**，详见 [56 章](56-vendor-skills.md)。
    > 真实状态以 [26 §2.4](26-implementation-status.md) 为准。
 
 ## 2. 什么是 skill（本方案定义）
@@ -63,7 +64,7 @@ Agent Skills 的官方口径是"description 预算约为上下文的 1%"。常�
 
 ## 3. 内置 skill 清单（vendor 进仓，pin commit）
 
-> ⚠ **本节全部是计划，尚未 vendor 任何一条**（55 章）。
+> ✅ **已 vendor 15 个**（56 章）。下表是原文的计划，实际清单见 56 章 §3。
 
 内置池共 **12 个**：默认开启 **11 个**（= §3.2 六角色绑定去重后的并集），另有 1 个 `frontend-design` 仅在检测到前端信号时激活。anthropics/skills 两个条目（license=None）**不 vendor**，按结构自研等价（Q5）。
 

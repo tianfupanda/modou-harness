@@ -300,9 +300,20 @@ async function main() {
         ];
         const found = discoverSkills(roots);
         if (found.skills.length) {
+            // 默认开启清单（05 §3.2 的去重并集，55 章落地）。
+            // 顺序即优先级：骨架预算 600 token 装不下内置 15 个（合计 877），
+            // 没有这份清单时谁进骨架取决于目录遍历顺序——等于随机。
+            const DEFAULT_ENABLED = [
+                'test-driven-development',
+                'systematic-debugging',
+                'verification-before-completion',
+                'requesting-code-review',
+                'brainstorming',
+            ];
             const plan = planLoad(found.skills, {
                 active: o.skills === '*' ? '*' : (Array.isArray(o.skills) && o.skills.length ? o.skills : undefined),
                 systemPromptTokens: 4000,
+                defaultEnabled: DEFAULT_ENABLED,
             });
             skillSection = buildSkillSection(plan.skeleton, plan.bodies);
             if (o.plain && !o.json) {

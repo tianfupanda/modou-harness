@@ -35,6 +35,14 @@ export interface RunResult {
   tasks: TaskItem[];
   toolCalls: Array<{ name: string; input: unknown; output: string; ms: number }>;
   /**
+   * 本次会话声明采用过的 skill（56 章）。
+   *
+   * 为什么必须有这个字段：skill 是否被触发，此前完全不可观测——
+   * 实测同一个修 bug 任务，有/无 skill 两臂的 tool_calls 一模一样，
+   * 无法判断 skill 是否起作用。没有这个字段，"skill 能用"只能靠猜。
+   */
+  skillsUsed?: string[];
+  /**
    * 独立验证结果（04 §7 G4）。只有配置了 verify 才有值。
    * 关键语义：agent 说"我做完了"（ok=true）与"独立验证通过"（verify.ok=true）是**两件事**，
    * 前者是自述，后者是证据。调用方决定以哪个为准。
@@ -336,6 +344,7 @@ export class Session {
       // 真相源是 ctx.tasks：task 工具写的是它。读 this.tasks 会永远拿到空数组
       // （实测证据包里 tasks=0/0，而右栏明明显示 3/3）。
       tasks: this.ctx.tasks, toolCalls: this.toolLog,
+      skillsUsed: this.ctx.skillsUsed,
     };
   }
 }

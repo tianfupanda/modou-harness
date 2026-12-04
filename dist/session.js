@@ -282,6 +282,7 @@ export class Session {
             // 真相源是 ctx.tasks：task 工具写的是它。读 this.tasks 会永远拿到空数组
             // （实测证据包里 tasks=0/0，而右栏明明显示 3/3）。
             tasks: this.ctx.tasks, toolCalls: this.toolLog,
+            skillsUsed: this.ctx.skillsUsed,
         };
     }
 }

@@ -47,6 +47,11 @@ export interface ToolContext {
    * 长任务必须给——否则 R17（shell 绕过）敞着。
    */
   approval?: ApprovalGate;
+  /**
+   * 本次会话声明采用过的 skill（56 章）。由 skill_use 工具写入，
+   * 供证据包落盘——"skill 是否触发"必须可复核，不能靠猜。
+   */
+  skillsUsed?: string[];
 }
 
 /**
@@ -86,6 +91,16 @@ export const TOOLS: ToolDef[] = [
   { name: 'task', description: '维护任务清单（右栏显示）。每次传完整列表。状态：pending/in_progress/completed。', input_schema: SCHEMA({
     tasks: { type: 'array', items: { type: 'object', properties: { subject: { type: 'string' }, status: { type: 'string', enum: ['pending', 'in_progress', 'completed'] }, activeForm: { type: 'string' } }, required: ['subject', 'status'], additionalProperties: false } },
   }, ['tasks']) },
+  // skill 使用声明（56 章）。存在的唯一理由：**让"是否触发"可观测**。
+  //
+  // 没有它的时候，skill 是否起作用完全无从判断：实测同一个修 bug 任务，
+  // 有 skill 和无 skill 两条臂都做对了，证据包里 tool_calls 一模一样——
+  // 无法回答"skill 到底有没有被用上"。这与 26 章第三档的要求冲突：
+  // 说"能用"必须有可复核证据。
+  //
+  // 这个工具不改文件、不执行命令，只是让模型显式声明它采用了哪个方法论。
+  // 宁可不声明，也不假装——description 里写清了。
+  { name: 'skill_use', description: '当你决定采用某个 skill 的方法论时调用，声明用了哪个。不改任何东西，只为留痕（事后可复核 traction）。任务不匹配任何 skill 时不要调用。', input_schema: SCHEMA({ name: { type: 'string' }, why: { type: 'string', description: '这一步为什么匹配该 skill 的 description' } }, ['name']) },
   { name: 'finish', description: '完成任务时调用，交付最终答复与自测证据。', input_schema: SCHEMA({ summary: { type: 'string' }, test_command: { type: 'string' }, test_exit: { type: 'integer' } }, ['summary']) },
 ];
 
@@ -604,6 +619,13 @@ export async function dispatch(name: string, input: Record<string, any>, ctx: To
       ctx.onTasks(items);
       const done = items.filter(t => t.status === 'completed').length;
       return `OK: 任务清单 ${done}/${items.length} 完成`;
+    }
+    case 'skill_use': {
+      // 只留痕，不做任何副作用。记进 ledger（内存）+ 工具日志（落库/证据包）。
+      const used = ctx.skillsUsed ?? (ctx.skillsUsed = []);
+      const nm = String(input.name);
+      if (!used.includes(nm)) used.push(nm);
+      return `OK: 已记录采用 skill "${nm}"`;
     }
     case 'finish':
       return `OK: ${input.summary}`;
