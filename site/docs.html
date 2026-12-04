@@ -13,82 +13,143 @@
     <a href="index.html">首页</a>
     <a href="docs.html">文档索引</a>
     <a href="../README.md">README</a>
+    <a href="https://github.com/tianfupanda/modou-harness">GitHub</a>
   </nav>
 </header>
 
 <main>
 
 <section class="hero">
-  <h1>文档索引</h1>
-  <p class="lead">本页列出仓库 <code>docs/</code> 下全部 53 篇文档的编号与标题，内容由脚本直接读取各文件的一级标题生成。</p>
-  <p class="note">此页目前是占位结构：只做索引与跳转，暂不渲染正文。返回 <a href="index.html">首页</a>。</p>
-  <p class="src">出处：<code>docs/</code> 目录实际存在的 <code>*.md</code> 文件</p>
+  <p class="mono" style="color:var(--accent);font-size:12.5px;letter-spacing:0.14em;margin:0 0 20px">文档索引 · 共 63 篇</p>
+
+  <h1>从执行摘要到每一轮实测复盘</h1>
+
+  <p class="lead">
+    仓库 <code>docs/</code> 下全部 63 篇文档，按编号升序排列：编号 62
+    篇设计稿与实测记录，加 1 篇不参与设计文档校验的附录。
+    标题与说明均取自各文件的一级标题和开头引用块。
+  </p>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:28px;margin:44px 0 0">
+    <div>
+      <div class="mono" style="font-size:2.75rem;font-weight:700;line-height:1.05;letter-spacing:-0.03em;color:#ffffff">63</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:8px">篇文档（<code>docs/*.md</code>）</div>
+    </div>
+    <div>
+      <div class="mono" style="font-size:2.75rem;font-weight:700;line-height:1.05;letter-spacing:-0.03em;color:#ffffff">00–61</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:8px">编号范围（缺 41，59 有续篇）</div>
+    </div>
+    <div>
+      <div class="mono" style="font-size:2.75rem;font-weight:700;line-height:1.05;letter-spacing:-0.03em;color:#ffffff">20</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:8px">篇记录 2026-12-03 / 04 的最新一轮</div>
+    </div>
+  </div>
+  <p class="src">
+    出处：<code>docs/</code> 目录实际存在的 <code>*.md</code> 文件 · 编号取自文件名前缀
+  </p>
 </section>
 
 <section>
-  <h2>全部文档（53）</h2>
+  <h2>设计与规格（00–12）</h2>
+  <p class="note">这一组回答「要做什么、边界在哪、怎么验证」：执行摘要、需求契约、总体架构，每层的验收口径与风险表。</p>
   <ul class="docs">
-      <li data-num="00"><span class="n">00</span><a href="../docs/00-executive-summary.md">执行摘要：墨斗 Modou —— 以代码图谱定线、以角色组织施工的 CLI 编程 harness</a><span class="f">00-executive-summary.md</span></li>
-      <li data-num="01"><span class="n">01</span><a href="../docs/01-requirements-and-boundaries.md">需求、边界与验收契约</a><span class="f">01-requirements-and-boundaries.md</span></li>
+      <li data-num="00"><span class="n">00</span><a href="../docs/00-executive-summary.md">执行摘要：墨斗 Modou —— 以代码图谱定线、以角色组织施工的 CLI 编程 harness<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">让 agent 先&quot;看懂结构&quot;再动手，让多个角色在&quot;写域隔离 + 独立验证&quot;下并行，最终交付可复跑的代码改动。</span></a><span class="f">00-executive-summary.md</span></li>
+      <li data-num="01"><span class="n">01</span><a href="../docs/01-requirements-and-boundaries.md">需求、边界与验收契约<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">方案版本 v0.1 · 2026-11-28 · 本仓库只做方案，不含实现</span></a><span class="f">01-requirements-and-boundaries.md</span></li>
       <li data-num="02"><span class="n">02</span><a href="../docs/02-architecture.md">总体架构</a><span class="f">02-architecture.md</span></li>
-      <li data-num="03"><span class="n">03</span><a href="../docs/03-code-graph-integration.md">代码图谱深度集成：把图谱做成底座，而不是插件</a><span class="f">03-code-graph-integration.md</span></li>
-      <li data-num="04"><span class="n">04</span><a href="../docs/04-multi-agent-org.md">多智能体组织架构：让并行真的省时间，让协作真的可审计</a><span class="f">04-multi-agent-org.md</span></li>
+      <li data-num="03"><span class="n">03</span><a href="../docs/03-code-graph-integration.md">代码图谱深度集成：把图谱做成底座，而不是插件<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">codegraph 进程内嵌入 + 符号级主检索（query/node/callers）+ 覆盖度自检 + 残留下下文治理。</span></a><span class="f">03-code-graph-integration.md</span></li>
+      <li data-num="04"><span class="n">04</span><a href="../docs/04-multi-agent-org.md">多智能体组织架构：让并行真的省时间，让协作真的可审计<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">本文回答两个问题：①组织怎么搭；②为什么这套组织不会退化成&quot;四个 agent 互相聊天、成本翻四倍&quot;。</span></a><span class="f">04-multi-agent-org.md</span></li>
       <li data-num="05"><span class="n">05</span><a href="../docs/05-skill-system.md">Skill 体系：默认接入最优方法论，而不是重写一遍角色 prompt</a><span class="f">05-skill-system.md</span></li>
       <li data-num="06"><span class="n">06</span><a href="../docs/06-performance-budget.md">性能与资源预算：把&quot;快和省&quot;变成可测的硬指标</a><span class="f">06-performance-budget.md</span></li>
-      <li data-num="07"><span class="n">07</span><a href="../docs/07-verification-and-eval.md">验证与评测：让&quot;业界顶尖&quot;由第三方可复核的证据说话</a><span class="f">07-verification-and-eval.md</span></li>
-      <li data-num="08"><span class="n">08</span><a href="../docs/08-roadmap.md">实施路线与最小代码预算</a><span class="f">08-roadmap.md</span></li>
-      <li data-num="09"><span class="n">09</span><a href="../docs/09-risks-and-open-questions.md">风险、未决问题与反方案</a><span class="f">09-risks-and-open-questions.md</span></li>
+      <li data-num="07"><span class="n">07</span><a href="../docs/07-verification-and-eval.md">验证与评测：让&quot;业界顶尖&quot;由第三方可复核的证据说话<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">本章回答 4 个验证问题：①顶尖专家会做哪些我们没要求的事；②他们会从哪些原始素材入手；③具体方法与工具；④除你我之外，什么能证明结果是正确的。</span></a><span class="f">07-verification-and-eval.md</span></li>
+      <li data-num="08"><span class="n">08</span><a href="../docs/08-roadmap.md">实施路线与最小代码预算<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">目标：用最少的代码换可验证的能力。</span></a><span class="f">08-roadmap.md</span></li>
+      <li data-num="09"><span class="n">09</span><a href="../docs/09-risks-and-open-questions.md">风险、未决问题与反方案<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">原则：把&quot;可能翻车的地方&quot;提前写出来，并给触发条件与处置；不写&quot;风险可控&quot;这种空话。</span></a><span class="f">09-risks-and-open-questions.md</span></li>
       <li data-num="10"><span class="n">10</span><a href="../docs/10-design-review.md">设计评审：真实缺陷与最小优化方案</a><span class="f">10-design-review.md</span></li>
       <li data-num="11"><span class="n">11</span><a href="../docs/11-design-revision-log.md">设计修订记录（v0.1 → v0.2，全部基于实测）</a><span class="f">11-design-revision-log.md</span></li>
-      <li data-num="12"><span class="n">12</span><a href="../docs/12-long-horizon-tasks.md">长任务执行能力（8–32 小时自主任务，跨天续跑）</a><span class="f">12-long-horizon-tasks.md</span></li>
-      <li data-num="13"><span class="n">13</span><a href="../docs/13-m1-implementation.md">M1 实现与实测（2026-11-29）</a><span class="f">13-m1-implementation.md</span></li>
-      <li data-num="14"><span class="n">14</span><a href="../docs/14-m2-implementation.md">M2 实现与实测：把&quot;自检&quot;和&quot;去重&quot;做成真的</a><span class="f">14-m2-implementation.md</span></li>
-      <li data-num="15"><span class="n">15</span><a href="../docs/15-m3-org-core.md">M3 组织层（确定性内核）实现与实测</a><span class="f">15-m3-org-core.md</span></li>
-      <li data-num="16"><span class="n">16</span><a href="../docs/16-threshold-calibration.md">阈值校准与变异筛选（2026-11-29）</a><span class="f">16-threshold-calibration.md</span></li>
-      <li data-num="17"><span class="n">17</span><a href="../docs/17-m6-phase0.md">M6 阶段 0：长任务的确定性机制（2026-11-29）</a><span class="f">17-m6-phase0.md</span></li>
-      <li data-num="18"><span class="n">18</span><a href="../docs/18-org-arm.md">组织臂（多角色编排）实现与实测</a><span class="f">18-org-arm.md</span></li>
-      <li data-num="19"><span class="n">19</span><a href="../docs/19-parallel-and-lead.md">并行执行与 Lead 规划：实现完成，但墙钟目标被证伪</a><span class="f">19-parallel-and-lead.md</span></li>
-      <li data-num="20"><span class="n">20</span><a href="../docs/20-task-count-sweep.md">异构任务与任务数扫参：找到并行的边界</a><span class="f">20-task-count-sweep.md</span></li>
-      <li data-num="21"><span class="n">21</span><a href="../docs/21-skill-system.md">M4 Skill 系统：用真实上游格式验证，而不是自己的整理稿</a><span class="f">21-skill-system.md</span></li>
-      <li data-num="22"><span class="n">22</span><a href="../docs/22-real-repo-eval.md">真实仓库评测：从 1/2 到 7/7，以及为什么这个数字不能直接吹</a><span class="f">22-real-repo-eval.md</span></li>
-      <li data-num="23"><span class="n">23</span><a href="../docs/23-m5-release.md">M5 发布准备：三道门禁与两次测量纠错</a><span class="f">23-m5-release.md</span></li>
-      <li data-num="24"><span class="n">24</span><a href="../docs/24-sbom-lowspec.md">SBOM 与低配机验证</a><span class="f">24-sbom-lowspec.md</span></li>
-      <li data-num="25"><span class="n">25</span><a href="../docs/25-feature-audit.md">功能核对：声称 vs 可观测证据</a><span class="f">25-feature-audit.md</span></li>
-      <li data-num="26"><span class="n">26</span><a href="../docs/26-implementation-status.md">实现状态口径（先读这一页，再看 13–25 章）</a><span class="f">26-implementation-status.md</span></li>
-      <li data-num="27"><span class="n">27</span><a href="../docs/27-approval-gate.md">授权门：按能力拒绝，不按二进制名</a><span class="f">27-approval-gate.md</span></li>
-      <li data-num="28"><span class="n">28</span><a href="../docs/28-real-repo-repeat.md">真实仓库评测：重复运行与稳定性</a><span class="f">28-real-repo-repeat.md</span></li>
-      <li data-num="29"><span class="n">29</span><a href="../docs/29-ci-landing.md">CI 落地：GitHub Actions + 双远端推送</a><span class="f">29-ci-landing.md</span></li>
-      <li data-num="30"><span class="n">30</span><a href="../docs/30-discrimination.md">判别力：绿是不是证据</a><span class="f">30-discrimination.md</span></li>
-      <li data-num="31"><span class="n">31</span><a href="../docs/31-blind-eval.md">非区分性变异实验：盲区识别率与误报率</a><span class="f">31-blind-eval.md</span></li>
-      <li data-num="32"><span class="n">32</span><a href="../docs/32-blind-attribution.md">盲区归因：模块覆盖率能不能预测单点判别力</a><span class="f">32-blind-attribution.md</span></li>
-      <li data-num="33"><span class="n">33</span><a href="../docs/33-assertion-analysis.md">断言分析：为什么&quot;执行过&quot;还是会漏</a><span class="f">33-assertion-analysis.md</span></li>
-      <li data-num="34"><span class="n">34</span><a href="../docs/34-eval-module.md">eval 模块：统计口径的单一来源</a><span class="f">34-eval-module.md</span></li>
-      <li data-num="35"><span class="n">35</span><a href="../docs/35-context-compression.md">上下文分层与压缩召回</a><span class="f">35-context-compression.md</span></li>
-      <li data-num="36"><span class="n">36</span><a href="../docs/36-checkpoint.md">影子 ref 检查点</a><span class="f">36-checkpoint.md</span></li>
-      <li data-num="37"><span class="n">37</span><a href="../docs/37-milestone-executor.md">里程碑执行器：让 LongRun 真的能跑任务</a><span class="f">37-milestone-executor.md</span></li>
-      <li data-num="38"><span class="n">38</span><a href="../docs/38-power-uncertainty.md">方差不确定性：n=57 这个数字站不站得住</a><span class="f">38-power-uncertainty.md</span></li>
-      <li data-num="39"><span class="n">39</span><a href="../docs/39-sd-estimate.md">实测 longrun 场景的 sd：阶段 1 的 n 从 57 变成 10</a><span class="f">39-sd-estimate.md</span></li>
-      <li data-num="40"><span class="n">40</span><a href="../docs/40-arms-eval.md">三臂实验：机制效应与措辞效应分开了</a><span class="f">40-arms-eval.md</span></li>
-      <li data-num="42"><span class="n">42</span><a href="../docs/42-capability-probe.md">能力边界：n=1 的结论被 n=3 推翻</a><span class="f">42-capability-probe.md</span></li>
-      <li data-num="43"><span class="n">43</span><a href="../docs/43-mechanism-split.md">机制拆分：两个候选机制都没有可检出的效应</a><span class="f">43-mechanism-split.md</span></li>
-      <li data-num="44"><span class="n">44</span><a href="../docs/44-gate-preregistered.md">runGate 预设因子实验（预注册）</a><span class="f">44-gate-preregistered.md</span></li>
-      <li data-num="45"><span class="n">45</span><a href="../docs/45-cross-process-resume.md">跨进程续跑：`run resume` 之前根本不续跑</a><span class="f">45-cross-process-resume.md</span></li>
-      <li data-num="46"><span class="n">46</span><a href="../docs/46-resume-cost.md">续跑到底要多花多少</a><span class="f">46-resume-cost.md</span></li>
-      <li data-num="47"><span class="n">47</span><a href="../docs/47-agent-diagnose.md">Agent 能力诊断：弱在轮次预算，不是弱在智力</a><span class="f">47-agent-diagnose.md</span></li>
-      <li data-num="48"><span class="n">48</span><a href="../docs/48-turn-composition.md">轮次花在哪：我读错了一次轨迹</a><span class="f">48-turn-composition.md</span></li>
-      <li data-num="49"><span class="n">49</span><a href="../docs/49-agent-escapes-workspace.md">偏离度验证：agent 会跳出工作目录</a><span class="f">49-agent-escapes-workspace.md</span></li>
-      <li data-num="50"><span class="n">50</span><a href="../docs/50-shared-dir-rootcause.md">追了三次才找到真根因：agent 在修不属于它的问题</a><span class="f">50-shared-dir-rootcause.md</span></li>
-      <li data-num="51"><span class="n">51</span><a href="../docs/51-npm-install.md">npm 安装：这个包从来没能在安装后运行</a><span class="f">51-npm-install.md</span></li>
-      <li data-num="52"><span class="n">52</span><a href="../docs/52-real-tasks.md">真实需求：3/3 完成，且测试都能抓住 bug</a><span class="f">52-real-tasks.md</span></li>
-      <li data-num="—"><span class="n">—</span><a href="../docs/resume-project.md">简历项目素材</a><span class="f">resume-project.md</span></li>
+      <li data-num="12"><span class="n">12</span><a href="../docs/12-long-horizon-tasks.md">长任务执行能力（8–32 小时自主任务，跨天续跑）<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">设计稿（v0.1，2026-11-29）。</span></a><span class="f">12-long-horizon-tasks.md</span></li>
   </ul>
-  <p class="src">链接相对本页写作 <code>../docs/&lt;file&gt;.md</code> · 标题取自各文件一级标题</p>
+</section>
+
+<section>
+  <h2>实现与实测（13–61）</h2>
+  <p class="note">
+    49 篇的每一篇都对应一轮真实运行：做了什么、被哪个数字证明、哪些结论后来被自己的数据推翻。
+    结论按当时口径写，被推翻的留在原地不删。
+  </p>
+  <ul class="docs">
+      <li data-num="13"><span class="n">13</span><a href="../docs/13-m1-implementation.md">M1 实现与实测（2026-11-29）<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">M0 + M1 已实现并实测。</span></a><span class="f">13-m1-implementation.md</span></li>
+      <li data-num="14"><span class="n">14</span><a href="../docs/14-m2-implementation.md">M2 实现与实测：把&quot;自检&quot;和&quot;去重&quot;做成真的<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">M2 核心治理已实现并实测（2026-11-29）。</span></a><span class="f">14-m2-implementation.md</span></li>
+      <li data-num="15"><span class="n">15</span><a href="../docs/15-m3-org-core.md">M3 组织层（确定性内核）实现与实测<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">M3 的确定性内核已实现并实测（2026-11-29）。</span></a><span class="f">15-m3-org-core.md</span></li>
+      <li data-num="16"><span class="n">16</span><a href="../docs/16-threshold-calibration.md">阈值校准与变异筛选（2026-11-29）<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">变异筛选完成，单臂阈值校准进行中。</span></a><span class="f">16-threshold-calibration.md</span></li>
+      <li data-num="17"><span class="n">17</span><a href="../docs/17-m6-phase0.md">M6 阶段 0：长任务的确定性机制（2026-11-29）<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">阶段 0 的核心机制已实现并实测（无模型、确定性）。</span></a><span class="f">17-m6-phase0.md</span></li>
+      <li data-num="18"><span class="n">18</span><a href="../docs/18-org-arm.md">组织臂（多角色编排）实现与实测<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">组织臂已实现并完成双臂对比（2026-11-29）。</span></a><span class="f">18-org-arm.md</span></li>
+      <li data-num="19"><span class="n">19</span><a href="../docs/19-parallel-and-lead.md">并行执行与 Lead 规划：实现完成，但墙钟目标被证伪<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">并行调度与 Lead 规划已实现并实测（2026-11-29）。</span></a><span class="f">19-parallel-and-lead.md</span></li>
+      <li data-num="20"><span class="n">20</span><a href="../docs/20-task-count-sweep.md">异构任务与任务数扫参：找到并行的边界<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">异构 fixture + 任务数扫参完成（2026-11-29）。</span></a><span class="f">20-task-count-sweep.md</span></li>
+      <li data-num="21"><span class="n">21</span><a href="../docs/21-skill-system.md">M4 Skill 系统：用真实上游格式验证，而不是自己的整理稿<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">M4 Skill 加载器已实现并实测（2026-11-30）。</span></a><span class="f">21-skill-system.md</span></li>
+      <li data-num="22"><span class="n">22</span><a href="../docs/22-real-repo-eval.md">真实仓库评测：从 1/2 到 7/7，以及为什么这个数字不能直接吹<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">真实仓库评测扩到 7 个任务，全部通过（2026-11-30）。</span></a><span class="f">22-real-repo-eval.md</span></li>
+      <li data-num="23"><span class="n">23</span><a href="../docs/23-m5-release.md">M5 发布准备：三道门禁与两次测量纠错<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">M5 的门禁项已核对并修补（2026-11-30）。</span></a><span class="f">23-m5-release.md</span></li>
+      <li data-num="24"><span class="n">24</span><a href="../docs/24-sbom-lowspec.md">SBOM 与低配机验证<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">两项均已完成并实测（2026-11-30）。</span></a><span class="f">24-sbom-lowspec.md</span></li>
+      <li data-num="25"><span class="n">25</span><a href="../docs/25-feature-audit.md">功能核对：声称 vs 可观测证据<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已完成一轮系统核对（2026-11-30）。</span></a><span class="f">25-feature-audit.md</span></li>
+      <li data-num="26"><span class="n">26</span><a href="../docs/26-implementation-status.md">实现状态口径（先读这一页，再看 13–25 章）<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">术语定义 + 全局状态表（更新至 2026-12-01，含 27–30 章）。</span></a><span class="f">26-implementation-status.md</span></li>
+      <li data-num="27"><span class="n">27</span><a href="../docs/27-approval-gate.md">授权门：按能力拒绝，不按二进制名<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已实现并验证（2026-11-30）。</span></a><span class="f">27-approval-gate.md</span></li>
+      <li data-num="28"><span class="n">28</span><a href="../docs/28-real-repo-repeat.md">真实仓库评测：重复运行与稳定性<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">进行中（2026-11-30）。</span></a><span class="f">28-real-repo-repeat.md</span></li>
+      <li data-num="29"><span class="n">29</span><a href="../docs/29-ci-landing.md">CI 落地：GitHub Actions + 双远端推送<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已在 GitHub runner 上真实跑通（2026-12-01，run #46560969208）。</span></a><span class="f">29-ci-landing.md</span></li>
+      <li data-num="30"><span class="n">30</span><a href="../docs/30-discrimination.md">判别力：绿是不是证据<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已实现并在真实场景上验证（2026-12-01）。</span></a><span class="f">30-discrimination.md</span></li>
+      <li data-num="31"><span class="n">31</span><a href="../docs/31-blind-eval.md">非区分性变异实验：盲区识别率与误报率<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已完成两轮（2026-12-01）。</span></a><span class="f">31-blind-eval.md</span></li>
+      <li data-num="32"><span class="n">32</span><a href="../docs/32-blind-attribution.md">盲区归因：模块覆盖率能不能预测单点判别力<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">结论已修正（2026-12-01）。</span></a><span class="f">32-blind-attribution.md</span></li>
+      <li data-num="33"><span class="n">33</span><a href="../docs/33-assertion-analysis.md">断言分析：为什么&quot;执行过&quot;还是会漏<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已完成（2026-12-01）。</span></a><span class="f">33-assertion-analysis.md</span></li>
+      <li data-num="34"><span class="n">34</span><a href="../docs/34-eval-module.md">eval 模块：统计口径的单一来源<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已完成（2026-12-01）。</span></a><span class="f">34-eval-module.md</span></li>
+      <li data-num="35"><span class="n">35</span><a href="../docs/35-context-compression.md">上下文分层与压缩召回<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已实现并验证（2026-12-01）。</span></a><span class="f">35-context-compression.md</span></li>
+      <li data-num="36"><span class="n">36</span><a href="../docs/36-checkpoint.md">影子 ref 检查点<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已实现并验证（2026-12-01）。</span></a><span class="f">36-checkpoint.md</span></li>
+      <li data-num="37"><span class="n">37</span><a href="../docs/37-milestone-executor.md">里程碑执行器：让 LongRun 真的能跑任务<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已实现并端到端验证（2026-12-01）。</span></a><span class="f">37-milestone-executor.md</span></li>
+      <li data-num="38"><span class="n">38</span><a href="../docs/38-power-uncertainty.md">方差不确定性：n=57 这个数字站不站得住<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已完成（零成本，确定性计算）（2026-12-01）。</span></a><span class="f">38-power-uncertainty.md</span></li>
+      <li data-num="39"><span class="n">39</span><a href="../docs/39-sd-estimate.md">实测 longrun 场景的 sd：阶段 1 的 n 从 57 变成 10<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已完成（2026-12-01）。</span></a><span class="f">39-sd-estimate.md</span></li>
+      <li data-num="40"><span class="n">40</span><a href="../docs/40-arms-eval.md">三臂实验：机制效应与措辞效应分开了<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已完成（n=9，3 轮 × 3 任务全完成）（2026-12-02）。</span></a><span class="f">40-arms-eval.md</span></li>
+      <li data-num="42"><span class="n">42</span><a href="../docs/42-capability-probe.md">能力边界：n=1 的结论被 n=3 推翻<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已完成，n=3 每臂（2026-12-02）。</span></a><span class="f">42-capability-probe.md</span></li>
+      <li data-num="43"><span class="n">43</span><a href="../docs/43-mechanism-split.md">机制拆分：两个候选机制都没有可检出的效应<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已完成，n=3/臂（共 12 次运行）（2026-12-03）。</span></a><span class="f">43-mechanism-split.md</span></li>
+      <li data-num="44"><span class="n">44</span><a href="../docs/44-gate-preregistered.md">runGate 预设因子实验（预注册）<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已完成（40 次运行）（2026-12-03）。</span></a><span class="f">44-gate-preregistered.md</span></li>
+      <li data-num="45"><span class="n">45</span><a href="../docs/45-cross-process-resume.md">跨进程续跑：run resume 之前根本不续跑<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已实现并端到端验证（2026-12-03）。</span></a><span class="f">45-cross-process-resume.md</span></li>
+      <li data-num="46"><span class="n">46</span><a href="../docs/46-resume-cost.md">续跑到底要多花多少<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已完成（2026-12-03）。</span></a><span class="f">46-resume-cost.md</span></li>
+      <li data-num="47"><span class="n">47</span><a href="../docs/47-agent-diagnose.md">Agent 能力诊断：弱在轮次预算，不是弱在智力<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已完成，n=7 任务（2026-12-03）。</span></a><span class="f">47-agent-diagnose.md</span></li>
+      <li data-num="48"><span class="n">48</span><a href="../docs/48-turn-composition.md">轮次花在哪：我读错了一次轨迹<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">诊断完成，且推翻了我的第一版结论（2026-12-03）。</span></a><span class="f">48-turn-composition.md</span></li>
+      <li data-num="49"><span class="n">49</span><a href="../docs/49-agent-escapes-workspace.md">偏离度验证：agent 会跳出工作目录<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已验证（2026-12-03）。</span></a><span class="f">49-agent-escapes-workspace.md</span></li>
+      <li data-num="50"><span class="n">50</span><a href="../docs/50-shared-dir-rootcause.md">追了三次才找到真根因：agent 在修不属于它的问题<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已定位真根因（2026-12-03）。</span></a><span class="f">50-shared-dir-rootcause.md</span></li>
+      <li data-num="51"><span class="n">51</span><a href="../docs/51-npm-install.md">npm 安装：这个包从来没能在安装后运行<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已修复并真机验证（2026-12-03）。</span></a><span class="f">51-npm-install.md</span></li>
+      <li data-num="52"><span class="n">52</span><a href="../docs/52-real-tasks.md">真实需求：3/3 完成，且测试都能抓住 bug<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已完成，n=3 任务全过（2026-12-03）。</span></a><span class="f">52-real-tasks.md</span></li>
+      <li data-num="53"><span class="n">53</span><a href="../docs/53-dogfooding-findings.md">用 modou 开发 modou 官网：四个真问题<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">四个问题全部修复（2026-12-04）。</span></a><span class="f">53-dogfooding-findings.md</span></li>
+      <li data-num="54"><span class="n">54</span><a href="../docs/54-engineering-audit.md">第一次整工程评估：两个 P0 会让用户拿到坏东西<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已修复并逐条验证（2026-12-04）。</span></a><span class="f">54-engineering-audit.md</span></li>
+      <li data-num="55"><span class="n">55</span><a href="../docs/55-skills-not-shipped.md">默认集成的 skill：机制是真的，产品是空的<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已查清（2026-12-04）。</span></a><span class="f">55-skills-not-shipped.md</span></li>
+      <li data-num="56"><span class="n">56</span><a href="../docs/56-vendor-skills.md">vendor 内置 skill：15 个进仓，5 个默认开启<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已落地并实测（2026-12-04）。</span></a><span class="f">56-vendor-skills.md</span></li>
+      <li data-num="57"><span class="n">57</span><a href="../docs/57-allowed-tools.md">allowed-tools：从装饰性字段到真预授权<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已实现并三臂实测（2026-12-04）。</span></a><span class="f">57-allowed-tools.md</span></li>
+      <li data-num="58"><span class="n">58</span><a href="../docs/58-close-open-items.md">收口 54–57 留下的 5 项<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">P0/P1 全部闭环并验证（2026-12-04）。</span></a><span class="f">58-close-open-items.md</span></li>
+      <li data-num="59"><span class="n">59</span><a href="../docs/59-prereg-skill-trigger.md">预注册：skill 触发率根因<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">写于实验开始前（2026-12-04）。</span></a><span class="f">59-prereg-skill-trigger.md</span></li>
+      <li data-num="59"><span class="n">59</span><a href="../docs/59-skill-trigger-rootcause.md">skill 触发率根因：指示强度是唯一因素，语言和复杂度都不是<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已完成，n=10/组主实验 + n=5/档副实验 + n=6/组代价测试（2026-12-04）。</span></a><span class="f">59-skill-trigger-rootcause.md</span></li>
+      <li data-num="60"><span class="n">60</span><a href="../docs/60-skill-body-truncation.md">--skill 加载正文：15 个里 8 个根本装不上<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已修复并端到端验证（2026-12-04）。</span></a><span class="f">60-skill-body-truncation.md</span></li>
+      <li data-num="61"><span class="n">61</span><a href="../docs/61-spec-compliant-skills.md">对齐官方 spec：available_skills 格式与 location 路径<span style="display:block;font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.6;margin-top:3px">已实现并端到端验证（2026-12-04）。</span></a><span class="f">61-spec-compliant-skills.md</span></li>
+  </ul>
+</section>
+
+<section>
+  <h2>附录</h2>
+  <p class="note">不编号的文档：不参与 <code>check-consistency</code> / <code>verify-design-doc</code> 校验（两者只扫编号文档）。</p>
+  <ul class="docs">
+      <li data-num="—"><span class="n">—</span><a href="../docs/resume-project.md">墨斗 Modou — 简历项目素材</a><span class="f">resume-project.md</span></li>
+  </ul>
+</section>
+
+<section>
+  <h2>怎么读</h2>
+  <ol class="counter">
+    <li><strong>先看结论再看过程</strong>：<a href="../docs/00-executive-summary.md">00 执行摘要</a> 与 <a href="../docs/26-implementation-status.md">26 实现状态口径</a>，后者区分「库已实现 / CLI 已接入 / 端到端验证过」三档。</li>
+    <li><strong>只想用起来</strong>：读 <a href="../README.md">README</a> 的快速开始，再看 <a href="../docs/53-dogfooding-findings.md">53 用 modou 开发 modou 官网</a> 的四个真问题。</li>
+    <li><strong>想看证据强度</strong>：<a href="../docs/44-gate-preregistered.md">44 预注册实验</a>、<a href="../docs/48-turn-composition.md">48 轮次花在哪</a>、<a href="../docs/50-shared-dir-rootcause.md">50 追了三次才找到真根因</a> 记的是「自己的判断被数据推翻」的过程。</li>
+  </ol>
+  <p class="src">出处：各篇文档开头的一级标题与状态引用块 · 链接相对本页写作 <code>../docs/&lt;file&gt;.md</code></p>
 </section>
 
 </main>
 
 <footer>
-  <p>墨斗 Modou · CLI 编程 harness</p>
+  <p>墨斗 Modou · CLI 编程 harness · 文档为中文，代码/标识符/JSON 字段为英文</p>
   <p><a href="index.html">返回首页</a> · <a href="../README.md">README</a></p>
 </footer>
 </body>

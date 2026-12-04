@@ -10,23 +10,55 @@
 <header class="top">
   <a class="brand" href="index.html">墨斗 <span>Modou</span></a>
   <nav>
-    <a href="index.html">首页</a>
-    <a href="docs.html">文档索引</a>
-    <a href="../README.md">README</a>
+    <a href="docs.html">文档</a>
+    <a href="#data">实测数据</a>
+    <a href="https://github.com/tianfupanda/modou-harness">GitHub</a>
   </nav>
 </header>
 
 <main>
 
 <section class="hero">
+  <p class="mono" style="color:var(--accent);font-size:12.5px;letter-spacing:0.14em;margin:0 0 20px">CLI 编程 harness · 状态：M0 + M1 已实现并实测</p>
+
   <h1>以代码图谱定线、以角色组织施工的 CLI 编程 harness</h1>
+
   <p class="lead">
-    先把「看懂代码」做成默认能力，再把「多人协作」做成有写域租约与独立验证的流程，
-    最后用第三方可复跑的证据证明它更好。
+    先把「看懂代码」做成默认能力（代码图谱替代 grep 猜测），再把「多人协作」做成有写域租约与独立验证的流程，
+    最后用第三方可复跑的证据证明它更好——而不是先做一个更大的 agent 框架。
   </p>
+
+  <p style="margin:32px 0 0">
+    <a href="docs.html" style="display:inline-block;padding:10px 24px;border:1px solid var(--accent);border-radius:999px;background:rgba(91,157,255,0.12);color:#ffffff;font-size:15px">查看文档 →</a>
+  </p>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:28px;margin:44px 0 0">
+    <div>
+      <div class="mono" style="font-size:2.75rem;font-weight:700;line-height:1.05;letter-spacing:-0.03em;color:#ffffff">10/10</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:8px">真实任务通过率（目标 ≥ 8/10）</div>
+    </div>
+    <div>
+      <div class="mono" style="font-size:2.75rem;font-weight:700;line-height:1.05;letter-spacing:-0.03em;color:#ffffff">0.82×</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:8px">组织臂成本：比单 agent 更省</div>
+    </div>
+    <div>
+      <div class="mono" style="font-size:2.75rem;font-weight:700;line-height:1.05;letter-spacing:-0.03em;color:#ffffff">−30.1%</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:8px">每任务读入字符（74,176 对比 106,079）</div>
+    </div>
+  </div>
+  <p class="src">
+    出处：<a href="../docs/13-m1-implementation.md">docs/13 M1 实现与实测</a>（10/10 任务） ·
+    <a href="../docs/18-org-arm.md">docs/18 组织臂</a>（0.82×） ·
+    <a href="../research/evidence/10-graph-vs-grep-results.md">evidence/10 §10</a>（−30.1%）
+  </p>
+
+  <pre style="margin-top:28px"><code><span style="color:var(--dim)"># 建图 → 交互 → 单任务</span>
+node src/cli.ts doctor      <span style="color:var(--dim)"># 自检 7 个模型变量是否真实接线</span>
+node src/cli.ts index       <span style="color:var(--dim)"># 建代码图谱</span>
+node src/cli.ts             <span style="color:var(--dim)"># 双栏 TUI 交互</span></code></pre>
+
   <p class="status">
-    状态：M0 + M1 已实现并实测（2026-11-29）。<code>src/</code> 是可运行的 CLI：
-    真实流式、工具回环、双栏 TUI、图谱接入、证据包。
+    <code>src/</code> 是可运行的 CLI：真实流式、工具回环、双栏 TUI、图谱接入、证据包。
   </p>
   <p class="src">出处：<a href="../README.md">README.md</a> 开头状态段 · <a href="../docs/13-m1-implementation.md">docs/13 M1 实现与实测</a></p>
 </section>
@@ -65,44 +97,174 @@
 
 <section>
   <h2>方案骨架（四层，每层可验证）</h2>
-  <div class="table-wrap">
-  <table>
-    <thead>
-      <tr><th>层</th><th>做什么</th><th>关键设计</th><th>验证方式</th></tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>代码图谱（弹线）</td>
-        <td>用符号/调用链/blast radius 替代文件检索</td>
-        <td>8 个图谱检索工具、6 条不变式、残余上下文账本</td>
-        <td>图 precision/recall、A/B 工具调用与 token、coverage 缺口</td>
-      </tr>
-      <tr>
-        <td>组织（施工）</td>
-        <td>六角色 + 写域租约 + 7 道门禁</td>
-        <td>任务卡/交接 schema/独立 Verifier/成本熔断</td>
-        <td>org 任务集、一次通过率、写冲突、成本与墙钟</td>
-      </tr>
-      <tr>
-        <td>长任务（续跑）</td>
-        <td>8–32h 任务跨进程续跑</td>
-        <td>磁盘状态 + 幂等重放 + 里程碑验收 + 止损 + 授权门；600 行</td>
-        <td><code>kill -9</code> ×10 逐字节一致、压缩召回、同类失败止损；<strong>阶段 2 未跑</strong></td>
-      </tr>
-      <tr>
-        <td>Skill（方法）</td>
-        <td>vendor 顶级方法论，不重写角色 prompt</td>
-        <td>三层常驻预算、按角色装载、逐项 A/B</td>
-        <td>触发准确率、遵循率、增益 ≥10pp 才保留</td>
-      </tr>
-    </tbody>
-  </table>
+  <p class="note">
+    每层都有自己的验收口径：图谱层看图 precision/recall、A/B 工具调用与 token、coverage 缺口；
+    组织层看 org 任务集一次通过率、写冲突、成本与墙钟；长任务层看 <code>kill -9</code> ×10 逐字节一致、压缩召回、同类失败止损；
+    Skill 层看触发准确率与遵循率，增益 ≥10pp 才保留。
+  </p>
+
+  <div class="cards">
+    <a class="card" href="../docs/03-code-graph-integration.md">
+      <h3>代码图谱 <span>弹线</span></h3>
+      <p>用符号、调用链与 blast radius 替代文件检索，把「看懂代码」做成默认能力。</p>
+      <span class="spec">8 个图谱检索工具 · 6 条不变式 · 残余上下文账本</span>
+      <span class="doc">docs/03 →</span>
+    </a>
+    <a class="card" href="../docs/04-multi-agent-org.md">
+      <h3>组织 <span>施工</span></h3>
+      <p>六角色 + 写域租约 + 7 道门禁，让多人协作真的可审计。</p>
+      <span class="spec">任务卡 / 交接 schema / 独立 Verifier / 成本熔断</span>
+      <span class="doc">docs/04 →</span>
+    </a>
+    <a class="card" href="../docs/12-long-horizon-tasks.md">
+      <h3>长任务 <span>续跑</span></h3>
+      <p>8–32h 的任务跨进程续跑，崩了也能接着跑。</p>
+      <span class="spec">磁盘状态 + 幂等重放 + 里程碑验收 + 止损 + 授权门；600 行</span>
+      <span class="doc">docs/12 →</span>
+    </a>
+    <a class="card" href="../docs/05-skill-system.md">
+      <h3>Skill <span>方法</span></h3>
+      <p>vendor 顶级方法论，而不是重写一遍角色 prompt。</p>
+      <span class="spec">三层常驻预算 · 按角色装载 · 逐项 A/B</span>
+      <span class="doc">docs/05 →</span>
+    </a>
   </div>
   <p class="src">
     出处：<a href="../docs/02-architecture.md">docs/02 总体架构</a> ·
     <a href="../docs/04-multi-agent-org.md">docs/04 多智能体组织</a> ·
     <a href="../docs/12-long-horizon-tasks.md">docs/12 长任务执行能力</a> ·
     <a href="../docs/05-skill-system.md">docs/05 Skill 体系</a>
+  </p>
+</section>
+
+<section>
+  <h2>我们验证过什么，没验证什么</h2>
+  <p class="note">
+    判定口径见 <a href="../docs/26-implementation-status.md">26 实现状态口径</a>：
+    只有「端到端验证过」才意味着能用，前两档只能说「代码在」。
+  </p>
+
+  <div class="boundary">
+    <div>
+      <h3>验证过（端到端，有可复核证据）</h3>
+      <ul>
+        <li>8 个图检索工具真模型跑通：22 章 7/7，28 章 3 轮 <strong>21/21</strong>（Wilson 下界 0.845）</li>
+        <li><code>plan</code> / <code>run</code> 组织执行：真模型产任务卡并执行（25 §5.1）</li>
+        <li>跨进程续跑：SIGKILL 之后只跑剩余里程碑（45 章）</li>
+        <li>检查点影子 ref：48 次快照后 HEAD / 暂存区 / lock 副作用为零（36 章）</li>
+        <li>启动 p95 24–26 ms、图正确性 1.000 / 0.977（n=200）、4C/8G 三项全过</li>
+      </ul>
+    </div>
+    <div class="limits">
+      <h3>没验证 / 没实现（已知边界）</h3>
+      <ul>
+        <li>Architect / Reviewer / Integrator 未实现；多 Implementer 并行已实现但默认串行</li>
+        <li>长任务阶段 2 未跑：需 12.6 亿 token，设计自称不在 M6 内承诺</li>
+        <li>第三方复跑、npm publish + provenance、AtomGit 流水线均未做</li>
+        <li>角色绑定 skill 完全未实现；触发准确率 8/8 来自自建用例，<strong>不能外推</strong></li>
+        <li>「30–60 分钟长任务」目标未达成：目前最好 10.7 分钟</li>
+      </ul>
+    </div>
+  </div>
+  <p class="src">
+    出处：<a href="../docs/26-implementation-status.md">docs/26 实现状态口径</a> ·
+    <a href="../docs/28-real-repo-repeat.md">docs/28 真实仓库重复评测</a> ·
+    <a href="../docs/45-cross-process-resume.md">docs/45 跨进程续跑</a> ·
+    <a href="../docs/40-arms-eval.md">docs/40 三臂实验</a>
+  </p>
+</section>
+
+<section id="data">
+  <h2>实测数据（每个数字都有出处）</h2>
+  <p class="note">全部取自仓库内的状态表与原始证据，未对外推值作美化；标了「外推」的才不是实测。</p>
+  <div class="table-wrap">
+  <table class="data">
+    <thead>
+      <tr><th>指标</th><th>实测</th><th>出处</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>真实任务通过率</td>
+        <td>10/10（目标 ≥8/10）</td>
+        <td><a href="../docs/13-m1-implementation.md">13</a></td>
+      </tr>
+      <tr>
+        <td>图检索工具端到端</td>
+        <td>21/21（Wilson 下界 0.845）</td>
+        <td><a href="../docs/28-real-repo-repeat.md">28</a></td>
+      </tr>
+      <tr>
+        <td>启动 p95（<code>--version</code>）</td>
+        <td>24–26 ms</td>
+        <td><a href="../docs/23-m5-release.md">23 §1</a></td>
+      </tr>
+      <tr>
+        <td>索引 10 万行</td>
+        <td>2.1–6.7 s</td>
+        <td><a href="../docs/26-implementation-status.md">26 §2.5</a></td>
+      </tr>
+      <tr>
+        <td>索引峰值 RSS（4C/8G）</td>
+        <td>420–697 MB</td>
+        <td><a href="../docs/24-sbom-lowspec.md">24 §2</a></td>
+      </tr>
+      <tr>
+        <td>图正确性 precision / recall</td>
+        <td>1.000 / 0.977（n=200）</td>
+        <td><a href="../docs/23-m5-release.md">23 §3</a></td>
+      </tr>
+      <tr>
+        <td>冷索引（462 文件 / 60,845 行）</td>
+        <td>5.32 s / 5.71 s</td>
+        <td><a href="../research/evidence/11-measured-budgets.md">evidence/11 §1</a></td>
+      </tr>
+      <tr>
+        <td>图查询 p95（进程内）</td>
+        <td>0.006–0.043 ms</td>
+        <td><a href="../research/evidence/11-measured-budgets.md">evidence/11 §2</a></td>
+      </tr>
+      <tr>
+        <td>CLI 端到端 query / explore</td>
+        <td>210 ms / 387 ms</td>
+        <td><a href="../research/evidence/11-measured-budgets.md">evidence/11 §3</a></td>
+      </tr>
+      <tr>
+        <td>每任务读入字符</td>
+        <td>74,176 vs 106,079（−30.1%）</td>
+        <td><a href="../research/evidence/10-graph-vs-grep-results.md">evidence/10 §10</a></td>
+      </tr>
+      <tr>
+        <td>组织臂 成本 / 墙钟</td>
+        <td>0.82× / 1.25×</td>
+        <td><a href="../docs/18-org-arm.md">18</a></td>
+      </tr>
+      <tr>
+        <td>并行调度墙钟</td>
+        <td>6.1×（故默认串行）</td>
+        <td><a href="../docs/19-parallel-and-lead.md">19</a></td>
+      </tr>
+      <tr>
+        <td>压缩召回（20 事实）</td>
+        <td>20/20</td>
+        <td><a href="../docs/35-context-compression.md">35</a></td>
+      </tr>
+      <tr>
+        <td>longrun 场景 sd(log ratio)</td>
+        <td>0.444（n=12）</td>
+        <td><a href="../docs/39-sd-estimate.md">39</a></td>
+      </tr>
+      <tr>
+        <td>停机验证用例数</td>
+        <td>381 例（含真实 <code>kill -9</code>）</td>
+        <td><a href="../docs/26-implementation-status.md">26 §3</a></td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="src">
+    出处：<a href="../docs/26-implementation-status.md">docs/26 实现状态口径</a> §2 全局状态表 ·
+    <a href="../research/evidence/11-measured-budgets.md">research/evidence/11 实测预算</a> ·
+    <a href="../research/evidence/10-graph-vs-grep-results.md">research/evidence/10 图 vs grep</a>
   </p>
 </section>
 
@@ -144,11 +306,23 @@ modou index / org / verify / stats / doctor</code></pre>
 </section>
 
 <section>
-  <h2>先读哪几章</h2>
-  <ul class="index">
+  <h2>继续读</h2>
+  <div class="cards">
+    <a class="card" href="docs.html">
+      <h3>文档索引 <span>docs.html</span></h3>
+      <p>仓库 <code>docs/</code> 下全部文档，按编号排列，从执行摘要到每一轮的实测复盘。</p>
+      <span class="doc">docs.html →</span>
+    </a>
+    <a class="card" href="../README.md">
+      <h3>README <span>Modou</span></h3>
+      <p>状态、快速开始命令、关键目标表与阅读顺序，一页看完项目现状。</p>
+      <span class="doc">README.md →</span>
+    </a>
+  </div>
+
+  <ul class="index" style="margin-top:22px">
     <li><span class="n">00</span><a href="../docs/00-executive-summary.md">执行摘要：墨斗 Modou —— 以代码图谱定线、以角色组织施工的 CLI 编程 harness</a></li>
     <li><span class="n">01</span><a href="../docs/01-requirements-and-boundaries.md">需求、边界与验收契约</a></li>
-    <li><span class="n">02</span><a href="../docs/02-architecture.md">总体架构</a></li>
     <li><span class="n">26</span><a href="../docs/26-implementation-status.md">实现状态口径（先读这一页，再看 13–25 章）</a></li>
     <li><span class="n">37</span><a href="../docs/37-milestone-executor.md">里程碑执行器：让 LongRun 真的能跑任务</a></li>
     <li><span class="n">52</span><a href="../docs/52-real-tasks.md">真实需求：3/3 完成，且测试都能抓住 bug</a></li>
@@ -169,6 +343,8 @@ modou index / org / verify / stats / doctor</code></pre>
       <tr><td>一句话结论</td><td><a href="../docs/00-executive-summary.md">00 执行摘要</a></td></tr>
       <tr><td>三条反证</td><td><a href="../docs/01-requirements-and-boundaries.md">01 需求与边界</a> · <a href="../docs/09-risks-and-open-questions.md">09 风险</a></td></tr>
       <tr><td>方案骨架</td><td><a href="../docs/02-architecture.md">02 总体架构</a> · <a href="../docs/04-multi-agent-org.md">04 组织</a> · <a href="../docs/12-long-horizon-tasks.md">12 长任务</a></td></tr>
+      <tr><td>诚实边界</td><td><a href="../docs/26-implementation-status.md">26 实现状态口径</a> · <a href="../docs/40-arms-eval.md">40 三臂实验</a></td></tr>
+      <tr><td>实测数据</td><td><a href="../research/evidence/11-measured-budgets.md">evidence/11 实测预算</a> · <a href="../research/evidence/10-graph-vs-grep-results.md">evidence/10 图 vs grep</a></td></tr>
       <tr><td>实现状态口径</td><td><a href="../docs/26-implementation-status.md">26 实现状态口径</a></td></tr>
       <tr><td>验证方式</td><td><a href="../docs/07-verification-and-eval.md">07 验证与评测</a></td></tr>
     </tbody>
