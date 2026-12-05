@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Screen } from './screen.ts';
 import { Tui, width } from '../src/tui.ts';
+import { highlightCounts } from '../src/ansi.ts';
 
 /** 捕获 Tui 写到 stdout 的字节，喂进模拟器。 */
 function capture(cols = 100, rows = 24) {
@@ -185,7 +186,9 @@ test('62: 工具行配色对齐官网（⏺绿 / 路径琥珀 / 计数着色）'
   assert.ok(CLI_SRC.includes('ESC38_114}⏺'), '⏺ 要亮绿');
   assert.match(CLI_SRC, /function colorizeArgs/, '文件路径要单独着色');
   assert.ok(CLI_SRC.includes('38;5;214'), '路径用琥珀 214');
-  assert.match(CLI_SRC, /function highlightCounts/, '测试计数要着色');
+  // 65 章把着色抽到 ansi.ts（cli.ts 有顶层 main()，里面的纯函数无法测试）
+  const ANSI_SRC = readFileSync(new URL('../src/ansi.ts', import.meta.url), 'utf8');
+  assert.match(ANSI_SRC, /export function highlightCounts/, '测试计数要着色');
   // 那个死代码（${ok ? '' : ''}）必须清掉
   assert.ok(!/\$\{ok \? '' : ''\}/.test(CLI_SRC), '残留的死代码要清掉');
 });
@@ -257,3 +260,32 @@ test('63: 回车必须同时认 return 与 enter（管道输入的 \\n 是 enter
   const cli = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
   assert.match(cli, /key\?\.name === 'return' \|\| key\?\.name === 'enter'/, '两种键名都要认');
 });
+
+test('65: 测试计数着色只在 >0 时生效，且按 key=value 精确匹配', () => {
+  // 两个实测 bug：
+  //   1. `fail=0` 被染红（0 是好消息，不该用告警色）
+  //   2. 正则 `(\d+)\s*(失败|fail)` 在 `pass=3 fail=0` 上命中 **`3 fail`**，
+  //      把 pass 的 3 当成 fail 的数染红了
+  //
+  // **这条测试必须 import 真实现**。前两版都是"复刻一份逻辑"去验，
+  // 变异验证全部抓不住（撤掉 >0 判断照样绿）——第 7 次踩"测试守着自己的影子"。
+  // 为此把函数抽到 src/ansi.ts（cli.ts 有顶层 main() 不能 import）。
+  const GREEN = '\x1b[38;5;114m';
+  const RED = '\x1b[31m';
+
+  // fail=0 不能红；pass=3 要绿
+  const a = highlightCounts('pass=3 fail=0');
+  assert.ok(!a.includes(RED), 'fail=0 不能染红');
+  assert.ok(a.includes(GREEN), 'pass=3 要染绿');
+
+  // pass=0 不能绿；fail=2 要红
+  const b = highlightCounts('pass=0 fail=2');
+  assert.ok(b.includes(RED), 'fail=2 要染红');
+  assert.ok(!b.includes(GREEN), 'pass=0 不能染绿');
+
+  // 中文格式同样要认
+  assert.ok(!highlightCounts('3 通过 0 失败').includes(RED), '0 失败不染红');
+  assert.ok(highlightCounts('0 通过 2 失败').includes(RED), '2 失败要染红');
+});
+
+

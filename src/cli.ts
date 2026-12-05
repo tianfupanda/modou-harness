@@ -409,6 +409,8 @@ async function main(): Promise<ExitCode> {
 /** 官网设计的亮绿（⏺ / ➜ / READY 用同一个色） */
 const ESC38_114 = '\x1b[38;5;114m';
 const AMBER = '\x1b[38;5;214m';
+// 着色逻辑在 ansi.ts（可测试；cli.ts 有顶层 main() 不能 import）
+import { highlightCounts } from './ansi.ts';
 
 /** 工具参数里的文件路径着琥珀色，其余保持暗灰。 */
 function colorizeArgs(s: string): string {
@@ -416,11 +418,6 @@ function colorizeArgs(s: string): string {
 }
 
 /** 测试/命令输出里的「N 通过」「N 失败」按官网设计着色。 */
-function highlightCounts(s: string): string {
-  return s
-    .replace(/(\d+)\s*(通过|pass)/gi, `${ESC38_114}$1 $2${RESET}${DIM}`)
-    .replace(/(\d+)\s*(失败|fail)/gi, `\x1b[31m$1 $2${RESET}${DIM}`);
-}
 
 function summaryInput(input: Record<string, unknown>): string {
   const keys = Object.keys(input);
