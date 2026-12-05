@@ -452,7 +452,7 @@ check('README 调研索引的行数与实测一致', () => {
 // 直到 site/gen-docs.mjs 报 `dup ['59']`。手工往 docs/ 里加章节时很容易犯。
 // 修法是 59a/59b（同一章的两个部分），不是删掉一份。
 check('docs/ 章节编号不重复', () => {
-  const files = readdirSync('docs').filter(f => /^\d+[a-z]?-[a-z-]+\.md$/.test(f));
+  const files = readdirSync('docs').filter(f => /^\d+[a-z]?-[a-z0-9-]+\.md$/.test(f));
   const base = new Map();   // "59" → [文件名...]
   const dup = [];
   for (const f of files) {
@@ -466,6 +466,26 @@ check('docs/ 章节编号不重复', () => {
     if (bare.length > 1) dup.push(`${num}: ${fs_.join(', ')}`);
   }
   return dup.length ? '编号重复：' + dup.join(' | ') : true;
+});
+
+// 25) docs/ 的编号不能有空洞（62–65 章曾只有提交信息、没有文档）
+//
+// 为什么需要：加章节时容易只写提交信息忘了写文档，编号就断了。
+// 实测：site/gen-docs.mjs 报 `missing [62,63,64,65]` 才发现。
+check('docs/ 章节编号无空洞', () => {
+  const files = readdirSync('docs').filter(f => /^\d+[a-z]?-[a-z0-9-]+\.md$/.test(f));
+  const nums = new Set(files.map(f => Number(/^(\d+)/.exec(f)[1])));
+  // **上界不能用 max(nums)**：删掉最后一章时 max 会跟着降，空洞就消失了
+  // （实测变异验证时发现的——删掉 66 章规则照样绿）。
+  // 改用 README 索引里声明的最大编号 + 文档 max，取较大者。
+  const readme = read('README.md');
+  const declared = [...readme.matchAll(/^(\d+)\.\s+\[/gm)].map(m => Number(m[1]));
+  const upper = Math.max(...nums, ...declared, 0);
+  // 41 是历史跳跃（40 → 42），从未存在过，不算空洞
+  const KNOWN_GAPS = new Set([41]);
+  const missing = [];
+  for (let i = 0; i <= upper; i++) if (!nums.has(i) && !KNOWN_GAPS.has(i)) missing.push(i);
+  return missing.length ? `缺章节：${missing.join(', ')}` : true;
 });
 
 for (const o of ok) process.stdout.write(`PASS  ${o}\n`);
