@@ -289,3 +289,17 @@ test('65: 测试计数着色只在 >0 时生效，且按 key=value 精确匹配'
 });
 
 
+
+test('66: cd 检查必须排在白名单之前（否则有用提示永远到不了模型）', () => {
+  // 实测事故：模型 `cd /abs/path && <写文件>` 被白名单当"未知命令"拒，
+  // 而"不需要 cd，工作目录已经是仓库根"这条提示根本没机会出现。
+  // 它于是反复换法子探测目录，34 轮零写入、烧掉 47 万 token。
+  //
+  // 判据：对 `cd` 的报错必须是"不需要 cd"，不能是"不在白名单"。
+  const src = readFileSync(new URL('../src/tools.ts', import.meta.url), 'utf8');
+  const cdIdx = src.indexOf('不需要 cd');
+  const wlIdx = src.indexOf('不在白名单');
+  assert.ok(cdIdx > 0, '必须有 cd 提示');
+  assert.ok(wlIdx > 0, '必须有白名单检查');
+  assert.ok(cdIdx < wlIdx, `cd 检查(${cdIdx}) 必须在白名单(${wlIdx}) 之前`);
+});

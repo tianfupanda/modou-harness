@@ -19,7 +19,17 @@ export interface EvidencePack {
   usage: { input: number; output: number; cache_read: number; cache_create: number };
   wall_ms: number;
   tasks: Array<{ subject: string; status: string }>;
-  tool_calls: Array<{ name: string; input_hash: string; output_hash: string; ms: number; ok: boolean }>;
+  tool_calls: Array<{
+    name: string; input_hash: string; output_hash: string; ms: number; ok: boolean;
+    /**
+     * 工具参数的可读摘要（66 章）。
+     *
+     * 只存 hash 没法归因：实测排查"为什么 34 轮零写入"时，
+     * 证据包里 tool_calls 全是 hash，看不出它在读什么、跑什么命令。
+     * 必须回头用 --trace-full 重跑才能看到——而那时现场已经没了。
+     */
+    input?: string;
+  }>;
   /**
    * 声明采用过的 skill（56 章）。空数组表示"没有任何 skill 被判断为匹配"——
    * 这与"没记录"是两件事，所以必须显式落盘而不是省略字段。
@@ -34,6 +44,18 @@ export interface EvidencePack {
 }
 
 function sha(s: string): string { return createHash('sha256').update(s).digest('hex').slice(0, 16); }
+
+/** 把工具参数压成一行可读摘要（66 章：只存 hash 无法事后归因）。 */
+function summarizeInput(input: unknown): string {
+  if (input == null) return '';
+  if (typeof input === 'string') return input;
+  const o = input as Record<string, unknown>;
+  // 常用键优先，其余按 JSON 压
+  for (const k of ['command', 'file', 'path', 'pattern', 'name', 'intent', 'summary']) {
+    if (typeof o[k] === 'string') return `${k}=${o[k]}`;
+  }
+  try { return JSON.stringify(input); } catch { return ''; }
+}
 
 function gitInfo(root: string): { head: string | null; dirty: boolean; diff_hash: string | null } {
   // **stderr 必须吞掉**（59 章）。execFileSync 默认 stderr 是 'inherit'，
@@ -72,6 +94,8 @@ export function buildEvidence(root: string, model: string, task: string, r: RunR
     tool_calls: r.toolCalls.map(c => ({
       name: c.name, ms: c.ms, ok: !c.output.startsWith('ERROR'),
       input_hash: sha(JSON.stringify(c.input)), output_hash: sha(c.output),
+      // 可读摘要，320 字符够看清"在读哪个文件 / 跑什么命令"
+      input: summarizeInput(c.input).slice(0, 320),
     })),
     git: gitInfo(root),
   };

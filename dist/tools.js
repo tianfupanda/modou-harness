@@ -535,6 +535,16 @@ export async function dispatch(name, input, ctx) {
             // 在官方 spec 里的意思就是"这一项预授权放行"。不做更细的按二进制名授权——
             // 那需要一套 allowed-tools 里没有表达能力的语法，属于自造方言。
             // **只放宽，不收窄**——见 preApprovedTools 的说明。
+            // **cd 检查必须在白名单之前**（66 章）。
+            //
+            // 实测事故：模型想 `cd /abs/path && <写文件>`，被白名单当"未知命令"拒掉，
+            // 而那条约它最有用的提示（"不需要 cd，工作目录已经是仓库根"）根本没机会出现。
+            // 结果它反复换着法子探测目录，34 轮零写入、烧掉 47 万 token。
+            //
+            // 顺序错了 → 提示永远不到模型眼前 → 它只能自己瞎猜。
+            if (/^cd\s/.test(String(input.command))) {
+                throw new ToolError(`不需要 cd：每条命令已经在仓库根 ${ctx.root} 执行。去掉 "cd ... &&" 再试。`, 'USER');
+            }
             const preApprovedShell = ctx.preApproved?.has('shell');
             if (!ctx.allowShell && !SHELL_ALLOW.has(bin) && !preApprovedShell) {
                 throw new ToolError(`命令 "${bin}" 不在白名单（${[...SHELL_ALLOW].join(', ')}）。需要时用 --allow-shell 启动。`, 'USER');
@@ -579,11 +589,6 @@ export async function dispatch(name, input, ctx) {
                     throw new ToolError(`R2 需授权：${verdict.reason}（目标 ${host}）。`
                         + `用 --approve net:${host === '<unspecified>' ? '*' : host} 签发一次性许可后重试。`, 'USER');
                 }
-            }
-            // `cd <dir> && ...` 是最常见的无效绕路：工作目录本来就在仓库根，且 cd 会改掉沙箱 chdir。
-            // 与其让模型试错，不如直接告诉它真相（M1 实测里模型为 cd 白烧了一轮）。
-            if (/^cd\s/.test(input.command)) {
-                throw new ToolError(`不需要 cd：每条命令已经在仓库根 ${ctx.root} 执行。去掉 "cd ... &&" 再试。`, 'USER');
             }
             // 工作目录边界（49 章）：绝对路径参数能绕过 cd 检查——
             // 实测 agent 会用 `ls /abs/path`、`head /abs/path/README.md`、

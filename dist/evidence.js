@@ -5,6 +5,25 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 function sha(s) { return createHash('sha256').update(s).digest('hex').slice(0, 16); }
+/** 把工具参数压成一行可读摘要（66 章：只存 hash 无法事后归因）。 */
+function summarizeInput(input) {
+    if (input == null)
+        return '';
+    if (typeof input === 'string')
+        return input;
+    const o = input;
+    // 常用键优先，其余按 JSON 压
+    for (const k of ['command', 'file', 'path', 'pattern', 'name', 'intent', 'summary']) {
+        if (typeof o[k] === 'string')
+            return `${k}=${o[k]}`;
+    }
+    try {
+        return JSON.stringify(input);
+    }
+    catch {
+        return '';
+    }
+}
 function gitInfo(root) {
     // **stderr 必须吞掉**（59 章）。execFileSync 默认 stderr 是 'inherit'，
     // 于是在一个还没有 commit 的仓库里跑 `-p`，用户终端会凭空出现：
@@ -45,6 +64,8 @@ export function buildEvidence(root, model, task, r) {
         tool_calls: r.toolCalls.map(c => ({
             name: c.name, ms: c.ms, ok: !c.output.startsWith('ERROR'),
             input_hash: sha(JSON.stringify(c.input)), output_hash: sha(c.output),
+            // 可读摘要，320 字符够看清"在读哪个文件 / 跑什么命令"
+            input: summarizeInput(c.input).slice(0, 320),
         })),
         git: gitInfo(root),
     };
