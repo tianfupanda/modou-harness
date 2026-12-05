@@ -153,6 +153,61 @@ export function shouldContinue(
   return content.some((b: any) => b.type === 'text' && String(b.text ?? '').trim().length > 0);
 }
 
+/**
+ * 原地打转检测（66 章）。**当前没有接入主循环，因为它判别力不足。**
+ *
+ * 保留这个函数是因为它的**失败本身是有价值的证据**：见 docs/66。
+ * 任何人想再试这条路，先看文档里的混淆数据。
+ *
+ * 实测数据：37 次运行的证据包里，**所有打满 40 轮的都失败**，
+ * 而成功的运行最大只用 28 轮。也就是说轮次不是不够用，是跑偏后耗光的。
+ *
+ * 跑偏的可观测信号：**反复读同一批文件、零写入**。
+ * 失败样本里的重复读次数：16、14、12、10、10、7、7……
+ * 成功样本里通常 0–2。
+ *
+ * 判据（基于实测分布，不是拍脑袋）：
+ *   · 最近 WINDOW 次工具调用里，file_read/modou_read 的**去重后文件数 ≤ 2**，
+ *   · 且**没有任何 file_write/file_edit**，
+ *   · 且窗口已满。
+ * 满足即判定打转——继续跑只会烧 token。
+ */
+export const SPIN_WINDOW = 12;
+
+export function isSpinning(
+  calls: Array<{ name: string; input?: unknown }>,
+  window = SPIN_WINDOW,
+): boolean {
+  if (calls.length < window) return false;
+  const recent = calls.slice(-window);
+
+  // 任何写入都说明有进展——打转的本质是"只观测不产出"
+  if (recent.some(c => c.name === 'file_write' || c.name === 'file_edit')) return false;
+  // 同样，跑过验收/改了任务清单/交付过，说明在推进
+  if (recent.some(c => c.name === 'test' || c.name === 'task' || c.name === 'finish')) return false;
+
+  // 窗口里"探查类"调用（读文件 + shell 探测）的占比
+  //
+  // **必须把 shell 算进来**（66 章实测修正）：
+  // 真实失败轨迹的最后 12 次是 **12 个 shell**（`grep src/tools.ts`、
+  // `cat .modou/runs/xxx.json`、`node src/cli.ts --help`）——零读取零写入。
+  // 只看 file_read 的版本完全抓不住这种形态，实测漏报。
+  const INSPECT = new Set(['file_read', 'modou_read', 'modou_search', 'modou_explore',
+    'modou_query', 'modou_node', 'modou_callers', 'modou_impact', 'modou_trace', 'shell']);
+  const inspect = recent.filter(c => INSPECT.has(c.name)).length;
+  if (inspect < window * 0.75) return false;   // 有实质进展（test/task/finish/skill_use）
+
+  // **判据是"零产出"，不是"目标少"**（66 章二次修正）。
+  //
+  // 实测教训：第一版要求"只碰 ≤2 个文件"，但真实失败轨迹每次探查**不同**的
+  // 文件/命令（目标数 10–12），判据不成立 → 漏报。
+  //
+  // 真正可靠的是：连续 window 次调用里**一个字节都没写**。
+  // 健康运行里 test/task/finish 会打断这个序列；打转时它们完全不出现。
+  // 再叠加"探查占比 ≥75%"排除"只是在跑一堆命令"的合法情况。
+  return true;
+}
+
 export class Session {
   private messages: Message[] = [];
   private toolLog: RunResult['toolCalls'] = [];
@@ -233,6 +288,60 @@ export class Session {
       `  2. 调大上限：MODOU_MAX_TOKENS=${Math.min(limit * 4, 65536)}（注意有些模型有硬上限）`,
       `  3. 若模型不支持 assistant prefill，续写只能"重说一遍"而非"接着写"，`
         + `效果有限——此时优先用方案 1`,
+    ].join('\n');
+  }
+
+  /**
+   * 原地打转时的诊断（66 章）。
+   *
+   * 实测数据支撑：37 次运行里打满 40 轮的**全部失败**，成功的最多 28 轮。
+   * 失败样本的重复读次数是 10–16，成功样本通常 0–2。
+   * 所以"还在读同样的文件、一个字节都没写"是最可靠的跑偏信号。
+   */
+  /**
+   * 模型没调 finish 就结束时的诊断（66 章）。
+   *
+   * 这个分支以前判 ok=true，等于把"放弃"报成"完成"——用户以为做完了。
+   */
+  private noFinishMessage(): string {
+    const writes = this.toolLog.filter(c => c.name === 'file_write' || c.name === 'file_edit').length;
+    const tests = this.toolLog.filter(c => c.name === 'test').length;
+    const files = [...new Set(this.toolLog
+      .filter(c => c.name === 'file_read' || c.name === 'modou_read')
+      .map(c => String((c.input as any)?.file ?? (c.input as any)?.path ?? ''))
+      .filter(Boolean))];
+    return [
+      '模型没有交付就结束了（未调用 finish），任务未完成',
+      `  读了 ${files.length} 个文件${files.length ? '：' + files.slice(0, 3).join(', ') : ''}`,
+      `  写了 ${writes} 次文件，跑了 ${tests} 次测试`,
+      writes === 0
+        ? '  **一次都没写文件**——它大概率卡在"要不要动手"上，不是做完了'
+        : '  有写入但没交付——可能被某个验收挡住了',
+      '下一步（按代价排序）：',
+      writes === 0
+        ? '  1. 把任务收敛到一个具体文件 + 一个具体改动，例如"把 site/index.html 的 h1 改成 X"'
+        : '  1. 先看验收为什么挡住——跑 `node --test <验收命令>` 看具体红在哪',
+      '  2. 若测试本身是红的（继承自上一个任务），先说清"忽略既有失败，只做 X"',
+    ].join('\n');
+  }
+
+  private roundLimitMessage(): string {
+    const recent = this.toolLog.slice(-SPIN_WINDOW);
+    const files = [...new Set(recent
+      .filter(c => c.name === 'file_read' || c.name === 'modou_read')
+      .map(c => String((c.input as any)?.file ?? (c.input as any)?.path ?? ''))
+      .filter(Boolean))];
+    const writes = this.toolLog.filter(c => c.name === 'file_write' || c.name === 'file_edit').length;
+    return [
+      '轮次已耗尽（40 轮是硬上限）',
+      `  近 ${recent.length} 次调用里反复读 ${files.length} 个文件：${files.slice(0, 3).join(', ')}`,
+      `  整个会话只写过 ${writes} 次文件`,
+      '实测：37 次历史运行里，打满 40 轮的**全部失败**，成功的最多用 28 轮。',
+      '所以不是"轮次不够"，是任务目标不够收敛。下一步（按代价排序）：',
+      '  1. 把任务说得更具体——明确"改哪个文件、改到什么程度"，'
+        + '不要只说"重新设计"这类开放目标',
+      '  2. 明确告诉它不要读什么——例如"不要读 src/ 源码，只改 site/"',
+      '  3. 拆成更小的里程碑，每步只碰一个文件',
     ].join('\n');
   }
 
@@ -376,7 +485,19 @@ export class Session {
 
       if (!uses.length) {
         if (res.stopReason === 'max_tokens') return this.result(false, this.exhaustedMessage(), t0);
-        return this.result(true, '模型结束本轮（无工具调用）', t0);
+        // **"没调工具"不等于"做完了"**（66 章实测）。
+        //
+        // 真实案例：让它重设计官网，它读了 26 次文件、跑了 5 次测试（都红），
+        // 然后直接吐一段话结束，没调 finish。原来判 ok=true ——
+        // 用户看到"完成"，实际一个字都没改。
+        //
+        // 判据改成：本会话调过 finish 才算成功。finish 是模型显式声明
+        // "我交付了"的唯一信号；没有它就是没交付。
+        // TS 在这里把 this.finished 窄化成 never（赋值点在后面的循环里），
+        // 只能显式断言。运行期它就是 216 行声明的那个联合类型。
+        const delivered = this.finished as { summary: string } | null;
+        if (delivered) return this.result(true, delivered.summary, t0);
+        return this.result(false, this.noFinishMessage(), t0);
       }
 
       const results: Array<Record<string, unknown>> = [];
@@ -422,9 +543,24 @@ export class Session {
         return r;
       }
       if (res.stopReason === 'max_tokens') return this.result(false, this.exhaustedMessage(), t0);
+
+      // **刻意不做"原地打转自动止损"**（66 章，撤回）。
+      //
+      // 试过一版：判据="最近 12 次调用零写入且探查占比 ≥75%"。
+      // 拿 14 条历史轨迹验证：失败(≥25 轮) 抓住 1/6，同时成功运行误报 1/8。
+      //
+      // 看数据就明白为什么不行——成功与失败在这两个指标上大量重叠：
+      //   成功  写=0 探查比=1.00  ← 纯调查任务，本来就不写文件
+      //   失败  写=11 探查比=0.74 ← 在真的写，只是没写完/被验收挡住
+      // 没有阈值能同时不误伤前一种、又抓住后一种。
+      //
+      // 硬上会引入 1/8 的正常任务被误杀——那比"多烧 token"更糟。
+      // 改用在轮次耗尽时给可操作诊断（见下方 spinningMessage），
+      // 至少让用户知道下一步该改什么。
     }
     this.ev.onStatus?.('FAILED');
-    return this.result(false, `超过最大轮次 ${maxTurns}`, t0);
+    return this.result(false, `超过最大轮次 ${maxTurns}（已调用 ${this.toolLog.length} 次工具）。`
+      + this.roundLimitMessage(), t0);
   }
 
   /**

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { buildInjectionBlock, factsFromState, estTokens, INJECT_BUDGET_CHARS } from '../src/context.ts';
 import type { RunState } from '../src/journal.ts';
 import { readFileSync } from 'node:fs';
-import { shouldContinue } from '../src/session.ts';
+import { shouldContinue, isSpinning } from '../src/session.ts';
 
 const readSrc = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -212,4 +212,53 @@ test('64: 耗尽后的报错必须可操作（说清调大还是拆任务）', (
   const body = m[0];
   assert.match(body, /MODOU_MAX_TOKENS/, '要告诉用户怎么调大');
   assert.match(body, /拆成更小的里程碑/, '要告诉用户怎么拆任务');
+});
+
+// ── 66 章：原地打转检测 ──────────────────────────────────
+//
+// 实测数据（37 次运行的证据包）：
+//   · 打满 40 轮的运行 **全部失败**；成功的最多 28 轮
+//   · 失败样本的重复读次数：10–16；成功样本通常 0–2
+// 所以轮次不是"不够用"，是跑偏后耗光的。要在打转时早停，而不是等烧完。
+test('66: 轮次耗尽必须给可操作诊断，而不是干巴巴一句"超过最大轮次"', () => {
+  // 实测：40 轮上限打了 4 次，全部失败且用户完全不知道下一步该做什么。
+  const src = readSrc('src/session.ts');
+  assert.match(src, /roundLimitMessage\(\)/, '要有专门的诊断方法');
+  const m = /roundLimitMessage\(\)[\s\S]{0,1400}?\n  \}/.exec(src);
+  assert.ok(m, '找不到 roundLimitMessage 实现');
+  const body = m[0];
+  assert.match(body, /全部失败|不是"轮次不够"/, '要引实测数据说明不是轮次问题');
+  assert.match(body, /不要读/, '要给出"明确不要读什么"的建议');
+  assert.match(body, /拆成更小的里程碑/, '要给出拆分建议');
+});
+
+test('66: 不接入"打转自动止损"——实测判别力不足', () => {
+  // 试过一版：判据="最近 12 次调用零写入且探查占比 ≥75%"。
+  // 拿 14 条历史轨迹验证：
+  //   失败(≥25轮) 抓住 1/6，成功误报 1/8。
+  // 原因看混淆数据就明白：成功与失败在这两个指标上大量重叠
+  //   成功  写=0  探查比=1.00  ← 纯调查任务，本来就不写文件
+  //   失败  写=11 探查比=0.74  ← 在真的写，只是没写完
+  // 没有阈值能同时不误伤前一种又抓住后一种。硬上会让 1/8 的正常任务被误杀。
+  const src = readSrc('src/session.ts');
+  assert.ok(!/if \(isSpinning\(this\.toolLog\)\)/.test(src),
+    '不能把判别力不足的检测器接进主循环');
+  assert.match(src, /判别力不足|没有接入主循环/, '要写明为什么不接');
+});
+
+
+test('66: 没调 finish 就结束 → 必须判失败（不能把"放弃"报成"完成"）', () => {
+  // 实测 bug：让它重设计官网，它读了 26 次文件、跑了 5 次测试（都红），
+  // 然后直接吐一段话结束、没调 finish。原来判 ok=true ——
+  // 用户看到"完成"，实际一个字都没改。
+  const src = readSrc('src/session.ts');
+  // 不能保留"无工具调用就算成功"的老路径
+  assert.ok(!/return this\.result\(true, '模型结束本轮（无工具调用）'/.test(src),
+    '不能把"没调工具"当成"做完了"');
+  // 必须有基于 finished 的判断 + 专门的诊断
+  assert.match(src, /delivered/, '要检查本会话是否交付过');
+  assert.match(src, /noFinishMessage/, '要有专门诊断');
+  const m = /noFinishMessage\(\)[\s\S]{0,1400}?\n  \}/.exec(src);
+  assert.ok(m, '找不到 noFinishMessage 实现');
+  assert.match(m[0], /一次都没写文件|卡在/, '要说清它大概率卡住了而不是做完了');
 });
