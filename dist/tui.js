@@ -1,4 +1,6 @@
 const ESC = '\x1b[';
+/** 输入区最多显示几行（67 章多行输入）。超出只显示尾部。 */
+const MAX_INPUT_ROWS = 3;
 const RESET = `${ESC}0m`;
 const BOLD = `${ESC}1m`;
 const DIM = `${ESC}2m`;
@@ -226,7 +228,14 @@ export class Tui {
         const cols = this.cols, rows = this.rows;
         const rightW = Math.min(44, Math.max(24, Math.floor(cols * 0.34)));
         const leftW = cols - rightW - 1;
-        const bodyRows = rows - 3; // 顶部 1 行 + 分隔 1 行 + 输入 1 行
+        // 输入区最多显示 MAX_INPUT_ROWS 行（67 章多行输入）。
+        // 超出就只显示尾部，并标注"N 行"——不然长任务会把整个屏幕吃掉。
+        const inputLinesAll = this.input.length === 0
+            ? ['']
+            : wrap(this.input, Math.max(1, cols - 3 - 2)); // 给 ➜ 和光标留位
+        const shown = inputLinesAll.slice(-MAX_INPUT_ROWS);
+        const inputRows = Math.max(1, shown.length);
+        const bodyRows = rows - 2 - inputRows; // 顶部分隔 1 行 + 底部分隔 1 行 + 输入区
         const leftLines = this.buildLeft(leftW, bodyRows);
         const rightLines = this.buildRight(rightW, bodyRows);
         // ── 差量重绘（63 章）────────────────────────────
@@ -245,19 +254,25 @@ export class Tui {
         }
         // 分隔线
         frame.push(`${DIM}${'─'.repeat(cols)}${RESET}`);
-        // 输入行：➜ 亮绿 + 常亮方块光标；input 为空才出占位提示
-        const prompt = `${BOLD}${BRIGHT_GREEN}➜${RESET} `;
-        const avail = cols - 3;
+        // 输入区（多行）：首行带 ➜，续行用两个空格对齐；光标画在最后一行。
         const caret = `${BRIGHT_GREEN}▌${RESET}`;
-        let inputLine;
         if (this.input.length === 0) {
-            inputLine = `${DIM}输入你的任务…${RESET} ${caret}`;
+            // 空输入：占位提示 + 提示怎么提交
+            frame.push(`${BOLD}${BRIGHT_GREEN}➜${RESET} ${DIM}输入你的任务…${RESET} ${caret}`);
+            frame.push(`${DIM}  回车换行 · Ctrl+D 提交${RESET}`);
         }
         else {
-            const inputLines = wrap(this.input, Math.max(1, avail - 2));
-            inputLine = (inputLines[inputLines.length - 1] ?? '') + caret;
+            const hidden = inputLinesAll.length - shown.length;
+            for (let i = 0; i < shown.length; i++) {
+                const isLast = i === shown.length - 1;
+                const prefix = i === 0
+                    ? `${BOLD}${BRIGHT_GREEN}➜${RESET} `
+                    : `${DIM}  ${hidden > 0 && i === 0 ? `↑ 还有 ${hidden} 行 ` : ''}${RESET}`;
+                frame.push(prefix + shown[i] + (isLast ? caret : '') + `${ESC}K`);
+            }
+            // 提示行：告诉用户怎么提交、当前几行
+            frame.push(`${DIM}  ${inputLinesAll.length} 行 · Ctrl+D 提交${RESET}`);
         }
-        frame.push(prompt + inputLine + `${ESC}K`);
         const out = [];
         const fullRedraw = this.lastFrame.length !== frame.length;
         for (let i = 0; i < frame.length; i++) {

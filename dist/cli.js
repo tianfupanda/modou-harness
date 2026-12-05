@@ -413,16 +413,31 @@ async function main() {
             process.stdout.write('\x1b[?25l'); // 光标由 TUI 自己画
             let submitResolve = null;
             const onSubmit = (line) => { const r = submitResolve; submitResolve = null; r?.(line); };
+            // 多行输入的键位（67 章，用户拍板）：
+            //   回车  → 插入换行（不再提交）
+            //   Ctrl+D → 提交整段
+            //   Ctrl+C → 退出
+            //   Ctrl+U → 清空
             stdin.on('keypress', (str, key) => {
                 if (key?.ctrl && key.name === 'c') {
                     tui.stop();
                     process.exit(0);
                 }
-                // **`return` 和 `enter` 都要认**（63 章）：真终端回车发 \r → name='return'，
-                // 而管道/重定向输入的 \n 键名是 'enter'。只认一个的话，脚本化测试和
-                // CI 里回车完全没反应——实测症状是"打了字但任务不执行"。
+                // **回车换行，不提交**。这样能直接粘贴多行任务卡。
+                // `return` 与 `enter` 都要认（63 章）：真终端发 \r → 'return'，
+                // 管道/重定向的 \n → 'enter'。只认一个的话脚本化测试里完全没反应。
                 if (key?.name === 'return' || key?.name === 'enter') {
+                    tui.setInput(tui.getInput() + '\n');
+                    return;
+                }
+                // **Ctrl+D 提交**。空输入时按 Ctrl+D 与 readline 惯例一致：退出。
+                if (key?.ctrl && key.name === 'd') {
                     const v = tui.getInput();
+                    if (!v.trim()) {
+                        tui.stop();
+                        onSubmit('');
+                        return;
+                    }
                     tui.setInput('');
                     onSubmit(v);
                     return;

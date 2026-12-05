@@ -133,6 +133,7 @@ modou index / org / verify / stats / doctor
 64. [64 max_tokens 续写](docs/64-max-tokens-continuation.md) —— 学 Aider 的 FinishReasonLength；本机三个硬约束：网关不支持 prefill、tool_use JSON 拼不起来、thinking 块挡住判据
 65. [65 计数着色](docs/65-count-coloring.md) —— `fail=0` 被染红，且正则把 pass 的数字当成 fail 的数（`pass=3 fail=0` 命中 `3 fail`）。顺带把函数抽到 ansi.ts 才可测
 66. [66 40 轮上限](docs/66-round-limit-diagnosis.md) —— **一次诚实的失败记录**：想加"原地打转自动止损"，判据拿 14 条历史轨迹验证后**判别力不足**（抓 1/6、误报 1/8），撤回。真根因是**任务卡有三个开放维度**，模型选了最贵的路（读全部源码）。落地的是"轮次耗尽时给可操作诊断"。顺带：证据包加可读参数、`cd` 检查提到白名单之前
+67. [67 多行输入](docs/67-multiline-input.md) —— 回车换行、Ctrl+D 提交；输入区最多显示 3 行并参与布局计算。真机三行任务跑通
 
 ## 图表（专业工具绘制，源文件可改）
 

@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { Screen } from './screen.ts';
 import { Tui, width } from '../src/tui.ts';
 import { highlightCounts } from '../src/ansi.ts';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 
 /** 捕获 Tui 写到 stdout 的字节，喂进模拟器。 */
 function capture(cols = 100, rows = 24) {
@@ -199,8 +201,9 @@ test('63: 输入必须走原始模式逐键处理（readline 会与 TUI 抢终�
   assert.match(cli, /setRawMode\?\.\(true\)/, '必须进原始模式');
   assert.match(cli, /on\('keypress'/, '必须逐键处理');
   assert.ok(!/for await \(const line of rl\)/.test(cli), '不能再用 readline 逐行迭代');
-  // 回车提交后要清空，让占位提示回来
-  assert.match(cli, /key\?\.name === 'return'[\s\S]{0,120}setInput\(''\)/, '回车后要清空输入');
+  // 67 章改成多行输入：回车插入换行，Ctrl+D 才提交
+  assert.match(cli, /key\?\.name === 'return'[\s\S]{0,140}setInput\(tui\.getInput\(\) \+ '\\n'\)/, '回车要插入换行而非提交');
+  assert.match(cli, /key\?\.ctrl && key\.name === 'd'/, 'Ctrl+D 才是提交键');
 });
 
 test('63: 交互模式也必须写证据包（出口不能只开在 -p 路径）', () => {
@@ -302,4 +305,55 @@ test('66: cd 检查必须排在白名单之前（否则有用提示永远到不�
   assert.ok(cdIdx > 0, '必须有 cd 提示');
   assert.ok(wlIdx > 0, '必须有白名单检查');
   assert.ok(cdIdx < wlIdx, `cd 检查(${cdIdx}) 必须在白名单(${wlIdx}) 之前`);
+});
+
+// ── 67 章：多行任务输入 ──────────────────────────────────
+//
+// 用户要求支持多行任务指令。键位（用户拍板）：
+//   回车  → 插入换行
+//   Ctrl+D → 提交整段
+//   Ctrl+C → 退出 / Ctrl+U → 清空
+test('67: 回车插入换行，Ctrl+D 提交，Ctrl+C 退出', () => {
+  const cli = readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
+  const block = cli.slice(cli.indexOf("stdin.on('keypress'"));
+  // 回车 → 插入 \n，不能提交
+  assert.match(block.slice(0, 900), /name === 'return' \|\| key\?\.name === 'enter'[\s\S]{0,120}\+ '\\n'/,
+    '回车必须插入换行');
+  // Ctrl+D → 提交
+  assert.match(block.slice(0, 1200), /key\?\.ctrl && key\.name === 'd'[\s\S]{0,200}onSubmit/,
+    'Ctrl+D 必须触发提交');
+  // Ctrl+C → 退出
+  assert.match(block.slice(0, 400), /key\?\.ctrl && key\.name === 'c'[\s\S]{0,80}process\.exit/,
+    'Ctrl+C 必须退出');
+});
+
+test('67: 多行输入要真的渲染成多行（不能只显示最后一行）', () => {
+  const src = TUI_SRC;
+  // 输入区行数要参与布局计算，否则多行会盖住内容
+  assert.match(src, /inputRows/, '输入区行数必须参与 bodyRows 计算');
+  assert.match(src, /MAX_INPUT_ROWS/, '要有上限，防止长任务吃掉整屏');
+  // 续行要有视觉区分（不能和首行一样用 ➜）
+  assert.match(src, /i === 0[\s\S]{0,100}➜/, '首行才用 ➜，续行缩进');
+  // 空输入时要告诉用户怎么提交
+  assert.match(src, /Ctrl\+D 提交/, '必须提示提交键');
+});
+
+test('67: 多行输入的行为验证（渲染真跑）', () => {
+  const { Tui } = require('../src/tui.ts');
+  const t = new Tui({ enabled: true, silent: false });
+  const chunks: string[] = [];
+  const orig = process.stdout.write.bind(process.stdout);
+  (process.stdout as any).write = (c: any) => { chunks.push(String(c)); return true; };
+  try {
+    (t as any).started = true; (t as any).enabled = true;
+    (t as any).cols = 100; (t as any).rows = 24;
+    t.setInput('第一行任务\n第二行任务');
+    const out = chunks.join('');
+    assert.ok(out.includes('第一行任务'), '第一行必须可见');
+    assert.ok(out.includes('第二行任务'), '第二行必须可见');
+    assert.ok(out.includes('2 行'), '要显示当前行数');
+  } finally {
+    (process.stdout as any).write = orig;
+    t.stop();
+  }
 });
