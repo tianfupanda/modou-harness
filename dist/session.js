@@ -52,6 +52,28 @@ export function buildSkillSection(skeleton, bodies, opts = {}) {
     }
     return parts.join('\n');
 }
+/**
+ * 要不要为这次截断发起续写（64 章）。
+ *
+ * 三个条件缺一不可，每一条都是实测出来的（不是想当然）：
+ *
+ *   1. `stopReason === 'max_tokens'` —— 别的停止原因不需要续
+ *   2. **没有 tool_use** —— tool_use 的 input 是 JSON，被截断后是残的，
+ *      拼接多轮会得到 `paths[1] must be string, received undefined`。
+ *      **注意判据不能写成"全是 text"**：这个模型每次回复都带 `thinking` 块，
+ *      那样写会让续写永远不触发（实测踩过）。
+ *   3. **有真正的文本** —— 模型会先吐 thinking。max_tokens 很小时
+ *      （实测 300）预算全被 thinking 吃掉，text 是空串，续写只是白烧 token。
+ */
+export function shouldContinue(stopReason, content, continues, maxContinues) {
+    if (stopReason !== 'max_tokens')
+        return false;
+    if (continues >= maxContinues)
+        return false;
+    if (content.some((b) => b.type === 'tool_use'))
+        return false;
+    return content.some((b) => b.type === 'text' && String(b.text ?? '').trim().length > 0);
+}
 export class Session {
     messages = [];
     toolLog = [];
@@ -108,6 +130,27 @@ export class Session {
      * 普通交互式会话没有 RunState —— 那就从 ctx 派生一个最小 state：
      * 用户这次输入就是 goal，task 清单转成里程碑。没有就返回空串，不硬造内容。
      */
+    /**
+     * 输出耗尽后的可操作诊断（64 章）。
+     *
+     * 只报"达到 max_tokens 上限"没有用——用户不知道该调大还是该拆任务。
+     * Aider 也是这么做的（show_exhausted_error 里分别判断
+     * "possibly exceeded output limit" 与 "possibly exhausted context window"）。
+     */
+    exhaustedMessage() {
+        const outTok = this.usage.output;
+        const limit = this.cfg.maxTokens;
+        const attempts = 1 + 3; // 首轮 + 最多 3 次续写
+        return [
+            `输出耗尽：单次上限 ${limit} token，已生成 ${outTok} token（含 ${attempts} 次续写尝试）`,
+            `下一步（按代价排序）：`,
+            `  1. 把任务拆成更小的里程碑——单步产出应小于 ${limit} token，`
+                + `例如"先只写 HTML 骨架，再单独写 CSS"`,
+            `  2. 调大上限：MODOU_MAX_TOKENS=${Math.min(limit * 4, 65536)}（注意有些模型有硬上限）`,
+            `  3. 若模型不支持 assistant prefill，续写只能"重说一遍"而非"接着写"，`
+                + `效果有限——此时优先用方案 1`,
+        ].join('\n');
+    }
     buildInjection() {
         // 实验开关（42 §4.1）：关掉注入块，用于区分「注入块」与「runGate」各自的贡献。
         // 只在显式设置时生效，不影响默认行为。
@@ -164,12 +207,70 @@ export class Session {
             // 每轮重建注入块（12 §5.4）：目标/约束/接口/坑不进会被压缩的历史，
             // 而是从 state 派生一段 ≤300 token 的文本注入到 system 末尾。
             // 这样压缩器删什么都无所谓——它删不到 system prompt。
-            const res = await withRetry(() => streamMessage(this.cfg, { system: systemPrompt(!!this.ctx.graph, this.skillSection, this.buildInjection()), messages: this.messages, tools: toolsFor(this.ctx), model: this.model }, (e) => {
+            const sys = systemPrompt(!!this.ctx.graph, this.skillSection, this.buildInjection());
+            const callOnce = (msgs) => withRetry(() => streamMessage(this.cfg, { system: sys, messages: msgs, tools: toolsFor(this.ctx), model: this.model }, (e) => {
                 if (e.type === 'text')
                     this.ev.onText?.(e.text);
                 else if (e.type === 'thinking')
                     this.ev.onThinking?.(e.text);
             }, signal));
+            let res = await callOnce(this.messages);
+            // ── 输出被截断时自动续写（64 章，做法取自 Aider 的 FinishReasonLength）──
+            //
+            // 现象：写大文件（整个官网 HTML 之类）时单次 max_tokens 装不下，
+            // 我们原来**直接判失败**（"达到 max_tokens 上限"），任务白跑。
+            //
+            // Aider 的做法（一手源码 aider/coders/base_coder.py:1492）：
+            //   撞上限 → 把已生成内容回贴为 assistant 消息 → 再请求一次接着写；
+            //   模型不支持 prefill 时退化为"报 exhausted 并给诊断"。
+            //
+            // **本机实测网关不支持 prefill**（HTTP 400：
+            //   "Model 'deepseek-...' has no declared support for assistant prefill"），
+            // 所以这里走第二个分支：把已生成内容作为**完整的 assistant 消息**放进历史，
+            // 再追加一条 user 消息要求继续。这与 prefill 不同（模型可能重写而不是续写），
+            // 但它不依赖特殊能力，任何模型都能用。
+            // 若后续换到支持 prefill 的模型，可以只保留 prefill 分支（更省 token）。
+            let continues = 0;
+            const MAX_CONTINUES = 3;
+            // **只对纯文本续写**（64 章实测边界）。
+            //
+            // 原因：tool_use 的 input 是 JSON。被 max_tokens 切断后 JSON 是残的，
+            // 拼接多轮的结果 `paths[1] must be string, received undefined` ——
+            // 工具调用直接炸。文本没有这个问题，拼起来就是完整内容。
+            //
+            // 所以：有 tool_use 的截断不续写，直接走诊断（让用户拆任务）。
+            // 这与 Aider 一致——Aider 的续写也只针对 write 出来的文件内容（文本），
+            // 编辑用的是另一套 search/replace 格式。
+            while (shouldContinue(res.stopReason, res.content, continues, MAX_CONTINUES)) {
+                continues++;
+                const partial = res.content
+                    .filter((b) => b.type === 'text')
+                    .map((b) => String(b.text ?? ''))
+                    .join('');
+                this.ev.onStatus?.('EXECUTING');
+                this.ev.onText?.(`\n\n[输出达上限，续写第 ${continues}/${MAX_CONTINUES} 次…]\n`);
+                const contMsgs = [
+                    ...this.messages,
+                    // 已生成的部分作为 assistant 发言（不标 prefix：本机网关不支持）
+                    { role: 'assistant', content: [{ type: 'text', text: partial }] },
+                    { role: 'user', content: [{
+                                type: 'text',
+                                text: '你的上一条输出因长度限制被截断。请**从中断处继续**，不要重复已经写过的内容，'
+                                    + '不要重新开头，直接接着写剩下的部分。',
+                            }] },
+                ];
+                const more = await callOnce(contMsgs);
+                this.usage.input += more.usage.input;
+                this.usage.output += more.usage.output;
+                this.usage.cacheRead += more.usage.cacheRead;
+                this.usage.cacheCreate += more.usage.cacheCreate;
+                this.ev.onUsage?.(this.usage);
+                // 合并：内容拼接，stopReason 取最后一次
+                res = {
+                    ...more,
+                    content: [...res.content, ...more.content],
+                };
+            }
             this.usage.input += res.usage.input;
             this.usage.output += res.usage.output;
             this.usage.cacheRead += res.usage.cacheRead;
@@ -183,7 +284,7 @@ export class Session {
             const uses = res.content.filter((b) => b.type === 'tool_use');
             if (!uses.length) {
                 if (res.stopReason === 'max_tokens')
-                    return this.result(false, '达到 max_tokens 上限', t0);
+                    return this.result(false, this.exhaustedMessage(), t0);
                 return this.result(true, '模型结束本轮（无工具调用）', t0);
             }
             const results = [];
@@ -231,7 +332,7 @@ export class Session {
                 return r;
             }
             if (res.stopReason === 'max_tokens')
-                return this.result(false, '达到 max_tokens 上限', t0);
+                return this.result(false, this.exhaustedMessage(), t0);
         }
         this.ev.onStatus?.('FAILED');
         return this.result(false, `超过最大轮次 ${maxTurns}`, t0);

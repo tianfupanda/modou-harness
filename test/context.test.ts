@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { buildInjectionBlock, factsFromState, estTokens, INJECT_BUDGET_CHARS } from '../src/context.ts';
 import type { RunState } from '../src/journal.ts';
 import { readFileSync } from 'node:fs';
+import { shouldContinue } from '../src/session.ts';
 
 const readSrc = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -143,7 +144,9 @@ test('接线: systemPrompt 必须接受并拼接注入块', () => {
     'systemPrompt 必须收注入块参数，否则注入块无处可去');
   assert.match(src, /\$\{skillSection\}\$\{injectionBlock\}/,
     '注入块要拼在 system 末尾（放前面会破坏稳定前缀、打掉 prompt cache）');
-  assert.match(src, /system: systemPrompt\([^)]*this\.buildInjection\(\)/,
+  // 64 章把调用点抽成了 `const sys = systemPrompt(...)`（为自动续写复用），
+  // 所以断言改成"注入块必须出现在 systemPrompt 的实参里"，不绑定具体赋值形式。
+  assert.match(src, /systemPrompt\([^;]*this\.buildInjection\(\)/,
     '调用点必须真的把注入块传进去');
 });
 
@@ -159,4 +162,54 @@ test('接线: 注入块构造失败不能拖垮主循环，但要留痕', () => 
   const src = readSrc('src/session.ts');
   assert.match(src, /catch \{[\s\S]{0,200}return '';/, '构造失败要退化为空串而不是抛错');
   assert.match(src, /\[context\] 注入块构造失败/, '但必须说清楚，否则"为什么这次没注入"无从诊断');
+});
+
+// ── 64 章：max_tokens 截断的自动续写 ──────────────────────
+//
+// 依据：Aider 的做法（aider/coders/base_coder.py:1492 FinishReasonLength）。
+// 本机实测的三个硬约束，每条都决定了实现形态：
+//   1. 网关不支持 assistant prefill（HTTP 400），只能"回贴为完整 assistant 消息"
+//   2. tool_use 的 JSON 被截断后拼不起来（paths[1] undefined），只能续纯文本
+//   3. 模型回复带 thinking 块 → `every(b => b.type === 'text')` 永远 false，
+//      判据必须是"没有 tool_use"而不是"全是 text"
+
+test('64: 续写决策必须是行为（三条判据缺一不可）', () => {
+  // 初版这几条只断言源码里有 MAX_CONTINUES / noToolUse 字符串——
+  // **变异验证全部抓不住**（删掉判断条件，字符串还在）。
+  // 改成直接调纯函数，用真实形状的 content 断言返回 true/false。
+  const T = (t: string) => ({ type: 'text', text: t });
+  const TH = { type: 'thinking', thinking: '想想…' };
+  const TU = { type: 'tool_use', id: 'x', name: 'shell', input: {} };
+
+  // ① 正常截断 + 有文本 + 没工具 → 续
+  assert.equal(shouldContinue('max_tokens', [TH, T('正文内容')], 0, 3), true);
+  // ② 有 tool_use → 不续（JSON 被截断拼不起来）
+  assert.equal(shouldContinue('max_tokens', [TH, T('正文'), TU], 0, 3), false,
+    'tool_use 截断不能续写');
+  // ③ 只有 thinking、没有文本 → 不续（预算被 thinking 吃光，续是白烧）
+  assert.equal(shouldContinue('max_tokens', [TH], 0, 3), false,
+    'thinking 占满时不续写');
+  // ④ 文本是空白 → 不续
+  assert.equal(shouldContinue('max_tokens', [T('   \n  ')], 0, 3), false);
+  // ⑤ 到上限 → 不续
+  assert.equal(shouldContinue('max_tokens', [T('正文')], 3, 3), false);
+  // ⑥ 不是 max_tokens → 不续
+  assert.equal(shouldContinue('end_turn', [T('正文')], 0, 3), false);
+});
+
+test('64: 续写动作要回贴部分输出 + 明确"别重头写"', () => {
+  const src = readSrc('src/session.ts');
+  assert.match(src, /role: 'assistant'[\s\S]{0,120}text: partial/, '必须回贴部分输出');
+  assert.match(src, /从中断处继续/, '续写指令要明确"别重头写"');
+  assert.match(src, /MAX_CONTINUES/, '要有上限，防无限循环');
+});
+
+test('64: 耗尽后的报错必须可操作（说清调大还是拆任务）', () => {
+  const src = readSrc('src/session.ts');
+  assert.match(src, /exhaustedMessage/, '要有专门的诊断方法');
+  const m = /exhaustedMessage\(\)[\s\S]{0,900}?\n  \}/.exec(src);
+  assert.ok(m, '找不到 exhaustedMessage 实现');
+  const body = m[0];
+  assert.match(body, /MODOU_MAX_TOKENS/, '要告诉用户怎么调大');
+  assert.match(body, /拆成更小的里程碑/, '要告诉用户怎么拆任务');
 });

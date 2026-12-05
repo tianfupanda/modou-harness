@@ -64,8 +64,14 @@ check('对象方法外传时绑定 this', () => {
   for (const f of files('src', /\.ts$/)) {
     read(f).split('\n').forEach((l, i) => {
       const m = /const\s+\w+\s*=\s*(\w+)\.(\w+)\.(\w+)\s*;/.exec(l);
-      // 三级路径（a.b.c）摘下来单传几乎必然是丢 this；二级可能是普通函数导出
-      if (m && !/bind/.test(l)) hits.push(`${f}:${i + 1} ${l.trim().slice(0, 70)}`);
+      if (!m || /bind/.test(l)) return;
+      // **排除纯数据读取**（64 章）。规则本意是"把对象的方法摘下来单独传会丢 this"，
+      // 但 `const outTok = this.usage.output` 只是读一个数字字段，没有 this 可丢。
+      // 区分点：只有最后一级是**函数调用形式**（后面跟 `(`）或已知方法名才算危险。
+      const [, , , last] = m;
+      const isCallLike = new RegExp(`\\.${last}\\s*\\(`, 'm').test(read(f))
+        || /^(push|map|filter|forEach|slice|join|then|run|emit)$/.test(last);
+      if (isCallLike) hits.push(`${f}:${i + 1} ${l.trim().slice(0, 70)}`);
     });
   }
   return hits.length ? hits.join(' | ') : true;
