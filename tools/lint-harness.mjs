@@ -488,6 +488,39 @@ check('docs/ 章节编号无空洞', () => {
   return missing.length ? `缺章节：${missing.join(', ')}` : true;
 });
 
+// 26) site/VERIFY.md 的数字必须与实测一致
+//
+// 这已经是第三次因为"新增章节导致文档数变了"而让官网测试变红。
+// 测试本身会抓（site/site.test.ts 有断言），但那是 npm test 里的事；
+// 加这条让 lint 阶段就能看见，省一轮反复。
+check('site/VERIFY.md 的数字与实测一致', () => {
+  const verify = read('site/VERIFY.md');
+  const actual = readdirSync('docs').filter(f => f.endsWith('.md')).length;
+  // **必须检查所有出现处**：初版只看第一处，而表格里还有一处
+  // （变异验证时发现的：把表格里的「文档总数 69」改成 99，规则照样绿）。
+  // 只认"文档总数 N"和独占一行的"N 篇"——不收"需补齐上述 10 篇"这类
+  // （那是"缺了多少"，不是"总共多少"，语义不同）。
+  const claims = [
+    ...[...verify.matchAll(/文档总数\D{0,3}(\d+)/g)].map(m => Number(m[1])),
+    ...[...verify.matchAll(/^\s*(?:\|\s*)?(\d+)\s*篇\s*(?:\||$)/gm)].map(m => Number(m[1])),
+    ...[...verify.matchAll(/(\d+)\s*篇\s*\.md/g)].map(m => Number(m[1])),
+  ];
+  if (!claims.length) return 'VERIFY.md 里找不到文档数';
+  const wrong = claims.filter(c => c !== actual);
+  if (wrong.length) return `VERIFY.md 有 ${wrong.length} 处文档数不对（写 ${[...new Set(wrong)]}，实测 ${actual}）`;
+  // 链接总数也要对
+  const linkClaim = /(\d+)\s*个站内链接|站内链接总数\D*(\d+)/.exec(verify);
+  if (linkClaim) {
+    const c = Number(linkClaim[1] ?? linkClaim[2]);
+    let real = 0;
+    for (const page of ['index.html', 'docs.html']) {
+      real += [...read('site/' + page).matchAll(/(?:href|src)="([^"#:]+\.(?:md|html|css))"/g)].length;
+    }
+    if (c !== real) return `VERIFY.md 写 ${c} 个链接，实测 ${real} 个`;
+  }
+  return true;
+});
+
 for (const o of ok) process.stdout.write(`PASS  ${o}\n`);
 for (const f of fail) process.stdout.write(`FAIL  ${f}\n`);
 process.stdout.write(`\n${ok.length} passed, ${fail.length} failed\n`);
